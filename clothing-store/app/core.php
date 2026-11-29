@@ -10,6 +10,11 @@ define('CS_ROOT', dirname(__DIR__));
 define('CS_VERSION', '1.0.0');
 
 $GLOBALS['CS_CONFIG'] = require CS_ROOT . '/config/config.php';
+// Database details saved by the web installer (admin.php) override config.php.
+if (is_file(CS_ROOT . '/config/database.php')) {
+    $csDb = include CS_ROOT . '/config/database.php';
+    if (is_array($csDb)) $GLOBALS['CS_CONFIG']['db'] = array_merge($GLOBALS['CS_CONFIG']['db'], $csDb);
+}
 function cs_config($key = null, $default = null) {
     $c = $GLOBALS['CS_CONFIG'];
     if ($key === null) return $c;
@@ -84,6 +89,33 @@ function cs_install_state() {
         if ((int)q_val('SELECT COUNT(*) FROM admins') === 0) return $state = 'no_admin';
     } catch (PDOException $e) { return $state = 'no_tables'; }
     return $state = 'ok';
+}
+
+/**
+ * Tests database details entered in the installer, creating the database when the user is allowed to,
+ * and saves them to config/database.php. Returns null on success or a user-friendly error.
+ */
+function cs_save_db_config($host, $name, $user, $pass) {
+    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) return 'The database name can only use letters, numbers and underscores.';
+    if (!preg_match('/^[A-Za-z0-9_.:-]{1,100}$/', $host)) return 'Please enter a valid database host (usually localhost).';
+    $opts = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 8];
+    try {
+        $srv = new PDO("mysql:host=$host;charset=utf8mb4", $user, $pass, $opts);
+    } catch (PDOException $e) {
+        error_log('[install] connect: ' . $e->getMessage());
+        return 'Could not sign in to MySQL with this username and password. Check them in cPanel → Manage My Databases (the username includes your account prefix, e.g. ' . e(explode('_', $name)[0]) . '_store).';
+    }
+    try { $srv->exec('CREATE DATABASE IF NOT EXISTS `' . $name . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'); } catch (PDOException $e) { /* shared hosting: database must already exist */ }
+    try { $srv->exec('USE `' . $name . '`'); $srv->exec('CREATE TABLE IF NOT EXISTS cs_install_probe (id INT) ENGINE=InnoDB'); $srv->exec('DROP TABLE cs_install_probe'); }
+    catch (PDOException $e) {
+        error_log('[install] use db: ' . $e->getMessage());
+        return 'Signed in to MySQL, but the database "' . e($name) . '" does not exist or this user has no access to it. In cPanel → Manage My Databases: create the database, then under "Add User To Database" add this user with ALL PRIVILEGES.';
+    }
+    $php = "<?php\n// Saved by the store installer. Database connection details.\nreturn " . var_export(['host' => $host, 'port' => 3306, 'name' => $name, 'user' => $user, 'pass' => $pass, 'charset' => 'utf8mb4'], true) . ";\n";
+    if (@file_put_contents(CS_ROOT . '/config/database.php', $php, LOCK_EX) === false) return 'The details work, but config/database.php could not be written. Make the config folder writable (permissions 755) and try again.';
+    @chmod(CS_ROOT . '/config/database.php', 0640);
+    if (function_exists('opcache_invalidate')) @opcache_invalidate(CS_ROOT . '/config/database.php', true);
+    return null;
 }
 
 /** Creates clothing_store_db (if needed) and every table from install/schema.sql. */

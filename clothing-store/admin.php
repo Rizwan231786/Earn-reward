@@ -13,9 +13,50 @@ require __DIR__ . '/live-edit.php';
 $install = cs_install_state();
 if ($install !== 'ok') {
     $err = '';
-    if ($install === 'connect_error') {
-        $err = 'Could not connect to MySQL. Make sure MySQL is running (XAMPP Control Panel → MySQL → Start) and the credentials in config/config.php are correct.';
-    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && post('do_install') === '1') {
+    // ---- Step 1: database connection (when the saved details don't work yet) ----
+    if (in_array($install, ['connect_error', 'no_database'], true) && is_file(CS_ROOT . '/config/.installed')) {
+        // Already installed: never offer to change the database from the web — it's an outage, not a setup.
+        cs_fatal_page('Database unavailable', 'The store cannot reach its database right now. Check that MySQL is running and that config/database.php (or config/config.php) is correct.', 503);
+    }
+    if (in_array($install, ['connect_error', 'no_database'], true)) {
+        $dbc = cs_config('db');
+        $f = ['host' => $dbc['host'] === '127.0.0.1' ? 'localhost' : $dbc['host'], 'name' => $dbc['name'], 'user' => $dbc['user'] === 'root' ? '' : $dbc['user']];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('do_db') === '1') {
+            $f = ['host' => post('db_host', 'localhost'), 'name' => post('db_name'), 'user' => post('db_user')];
+            if (!csrf_valid()) $err = 'Session expired. Please try again.';
+            elseif ($f['name'] === '' || $f['user'] === '') $err = 'Please fill in the database name and username.';
+            elseif (($r = cs_save_db_config($f['host'], $f['name'], $f['user'], (string)($_POST['db_pass'] ?? ''))) !== null) $err = $r;
+            else redirect('admin.php');
+        }
+        admin_shell_start('Connect database', true); ?>
+        <div class="auth-card wide">
+          <p class="auth-brand">Store setup · step 1 of 2</p>
+          <h1>Connect your database</h1>
+          <p class="muted">The store keeps products, orders and settings in its own MySQL database. Enter its details below. They are checked and saved for you.</p>
+          <?php if ($err): ?><div class="alert alert-error"><?= $err ?></div><?php endif; ?>
+          <form method="post" class="stack" autocomplete="off">
+            <?= csrf_field() ?><input type="hidden" name="do_db" value="1">
+            <label class="fld"><span>Database name</span><input name="db_name" required value="<?= e($f['name']) ?>" placeholder="e.g. germanys_clothing"></label>
+            <div class="grid2">
+              <label class="fld"><span>Database username</span><input name="db_user" required value="<?= e($f['user']) ?>" placeholder="e.g. germanys_store"></label>
+              <label class="fld"><span>Database password</span><input type="password" name="db_pass" autocomplete="new-password"></label>
+            </div>
+            <label class="fld"><span>Database host <em>almost always "localhost"</em></span><input name="db_host" required value="<?= e($f['host']) ?>"></label>
+            <button class="btn btn-primary btn-block">Connect &amp; continue</button>
+          </form>
+          <details class="help"><summary>Where do I get these? (cPanel)</summary>
+            <ol>
+              <li>cPanel → <strong>Manage My Databases</strong> (MySQL® Databases).</li>
+              <li><strong>Create New Database</strong>: type <code>clothing</code> → Create. The full name appears with your prefix, e.g. <code>germanys_clothing</code>.</li>
+              <li><strong>Add New User</strong>: type <code>store</code> and a password → Create User (e.g. <code>germanys_store</code>).</li>
+              <li><strong>Add User To Database</strong>: choose the user and database → Add → tick <strong>ALL PRIVILEGES</strong> → Make Changes.</li>
+              <li>Enter those three values here. On XAMPP use username <code>root</code> with an empty password.</li>
+            </ol>
+          </details>
+        </div>
+        <?php admin_shell_end(true); exit;
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('do_install') === '1') {
         // During installation there is no session yet; protect against cross-site posts with a per-session token.
         if (!csrf_valid()) $err = 'Session expired. Please try again.';
         else {
@@ -31,6 +72,7 @@ if ($install !== 'ok') {
                     }
                     foreach (cs_default_settings() as $k => $v) q('INSERT IGNORE INTO store_settings (skey, svalue) VALUES (?,?)', [$k, $v]);
                     if (post('demo') === '1') { require CS_ROOT . '/install/seed.php'; cs_seed_demo(); }
+                    @file_put_contents(CS_ROOT . '/config/.installed', date('c'));
                     admin_attempt_login($email, $pw);
                     flash('success', 'Your store is installed. Welcome!');
                     redirect('admin.php');
@@ -43,11 +85,10 @@ if ($install !== 'ok') {
     }
     admin_shell_start('Install', true); ?>
     <div class="auth-card wide">
-      <p class="auth-brand">Store setup</p>
+      <p class="auth-brand">Store setup · step 2 of 2</p>
       <h1>Install your store</h1>
       <p class="muted">This creates a <strong>new, separate</strong> MySQL database named <code><?= e(cs_config('db')['name']) ?></code> with all tables, then your owner account. No existing database or file is touched.</p>
       <?php if ($err): ?><div class="alert alert-error"><?= e($err) ?></div><?php endif; ?>
-      <?php if ($install !== 'connect_error'): ?>
       <form method="post" class="stack">
         <?= csrf_field() ?><input type="hidden" name="do_install" value="1">
         <label class="fld"><span>Your name</span><input name="name" required value="<?= e(post('name')) ?>"></label>
@@ -59,7 +100,6 @@ if ($install !== 'ok') {
         <label class="check"><input type="checkbox" name="demo" value="1" checked> Add the demo collection (21 products, 8 categories, banners, 2 coupons). You can edit or delete it later.</label>
         <button class="btn btn-primary btn-block">Install store</button>
       </form>
-      <?php else: ?><p><a class="btn" href="admin.php">Try again</a></p><?php endif; ?>
     </div>
     <?php admin_shell_end(true); exit;
 }

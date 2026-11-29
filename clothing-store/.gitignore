@@ -1,3 +1,5 @@
 uploads/*/*
 !uploads/*/.gitkeep
 !uploads/.htaccess
+config/database.php
+config/.installed

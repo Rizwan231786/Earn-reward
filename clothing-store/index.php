@@ -11,6 +11,8 @@ require __DIR__ . '/live-edit.php';
 
 $install = cs_install_state();
 if ($install !== 'ok') {
+    // Not set up yet: send the visitor (the owner, at this stage) to the setup wizard.
+    if (in_array($install, ['connect_error', 'no_database', 'no_tables', 'no_admin'], true) && !is_file(CS_ROOT . '/config/.installed')) redirect(base_path() . '/admin.php');
     cs_fatal_page('Opening soon', $install === 'connect_error'
         ? 'The store cannot reach its database right now. If you are the owner, check <code>config/config.php</code> and that MySQL is running.'
         : 'This store is being set up. If you are the owner, <a href="admin.php">open the admin panel</a> to finish installation.', 503);
