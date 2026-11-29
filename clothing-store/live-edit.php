@@ -1,4 +1,5 @@
 <?php
+if (PHP_VERSION_ID < 70300) { http_response_code(500); exit('<h1 style="font-family:sans-serif">PHP ' . PHP_VERSION . ' is too old</h1><p style="font-family:sans-serif">This store needs PHP 7.3 or newer (8.1+ recommended). In cPanel open <b>Select PHP Version</b> or <b>MultiPHP Manager</b> and choose PHP 8.1 or higher.</p>'); }
 // =====================================================================
 //  live-edit.php — Live storefront editor
 //

@@ -1,4 +1,5 @@
 <?php
+if (PHP_VERSION_ID < 70300) { http_response_code(500); exit('<h1 style="font-family:sans-serif">PHP ' . PHP_VERSION . ' is too old</h1><p style="font-family:sans-serif">This store needs PHP 7.3 or newer (8.1+ recommended). In cPanel open <b>Select PHP Version</b> or <b>MultiPHP Manager</b> and choose PHP 8.1 or higher.</p>'); }
 // =====================================================================
 //  admin.php — Store administration
 //  Installer · Login · Dashboard · Orders · Products · Categories ·
@@ -339,7 +340,7 @@ if ($page === 'export_orders') {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Order', 'Date', 'Status', 'Payment', 'Payment status', 'Customer', 'Phone', 'Email', 'City', 'Address', 'Items', 'Subtotal', 'Discount', 'Delivery', 'Total', 'Coupon', 'Notes']);
-    $safe = fn($v) => preg_match('/^[=+\-@\t\r]/', (string)$v) ? "'" . $v : $v; // prevent spreadsheet formula injection
+    $safe = function ($v) { return preg_match('/^[=+\-@\t\r]/', (string)$v) ? "'" . $v : $v; }; // prevent spreadsheet formula injection
     foreach ($rows as $r) fputcsv($out, array_map($safe, [$r['order_number'], $r['created_at'], $r['status'], $r['payment_method'], $r['payment_status'], $r['customer_name'], $r['phone'], $r['email'], $r['city'], $r['address'], $r['items'], $r['subtotal'], $r['discount'], $r['shipping_fee'], $r['total'], $r['coupon_code'], $r['notes']]));
     exit;
 }
@@ -806,7 +807,7 @@ case 'product':
     $p = $p ?: ['id' => 0, 'name' => '', 'slug' => '', 'sku' => '', 'gender' => 'unisex', 'short_description' => '', 'description' => '', 'fabric' => '', 'care' => 'Machine wash cold on a gentle cycle. Dry flat in shade. Warm iron on reverse.', 'fit' => '', 'specifications' => "Fit: \nFabric: \nOrigin: Made in Pakistan",
                 'price' => '', 'sale_price' => null, 'is_published' => 1, 'is_featured' => 0, 'is_new' => 1, 'is_bestseller' => 0, 'meta_title' => '', 'meta_description' => '', 'images' => [], 'sizes' => [], 'colors' => [], 'variants' => [], 'categories' => [], 'sold_count' => 0];
     $cats = q_all('SELECT * FROM categories ORDER BY sort_order, name');
-    $pc = array_map(fn($c) => (int)$c['id'], $p['categories']);
+    $pc = array_map(function ($c) { return (int)$c['id']; }, $p['categories']);
     $sizeById = array_column($p['sizes'], 'name', 'id'); $colorById = array_column($p['colors'], null, 'id');
     admin_shell_start($id ? $p['name'] : 'Add product'); ?>
     <form method="post" enctype="multipart/form-data" class="product-form" id="productForm">
@@ -1034,7 +1035,7 @@ case 'customer':
     if (!$c) { flash('error', 'Customer not found.'); redirect(admin_url(['p' => 'customers'])); }
     $orders = q_all('SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC', [$c['id']]);
     $addresses = q_all('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC', [$c['id']]);
-    $spent = array_sum(array_map(fn($o) => in_array($o['status'], ['cancelled', 'returned'], true) ? 0 : (float)$o['total'], $orders));
+    $spent = array_sum(array_map(function ($o) { return in_array($o['status'], ['cancelled', 'returned'], true) ? 0 : (float)$o['total']; }, $orders));
     admin_shell_start($c['name']); ?>
     <div class="page-head"><div><a class="crumb" href="<?= e(admin_url(['p' => 'customers'])) ?>">← Customers</a><h1><?= e($c['name']) ?></h1><p class="muted">Customer since <?= e(date('M Y', strtotime($c['created_at']))) ?> · <?= $c['password_hash'] ? 'Registered account' : 'Guest checkout' ?></p></div></div>
     <div class="cols-2-1">

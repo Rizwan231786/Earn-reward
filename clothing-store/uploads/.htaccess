@@ -1,5 +1,4 @@
 # Uploaded files are images only — never execute anything here.
-Options -Indexes -ExecCGI
 <IfModule mod_php.c>
   php_flag engine off
 </IfModule>

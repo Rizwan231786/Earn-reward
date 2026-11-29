@@ -1,4 +1,5 @@
 <?php
+if (PHP_VERSION_ID < 70300) { http_response_code(500); exit('<h1 style="font-family:sans-serif">PHP ' . PHP_VERSION . ' is too old</h1><p style="font-family:sans-serif">This store needs PHP 7.3 or newer (8.1+ recommended). In cPanel open <b>Select PHP Version</b> or <b>MultiPHP Manager</b> and choose PHP 8.1 or higher.</p>'); }
 // =====================================================================
 //  index.php — Storefront
 //  Home · Shop/collections · Product · Bag · Checkout · Confirmation ·
@@ -214,10 +215,10 @@ function product_card(array $p, array $wish = [], $eager = false) {
 }
 /** Size/colour/qty selector + add-to-bag. Used on the product page and in quick view. */
 function variant_picker(array $p, $mode = 'full') {
-    $variants = array_map(fn($v) => ['id' => (int)$v['id'], 's' => $v['size_id'] ? (int)$v['size_id'] : null, 'c' => $v['color_id'] ? (int)$v['color_id'] : null, 'q' => $v['is_active'] ? (int)$v['stock'] : 0], $p['variants']);
+    $variants = array_map(function ($v) { return ['id' => (int)$v['id'], 's' => $v['size_id'] ? (int)$v['size_id'] : null, 'c' => $v['color_id'] ? (int)$v['color_id'] : null, 'q' => $v['is_active'] ? (int)$v['stock'] : 0]; }, $p['variants']);
     $colorImgs = [];
     foreach ($p['images'] as $i => $img) if ($img['color_id'] && !isset($colorImgs[$img['color_id']])) $colorImgs[$img['color_id']] = $i;
-    $one = fn($list) => count($list) === 1 ? (int)$list[0]['id'] : '';
+    $one = function ($list) { return count($list) === 1 ? (int)$list[0]['id'] : ''; };
     ob_start(); ?>
     <form class="picker" data-picker data-variants='<?= e(json_encode($variants)) ?>' data-color-images='<?= e(json_encode((object)$colorImgs)) ?>' novalidate>
       <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
@@ -531,7 +532,7 @@ case 'home':
     if (!$featured) [$featured] = products_query(['sort' => 'newest', 'limit' => 8]);
     [$newIn] = products_query(['new' => 1, 'sort' => 'newest', 'limit' => 8]);
     [$best] = products_query(['bestseller' => 1, 'sort' => 'bestselling', 'limit' => 4]);
-    $cats = array_values(array_filter(categories_active(), fn($c) => $c['show_on_home'] && !$c['parent_id']));
+    $cats = array_values(array_filter(categories_active(), function ($c) { return $c['show_on_home'] && !$c['parent_id']; }));
     render_head('', '', ['image' => $hero['image'] ?? null, 'body_class' => 'is-home']);
 
     if ($hero && le_show('hero')): ?>
@@ -650,8 +651,8 @@ case 'category':
     if ($route === 'category') { $cat = category_by_slug(get('slug')); if (!$cat) not_found(); }
     $f = [
         'q' => mb_substr(get('q'), 0, 80), 'sale' => get('sale') === '1', 'new' => get('new') === '1', 'gender' => get('gender'),
-        'sizes' => array_values(array_filter(array_map('strval', (array)($_GET['size'] ?? [])), fn($s) => $s !== '' && strlen($s) <= 30)),
-        'colors' => array_values(array_filter(array_map('strval', (array)($_GET['color'] ?? [])), fn($s) => $s !== '' && strlen($s) <= 50)),
+        'sizes' => array_values(array_filter(array_map('strval', (array)($_GET['size'] ?? [])), function ($s) { return $s !== '' && strlen($s) <= 30; })),
+        'colors' => array_values(array_filter(array_map('strval', (array)($_GET['color'] ?? [])), function ($s) { return $s !== '' && strlen($s) <= 50; })),
         'min' => get('min'), 'max' => get('max'), 'sort' => get('sort', 'featured'),
     ];
     $page = max(1, (int)get('page', '1')); $per = 12;
@@ -729,21 +730,21 @@ case 'product':
     if (!$p) not_found();
     $wish = wishlist_ids();
     $reviews = q_all('SELECT name, rating, title, body, created_at FROM reviews WHERE product_id = ? AND is_approved = 1 ORDER BY created_at DESC LIMIT 20', [$p['id']]);
-    $catIds = array_map(fn($c) => (int)$c['id'], $p['categories']);
+    $catIds = array_map(function ($c) { return (int)$c['id']; }, $p['categories']);
     $related = [];
     if ($catIds) {
-        $typeCats = array_values(array_filter($p['categories'], fn($c) => !in_array($c['slug'], ['women', 'men'], true)));
+        $typeCats = array_values(array_filter($p['categories'], function ($c) { return !in_array($c['slug'], ['women', 'men'], true); }));
         [$related] = products_query(['category' => $typeCats[0] ?? $p['categories'][0], 'exclude' => $p['id'], 'limit' => 4, 'sort' => 'bestselling']);
         if (count($related) < 4) { [$more] = products_query(['gender' => $p['gender'] !== 'unisex' ? $p['gender'] : '', 'exclude' => $p['id'], 'limit' => 8, 'sort' => 'featured']); foreach ($more as $m) { if (count($related) >= 4) break; if (!in_array($m['id'], array_column($related, 'id'))) $related[] = $m; } }
     }
     $scheme = cs_is_https() ? 'https' : 'http'; $host = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
     $ld = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['name'], 'sku' => $p['sku'], 'description' => $p['short_description'] ?: str_limit($p['description'], 300),
-           'image' => array_map(fn($i) => $host . asset($i['path']), $p['images']), 'brand' => ['@type' => 'Brand', 'name' => setting('store_name')],
+           'image' => array_map(function ($i) use ($host) { return $host . asset($i['path']); }, $p['images']), 'brand' => ['@type' => 'Brand', 'name' => setting('store_name')],
            'offers' => ['@type' => 'Offer', 'priceCurrency' => 'PKR', 'price' => number_format($p['effective_price'], 2, '.', ''), 'availability' => $p['stock'] > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', 'url' => $host . route('product', ['slug' => $p['slug']])]];
     if ($p['rating']['n'] > 0) $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => round($p['rating']['avg'], 1), 'reviewCount' => (int)$p['rating']['n']];
     $px = "fbq('track','ViewContent',{content_ids:['" . e($p['sku']) . "'],content_type:'product',value:" . (float)$p['effective_price'] . ",currency:'PKR'});";
     render_head($p['meta_title'] ?: $p['name'], $p['meta_description'] ?: ($p['short_description'] ?: str_limit($p['description'], 160)), ['og_type' => 'product', 'image' => $p['images'][0]['path'] ?? null, 'jsonld' => $ld, 'pixel' => $px]);
-    $specs = array_filter(array_map(fn($l) => array_map('trim', explode(':', $l, 2)), preg_split('/\r?\n/', (string)$p['specifications'])), fn($r) => count($r) === 2 && $r[0] !== ''); ?>
+    $specs = array_filter(array_map(function ($l) { return array_map('trim', explode(':', $l, 2)); }, preg_split('/\r?\n/', (string)$p['specifications'])), function ($r) { return count($r) === 2 && $r[0] !== ''; }); ?>
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="<?= e(route('home')) ?>">Home</a><span>/</span><?php if ($p['categories']): $c0 = $p['categories'][0]; ?><a href="<?= e(route('category', ['slug' => $c0['slug']])) ?>"><?= e($c0['name']) ?></a><span>/</span><?php endif; ?><span aria-current="page"><?= e($p['name']) ?></span></nav>
     </div>
@@ -817,7 +818,7 @@ case 'product':
 
     <div class="modal" id="sizeGuide" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="sgTitle"><button type="button" class="icon-btn modal-x" data-close-modal aria-label="Close"><?= icon('close') ?></button>
       <div class="modal-body"><h2 class="display-sm" id="sgTitle">Size guide</h2><p class="muted">Body measurements in inches. Between sizes? Choose the larger size for a relaxed fit.</p>
-      <?php $rows = array_values(array_filter(array_map(fn($l) => array_map('trim', explode('|', $l)), preg_split('/\r?\n/', setting('size_guide'))), fn($r) => count($r) > 1)); if ($rows): ?>
+      <?php $rows = array_values(array_filter(array_map(function ($l) { return array_map('trim', explode('|', $l)); }, preg_split('/\r?\n/', setting('size_guide'))), function ($r) { return count($r) > 1; })); if ($rows): ?>
       <div class="table-scroll"><table class="size-table"><thead><tr><?php foreach ($rows[0] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead><tbody><?php foreach (array_slice($rows, 1) as $r): ?><tr><?php foreach ($r as $c): ?><td><?= e($c) ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
       <?php endif; ?>
       <?php if ($p['fit']): ?><p><strong>This piece:</strong> <?= e($p['fit']) ?></p><?php endif; ?></div></div></div>
@@ -842,7 +843,7 @@ case 'quick':
     if (!$p) { http_response_code(404); echo '<p>Product not found.</p>'; exit; }
     header('Cache-Control: no-store'); ?>
     <div class="qv">
-      <div class="qv-img"><?php if ($p['images']): ?><img src="<?= e(img_url($p['images'][0]['path'], 'sm')) ?>" alt="<?= e($p['name']) ?>" data-qv-img data-images='<?= e(json_encode(array_map(fn($i) => img_url($i['path'], 'sm'), $p['images']))) ?>'><?php endif; ?></div>
+      <div class="qv-img"><?php if ($p['images']): ?><img src="<?= e(img_url($p['images'][0]['path'], 'sm')) ?>" alt="<?= e($p['name']) ?>" data-qv-img data-images='<?= e(json_encode(array_map(function ($i) { return img_url($i['path'], 'sm'); }, $p['images']))) ?>'><?php endif; ?></div>
       <div class="qv-info">
         <h2 class="pdp-title"><?= e($p['name']) ?></h2>
         <div class="pdp-price"><?= price_html($p) ?></div>
@@ -927,10 +928,10 @@ case 'checkout':
     $addr = $cust ? q_one('SELECT * FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC LIMIT 1', [$cust['id']]) : null;
     $old = $GLOBALS['checkout_old'] ?? ['name' => $addr['full_name'] ?? ($cust['name'] ?? ''), 'phone' => $addr['phone'] ?? ($cust['phone'] ?? ''), 'email' => $cust['email'] ?? '', 'city' => $addr['city'] ?? '', 'address' => $addr['address'] ?? '', 'notes' => '', 'payment' => 'cod'];
     $methods = payment_methods_enabled();
-    $unavailable = array_filter($items, fn($i) => !$i['available']);
+    $unavailable = array_filter($items, function ($i) { return !$i['available']; });
     $px = "fbq('track','InitiateCheckout',{value:" . (float)$t['total'] . ",currency:'PKR',num_items:" . (int)$t['count'] . "});";
     render_head('Checkout', '', ['noindex' => true, 'body_class' => 'is-checkout', 'pixel' => $px]);
-    $fe = fn($k) => isset($err[$k]) ? '<span class="field-err">' . e($err[$k]) . '</span>' : ''; ?>
+    $fe = function ($k) use ($err) { return isset($err[$k]) ? '<span class="field-err">' . e($err[$k]) . '</span>' : ''; }; ?>
     <section class="wrap checkout">
       <h1 class="display-lg">Checkout</h1>
       <?php if (!$cust): ?><p class="muted checkout-login">Have an account? <a href="<?= e(route('account', ['next' => 'checkout'])) ?>">Sign in</a> for faster checkout — or continue as a guest.</p><?php endif; ?>

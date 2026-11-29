@@ -449,7 +449,7 @@ function products_query(array $o = []) {
 /** Adds images, colours, sizes and stock info to product rows in 4 batched queries. */
 function products_enrich(array $rows) {
     if (!$rows) return [];
-    $ids = array_map(fn($r) => (int)$r['id'], $rows);
+    $ids = array_map(function ($r) { return (int)$r['id']; }, $rows);
     $ph = in_placeholders($ids);
     $imgs = []; foreach (q_all("SELECT product_id, path, alt FROM product_images WHERE product_id IN ($ph) ORDER BY is_primary DESC, sort_order, id", $ids) as $r) $imgs[$r['product_id']][] = $r;
     $cols = []; foreach (q_all("SELECT product_id, name, hex FROM product_colors WHERE product_id IN ($ph) ORDER BY sort_order, id", $ids) as $r) $cols[$r['product_id']][] = $r;
@@ -479,7 +479,7 @@ function product_full($slugOrId, $publishedOnly = true) {
     $p['categories'] = q_all('SELECT c.* FROM categories c JOIN product_categories pc ON pc.category_id = c.id WHERE pc.product_id = ? ORDER BY c.parent_id IS NOT NULL, c.sort_order', [$id]);
     $p['effective_price'] = effective_price($p);
     $p['rating'] = q_one('SELECT COUNT(*) AS n, COALESCE(AVG(rating),0) AS avg FROM reviews WHERE product_id = ? AND is_approved = 1', [$id]);
-    $p['stock'] = array_sum(array_map(fn($v) => $v['is_active'] ? (int)$v['stock'] : 0, $p['variants']));
+    $p['stock'] = array_sum(array_map(function ($v) { return $v['is_active'] ? (int)$v['stock'] : 0; }, $p['variants']));
     return $p;
 }
 
@@ -564,7 +564,7 @@ function cart_items($cartId = null) {
                    LEFT JOIN product_colors c ON c.id = v.color_id
                    WHERE ci.cart_id = ? ORDER BY ci.id', [$cartId]);
     if (!$rows) return [];
-    $pids = array_values(array_unique(array_map(fn($r) => (int)$r['product_id'], $rows)));
+    $pids = array_values(array_unique(array_map(function ($r) { return (int)$r['product_id']; }, $rows)));
     $imgs = []; foreach (q_all('SELECT product_id, path, color_id FROM product_images WHERE product_id IN (' . in_placeholders($pids) . ') ORDER BY is_primary DESC, sort_order, id', $pids) as $i) $imgs[$i['product_id']][] = $i;
     foreach ($rows as &$r) {
         $r['unit_price'] = effective_price($r);

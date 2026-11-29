@@ -20,6 +20,8 @@ Supporting folders: `app/core.php` (shared engine), `config/config.php` (databas
 3. **Step 1, Connect your database:** in cPanel → *Manage My Databases*, create a database, create a user, and add the user to the database with **ALL PRIVILEGES**. Enter those details in the form. They are tested, then saved to `config/database.php`.
 4. **Step 2, Install:** create your owner account (and optionally load the demo collection).
 
+If a page is blank or shows an error, open `https://your-domain/clothingstore/check.php`. It lists your PHP version, missing extensions, unwritable folders and the database status. Delete it once the store works.
+
 Once installed, the database form is locked. It never appears again, even if MySQL is briefly down.
 
 ## 1. Run it locally with XAMPP
