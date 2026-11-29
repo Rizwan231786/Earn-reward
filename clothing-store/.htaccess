@@ -1,0 +1,25 @@
+# ---------------------------------------------------------------
+#  Storefront clean URLs + protection of internal folders.
+#  Works on XAMPP (mod_rewrite is enabled by default).
+#  If mod_rewrite is off the store still works with ?route= URLs.
+# ---------------------------------------------------------------
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # tell PHP that clean URLs are available
+  <IfModule mod_env.c>
+    SetEnv CS_REWRITE 1
+  </IfModule>
+  RewriteRule ^(config|app|install)(/|$) - [F,L]
+  RewriteRule ^product/([a-z0-9-]+)/?$      index.php?route=product&slug=$1 [QSA,L]
+  RewriteRule ^collections/([a-z0-9-]+)/?$  index.php?route=category&slug=$1 [QSA,L]
+  RewriteRule ^pages/([a-z0-9-]+)/?$        index.php?route=page&slug=$1 [QSA,L]
+  RewriteRule ^(shop|cart|checkout|order|account|wishlist|quick|drawer)/?$ index.php?route=$1 [QSA,L]
+</IfModule>
+
+<FilesMatch "\.(sql|md|log|ini|lock)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
