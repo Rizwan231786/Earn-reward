@@ -580,7 +580,7 @@ case 'dashboard':
     $lowList = q_all('SELECT v.id, v.sku, v.stock, p.id pid, p.name, s.name size, c.name color FROM product_variants v JOIN products p ON p.id = v.product_id LEFT JOIN product_sizes s ON s.id = v.size_id LEFT JOIN product_colors c ON c.id = v.color_id
                       WHERE v.is_active = 1 AND v.stock <= v.low_stock_threshold ORDER BY v.stock, p.name LIMIT 6');
     admin_shell_start('Home'); ?>
-    <div class="page-head"><div><h1>Good <?= (int)date('G') < 12 ? 'morning' : ((int)date('G') < 18 ? 'afternoon' : 'evening') ?>, <?= e(strtok($admin['name'], ' ')) ?></h1><p class="muted">Here's how <?= e(setting('store_name')) ?> is doing.</p></div>
+    <div class="page-head"><div><h1><span data-greet>Welcome back</span>,<?= e(strtok($admin['name'], ' ')) ?></h1><p class="muted">Here's how <?= e(setting('store_name')) ?> is doing.</p></div>
       <?php if ($isOwner): ?><div class="head-actions"><a class="btn" href="live-edit.php">Customize store</a><a class="btn btn-primary" href="<?= e(admin_url(['p' => 'product'])) ?>">Add product</a></div><?php endif; ?></div>
     <div class="kpis">
       <div class="kpi"><span>Total sales</span><strong><?= money($k['sales']) ?></strong><small><?= money($k['sales30']) ?> in the last 30 days</small></div>

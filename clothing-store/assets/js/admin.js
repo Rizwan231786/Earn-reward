@@ -11,6 +11,9 @@
     else if (e.target.closest('[data-side-close]')) { side.classList.remove('open'); scrim.classList.remove('on'); }
   });
 
+  // greeting from the viewer's own clock (server time zones vary on shared hosting)
+  $$('[data-greet]').forEach(function (g) { var h = new Date().getHours(); g.textContent = h >= 5 && h < 12 ? 'Good morning' : (h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening'); });
+
   // confirm destructive actions
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-confirm]');
