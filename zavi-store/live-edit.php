@@ -485,7 +485,7 @@ function gsLeExtraCss() {
     . '@keyframes gslDash{to{stroke-dashoffset:-20}}'
     /* -- Added elements (Add panel) -- */
     . '.gs-lebox{background:#fff;border:1px solid #e4e6f0;border-radius:12px;padding:16px;margin:14px auto;max-width:640px;box-shadow:0 6px 20px rgba(30,30,60,.08)}'
-    . '.gs-lebtn{display:inline-block;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff !important;border:none;padding:11px 22px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 6px 18px rgba(102,126,234,.4);text-decoration:none;white-space:nowrap;flex-shrink:0;box-sizing:border-box}'
+    . '.gs-lebtn{display:inline-block;background:linear-gradient(135deg,#2a2622,#4a4038);color:#fff !important;border:none;padding:11px 22px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 6px 18px rgba(42,38,34,.4);text-decoration:none;white-space:nowrap;flex-shrink:0;box-sizing:border-box}'
     . '.gs-leimg{max-width:100%;height:auto;border-radius:10px;display:block;margin:10px auto}'
     /* ===== ALERTS (element ke neeche inline note) - compact, click-to-show, 18 designs ===== */
     . '.gs-lealert{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;margin:7px 0;font-size:12.5px;font-weight:600;line-height:1.35;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box;max-width:100%}'
@@ -591,21 +591,21 @@ function gsLeExtraCss() {
     . '.gs-leprod{background:#fff;border:1px solid #e7e9f2;border-radius:14px;padding:12px;max-width:230px;margin:12px auto;text-align:center;box-shadow:0 8px 22px rgba(30,30,60,.10)}'
     . '.gs-leprod img{width:100%;height:140px;object-fit:cover;border-radius:10px;display:block;margin:0 0 9px}'
     . '.gs-leprod-t{font-weight:800;font-size:14.5px;color:#232742;margin:0 0 3px;line-height:1.35}'
-    . '.gs-leprod-p{color:#667eea;font-weight:800;font-size:15px;margin:0 0 9px}'
+    . '.gs-leprod-p{color:#2a2622;font-weight:800;font-size:15px;margin:0 0 9px}'
     . '.gs-leprod .gs-lebtn{padding:9px 14px;font-size:13px;display:block}'
     . '.gs-lepop .gs-leprod{max-width:100%;margin:8px 0}'
     /* -- Popup ke 48 styles (class root par) -- */
     . '.gs-lepop.ps-dark .gs-lepop-card{background:#1c2133;color:#e8ecff}'
     . '.gs-lepop.ps-dark .gs-lepop-head,.gs-lepop.ps-dark .gs-lepop-foot{border-color:#2e3852}'
     . '.gs-lepop.ps-dark .gs-lepop-x{background:#2c3550;color:#cdd4ee}'
-    . '.gs-lepop.ps-grad .gs-lepop-head{background:linear-gradient(135deg,#667eea,#764ba2);border-bottom:none;border-radius:14px 14px 0 0}'
+    . '.gs-lepop.ps-grad .gs-lepop-head{background:linear-gradient(135deg,#2a2622,#4a4038);border-bottom:none;border-radius:14px 14px 0 0}'
     . '.gs-lepop.ps-grad .gs-lepop-head h3,.gs-lepop.ps-grad .gs-lepop-head h4{color:#fff}'
     . '.gs-lepop.ps-grad .gs-lepop-x{background:rgba(255,255,255,.22);color:#fff}'
     . '.gs-lepop.ps-glass .gs-lepop-bg{backdrop-filter:blur(4px)}'
     . '.gs-lepop.ps-glass .gs-lepop-card{background:rgba(255,255,255,.85);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7)}'
     . '.gs-lepop.ps-round .gs-lepop-card{border-radius:28px}'
     . '.gs-lepop.ps-round .gs-lepop-head{border-radius:28px 28px 0 0}'
-    . '.gs-lepop.ps-border .gs-lepop-card{border:3px solid #667eea;box-shadow:0 24px 70px rgba(102,126,234,.45)}'
+    . '.gs-lepop.ps-border .gs-lepop-card{border:3px solid #2a2622;box-shadow:0 24px 70px rgba(42,38,34,.45)}'
     . '.gs-lepop.ps-neon .gs-lepop-card{background:#141828;color:#e6ebff;border:1px solid #667eea;box-shadow:0 0 44px rgba(102,126,234,.6)}'
     . '.gs-lepop.ps-neon .gs-lepop-head,.gs-lepop.ps-neon .gs-lepop-foot{border-color:#2b3350}'
     . '.gs-lepop.ps-neon .gs-lepop-x{background:#232a44;color:#aab6ee}'
@@ -886,19 +886,19 @@ function gsLeSvgLib() {
     $V = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round">';
     $E = '</svg>';
     $P = ' stroke="#2c3550" stroke-width="2.4"';   // primary line
-    $A = ' stroke="#667eea" stroke-width="2.4"';   // indigo accent
+    $A = ' stroke="#2a2622" stroke-width="2.4"';   // indigo accent
     $S = ' stroke="#94a3c8" stroke-width="2"';     // soft secondary
     $G = ' stroke="#c99a2e" stroke-width="2.4"';   // muted gold
     $R = ' stroke="#d64560" stroke-width="2.4"';   // muted red
-    $F = ' fill="rgba(102,126,234,.12)"';          // soft indigo wash
+    $F = ' fill="rgba(42,38,34,.12)"';          // soft indigo wash
     /* ---------------- MEDICINE ---------------- */
     $L['pill'] = array('n'=>'Capsule','c'=>'Medicine','s'=>$V.'<g class="gla glFloat"><g transform="rotate(-35 24 24)"><rect x="10" y="17" width="28" height="14" rx="7"'.$P.$F.'/><line x1="24" y1="17" x2="24" y2="31"'.$P.'/></g></g>'.$E);
-    $L['capsule2'] = array('n'=>'Capsule Duo','c'=>'Medicine','s'=>$V.'<g class="gla glFloat"><g transform="rotate(30 24 24)"><rect x="11" y="18" width="26" height="12" rx="6"'.$A.'/><line x1="24" y1="18" x2="24" y2="30"'.$A.'/></g><circle class="glBlink" cx="37" cy="12" r="1.6" fill="#667eea"/></g>'.$E);
+    $L['capsule2'] = array('n'=>'Capsule Duo','c'=>'Medicine','s'=>$V.'<g class="gla glFloat"><g transform="rotate(30 24 24)"><rect x="11" y="18" width="26" height="12" rx="6"'.$A.'/><line x1="24" y1="18" x2="24" y2="30"'.$A.'/></g><circle class="glBlink" cx="37" cy="12" r="1.6" fill="#2a2622"/></g>'.$E);
     $L['syringe'] = array('n'=>'Syringe','c'=>'Medicine','s'=>$V.'<g class="gla glSwing"><g transform="rotate(-40 24 24)"><rect x="13" y="19.5" width="19" height="9" rx="2"'.$P.'/><line x1="17" y1="22" x2="26" y2="22"'.$A.'/><line x1="32" y1="24" x2="37" y2="24"'.$P.'/><line x1="37" y1="21" x2="37" y2="27"'.$P.'/><line x1="38.5" y1="24" x2="43" y2="24"'.$P.'/><line x1="10" y1="21" x2="10" y2="27"'.$P.'/><line x1="10" y1="24" x2="13" y2="24"'.$P.'/></g></g>'.$E);
     $L['heartbeat'] = array('n'=>'Heart Pulse','c'=>'Medicine','s'=>$V.'<g class="gla glBeat"><path d="M24 40C11 31 6 24 6 17c0-5.5 4.2-9.5 9.4-9.5 3.5 0 6.6 1.8 8.6 4.8 2-3 5.1-4.8 8.6-4.8C37.8 7.5 42 11.5 42 17c0 7-5 14-18 23z"'.$R.'/><polyline points="13,24 19,24 22,19 26,29 29,24 35,24"'.$A.'/></g>'.$E);
     $L['ecg'] = array('n'=>'ECG Monitor','c'=>'Medicine','s'=>$V.'<rect x="6" y="9" width="36" height="30" rx="4"'.$P.'/><polyline class="glDash" points="10,24 17,24 20,17 25,31 28,24 38,24"'.$A.'/>'.$E);
     $L['dna'] = array('n'=>'DNA','c'=>'Medicine','s'=>$V.'<g class="gla glFloat"><path d="M17 6c0 12 14 12 14 24m0-24c0 12-14 12-14 24"'.$P.'/><line x1="18.5" y1="12" x2="29.5" y2="12"'.$A.'/><line x1="21" y1="18" x2="27" y2="18"'.$A.'/><line x1="21" y1="30" x2="27" y2="30"'.$A.'/><line x1="18.5" y1="36" x2="29.5" y2="36"'.$A.'/></g>'.$E);
-    $L['flask'] = array('n'=>'Lab Flask','c'=>'Medicine','s'=>$V.'<path d="M19 7h10v9l9 19a4.4 4.4 0 0 1-4 6.4H14a4.4 4.4 0 0 1-4-6.4l9-19z"'.$P.'/><line x1="15" y1="30" x2="33" y2="30"'.$A.'/><circle class="gla glFloat" cx="22" cy="35" r="1.5" fill="#667eea"/><circle class="gla glFloat glD1" cx="27" cy="34" r="1.1" fill="#94a3c8"/>'.$E);
+    $L['flask'] = array('n'=>'Lab Flask','c'=>'Medicine','s'=>$V.'<path d="M19 7h10v9l9 19a4.4 4.4 0 0 1-4 6.4H14a4.4 4.4 0 0 1-4-6.4l9-19z"'.$P.'/><line x1="15" y1="30" x2="33" y2="30"'.$A.'/><circle class="gla glFloat" cx="22" cy="35" r="1.5" fill="#2a2622"/><circle class="gla glFloat glD1" cx="27" cy="34" r="1.1" fill="#94a3c8"/>'.$E);
     $L['medkit'] = array('n'=>'Medical Case','c'=>'Medicine','s'=>$V.'<g class="gla glPulse"><rect x="7" y="15" width="34" height="25" rx="4"'.$P.'/><path d="M18 15v-3.5a2.5 2.5 0 0 1 2.5-2.5h7a2.5 2.5 0 0 1 2.5 2.5V15"'.$P.'/><line x1="24" y1="22" x2="24" y2="33"'.$A.'/><line x1="18.5" y1="27.5" x2="29.5" y2="27.5"'.$A.'/></g>'.$E);
     $L['thermo'] = array('n'=>'Thermometer','c'=>'Medicine','s'=>$V.'<g class="gla glSwing"><path d="M21 8a3 3 0 0 1 6 0v20.5a6.5 6.5 0 1 1-6 0z"'.$P.'/><line x1="24" y1="18" x2="24" y2="33"'.$R.'/><circle cx="24" cy="35" r="2.6" fill="#d64560"/></g>'.$E);
     $L['bandage'] = array('n'=>'Bandage','c'=>'Medicine','s'=>$V.'<g class="gla glFloat"><g transform="rotate(-40 24 24)"><rect x="7" y="17.5" width="34" height="13" rx="6.5"'.$P.'/><line x1="19" y1="17.5" x2="19" y2="30.5"'.$S.'/><line x1="29" y1="17.5" x2="29" y2="30.5"'.$S.'/><circle cx="24" cy="22" r="1" fill="#94a3c8"/><circle cx="24" cy="26" r="1" fill="#94a3c8"/></g></g>'.$E);
@@ -923,13 +923,13 @@ function gsLeSvgLib() {
     $L['muscleheart'] = array('n'=>'Cardio Strength','c'=>'Fitness','s'=>$V.'<g class="gla glBeat"><path d="M24 41C11.5 32.5 6.5 25 6.5 18.2 6.5 12.6 10.8 8.5 16 8.5c3.3 0 6.3 1.7 8 4.5 1.7-2.8 4.7-4.5 8-4.5 5.2 0 9.5 4.1 9.5 9.7C41.5 25 36.5 32.5 24 41z"'.$R.'/><g transform="rotate(-25 24 23)"><line x1="18" y1="23" x2="30" y2="23"'.$A.'/><line x1="17" y1="19.5" x2="17" y2="26.5"'.$A.'/><line x1="31" y1="19.5" x2="31" y2="26.5"'.$A.'/></g></g>'.$E);
     $L['capsulejar'] = array('n'=>'Supplement Jar','c'=>'Fitness','s'=>$V.'<g class="gla glFloat"><rect x="15" y="6" width="18" height="7" rx="2"'.$P.'/><path d="M13 13h22v25a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4z"'.$P.'/><g transform="rotate(-30 24 27)"><rect x="18.5" y="24.4" width="11" height="5.2" rx="2.6"'.$A.'/><line x1="24" y1="24.4" x2="24" y2="29.6"'.$A.'/></g></g>'.$E);
     /* ---------------- WORLD ---------------- */
-    $L['globe'] = array('n'=>'Globe','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="16"'.$P.'/><ellipse cx="24" cy="24" rx="7.5" ry="16"'.$S.'/><line x1="8.5" y1="24" x2="39.5" y2="24"'.$S.'/><path d="M11 15.5h26M11 32.5h26"'.$S.'/><g class="glOrb"><circle cx="24" cy="3.5" r="2.2" fill="#667eea"/></g>'.$E);
+    $L['globe'] = array('n'=>'Globe','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="16"'.$P.'/><ellipse cx="24" cy="24" rx="7.5" ry="16"'.$S.'/><line x1="8.5" y1="24" x2="39.5" y2="24"'.$S.'/><path d="M11 15.5h26M11 32.5h26"'.$S.'/><g class="glOrb"><circle cx="24" cy="3.5" r="2.2" fill="#2a2622"/></g>'.$E);
     $L['globeplane'] = array('n'=>'Globe Route','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="12.5"'.$P.'/><ellipse cx="24" cy="24" rx="5.8" ry="12.5"'.$S.'/><line x1="12" y1="24" x2="36" y2="24"'.$S.'/><g class="glOrb"><g transform="translate(24 4.6) rotate(90)"><path d="M6 0L-4 -3.6l1.4 3-2.2.6 2.2.6-1.4 3z"'.$A.' fill="#fff"/></g></g>'.$E);
     $L['plane'] = array('n'=>'Aircraft','c'=>'World','s'=>$V.'<g class="gla glFly"><path d="M42 24L9 13l3.6 9-5.6 2 5.6 2L9 35z"'.$P.'/><line x1="42" y1="24" x2="14" y2="24"'.$S.'/></g>'.$E);
     $L['paperplane'] = array('n'=>'Paper Plane','c'=>'World','s'=>$V.'<g class="gla glFly"><path d="M42 8L6 21.5l11.5 5L21 38l5.5-8.5L38 34z"'.$P.'/><path d="M42 8L17.5 26.5"'.$S.'/></g><path class="glDash" d="M7 39c5.5 1.8 9.5 1.8 14 0"'.$S.'/>'.$E);
     $L['truck'] = array('n'=>'Delivery Truck','c'=>'World','s'=>$V.'<g class="gla glShake"><rect x="4.5" y="13.5" width="23" height="16" rx="2"'.$P.'/><path d="M27.5 18.5h8.5l6 6v5h-14.5z"'.$P.'/><circle class="gla glSpinF" cx="13" cy="33.5" r="4"'.$P.'/><line x1="13" y1="30.5" x2="13" y2="36.5"'.$S.'/><circle class="gla glSpinF" cx="34.5" cy="33.5" r="4"'.$P.'/><line x1="34.5" y1="30.5" x2="34.5" y2="36.5"'.$S.'/><line x1="9" y1="19" x2="18" y2="19"'.$A.'/><line x1="9" y1="23.5" x2="15" y2="23.5"'.$A.'/></g>'.$E);
     $L['ship'] = array('n'=>'Cargo Ship','c'=>'World','s'=>$V.'<g class="gla glFloat"><rect x="21" y="9" width="6" height="9"'.$P.'/><rect x="14.5" y="15" width="19" height="6"'.$P.'/><path d="M8 25h32l-4.5 9.5h-23z"'.$P.'/></g><path class="glDash" d="M6 40c4-2.6 8-2.6 12 0s8 2.6 12 0 8-2.6 12 0"'.$A.'/>'.$E);
-    $L['compass'] = array('n'=>'Compass','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="17"'.$P.'/><g class="gla glSwing" style="transform-origin:24px 24px !important;transform-box:view-box !important"><path d="M24 11.5l3.6 12.5-3.6 12.5-3.6-12.5z"'.$A.'/><path d="M24 11.5l3.6 12.5h-7.2z" fill="rgba(102,126,234,.25)"'.$A.'/></g><circle cx="24" cy="24" r="2" fill="#2c3550"/>'.$E);
+    $L['compass'] = array('n'=>'Compass','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="17"'.$P.'/><g class="gla glSwing" style="transform-origin:24px 24px !important;transform-box:view-box !important"><path d="M24 11.5l3.6 12.5-3.6 12.5-3.6-12.5z"'.$A.'/><path d="M24 11.5l3.6 12.5h-7.2z" fill="rgba(42,38,34,.25)"'.$A.'/></g><circle cx="24" cy="24" r="2" fill="#2c3550"/>'.$E);
     $L['balloon'] = array('n'=>'Air Balloon','c'=>'World','s'=>$V.'<g class="gla glFloat"><path d="M24 5c8.5 0 14 5.8 14 13 0 8-8 12-11 16.5h-6C18 30 10 26 10 18 10 10.8 15.5 5 24 5z"'.$P.'/><path d="M24 5c3.6 0 5.8 5.8 5.8 13 0 8-2.6 12-3.8 16.5h-4C20.8 30 18.2 26 18.2 18c0-7.2 2.2-13 5.8-13z"'.$S.'/><rect x="20" y="38" width="8" height="5.5" rx="1.6"'.$P.'/></g>'.$E);
     $L['pin'] = array('n'=>'Location Pin','c'=>'World','s'=>$V.'<g class="gla glFloat"><path d="M24 4.5A13.5 13.5 0 0 1 37.5 18c0 9.5-13.5 24-13.5 24S10.5 27.5 10.5 18A13.5 13.5 0 0 1 24 4.5z"'.$P.'/><circle cx="24" cy="18" r="5"'.$A.'/></g>'.$E);
     $L['satearth'] = array('n'=>'Orbit Network','c'=>'World','s'=>$V.'<circle cx="24" cy="24" r="11.5"'.$P.'/><ellipse cx="24" cy="24" rx="5.4" ry="11.5"'.$S.'/><line x1="13" y1="24" x2="35" y2="24"'.$S.'/><g class="glOrb"><g transform="translate(24 4.2)"><rect x="-2.2" y="-1.8" width="4.4" height="3.6" rx="1"'.$A.'/><line x1="-6.5" y1="0" x2="-2.2" y2="0"'.$A.'/><line x1="2.2" y1="0" x2="6.5" y2="0"'.$A.'/></g></g>'.$E);
@@ -941,7 +941,7 @@ function gsLeSvgLib() {
     $L['moonstars'] = array('n'=>'Night Sky','c'=>'Space','s'=>$V.'<path class="gla glFloat" d="M29 6.5a16.5 16.5 0 1 0 12.8 26A14.5 14.5 0 0 1 29 6.5z"'.$P.'/><path class="glBlink" d="M37 9.5v6M34 12.5h6"'.$A.'/><path class="glBlink glD1" d="M42 22v4M40 24h4"'.$S.'/>'.$E);
     $L['sun'] = array('n'=>'Sun','c'=>'Space','s'=>$V.'<g class="gla glSpin"><line x1="24" y1="4" x2="24" y2="9"'.$G.'/><line x1="24" y1="39" x2="24" y2="44"'.$G.'/><line x1="4" y1="24" x2="9" y2="24"'.$G.'/><line x1="39" y1="24" x2="44" y2="24"'.$G.'/><line x1="9.9" y1="9.9" x2="13.4" y2="13.4"'.$G.'/><line x1="34.6" y1="34.6" x2="38.1" y2="38.1"'.$G.'/><line x1="9.9" y1="38.1" x2="13.4" y2="34.6"'.$G.'/><line x1="34.6" y1="13.4" x2="38.1" y2="9.9"'.$G.'/></g><circle cx="24" cy="24" r="10"'.$G.'/>'.$E);
     $L['satellite'] = array('n'=>'Satellite','c'=>'Space','s'=>$V.'<g class="gla glSwing"><g transform="rotate(-35 24 24)"><rect x="19.5" y="19.5" width="9" height="9" rx="2"'.$P.'/><rect x="5.5" y="21" width="10" height="6" rx="1.4"'.$A.'/><rect x="32.5" y="21" width="10" height="6" rx="1.4"'.$A.'/><line x1="15.5" y1="24" x2="19.5" y2="24"'.$P.'/><line x1="28.5" y1="24" x2="32.5" y2="24"'.$P.'/><line x1="24" y1="19.5" x2="24" y2="14"'.$P.'/><circle cx="24" cy="12.5" r="1.6" fill="#2c3550"/></g></g>'.$E);
-    $L['ufo'] = array('n'=>'UFO','c'=>'Space','s'=>$V.'<g class="gla glFloat"><path d="M17.5 17.5a7 7 0 0 1 13 0"'.$P.'/><ellipse cx="24" cy="21.5" rx="17" ry="6.5"'.$P.'/><circle class="glBlink" cx="13" cy="22.5" r="1.4" fill="#667eea"/><circle class="glBlink glD1" cx="24" cy="24.5" r="1.4" fill="#667eea"/><circle class="glBlink glD2" cx="35" cy="22.5" r="1.4" fill="#667eea"/></g><path class="glDash" d="M18 31l-4 11M30 31l4 11"'.$S.'/>'.$E);
+    $L['ufo'] = array('n'=>'UFO','c'=>'Space','s'=>$V.'<g class="gla glFloat"><path d="M17.5 17.5a7 7 0 0 1 13 0"'.$P.'/><ellipse cx="24" cy="21.5" rx="17" ry="6.5"'.$P.'/><circle class="glBlink" cx="13" cy="22.5" r="1.4" fill="#2a2622"/><circle class="glBlink glD1" cx="24" cy="24.5" r="1.4" fill="#2a2622"/><circle class="glBlink glD2" cx="35" cy="22.5" r="1.4" fill="#2a2622"/></g><path class="glDash" d="M18 31l-4 11M30 31l4 11"'.$S.'/>'.$E);
     $L['comet'] = array('n'=>'Comet','c'=>'Space','s'=>$V.'<g class="gla glFly"><path d="M35 9.5l1.9 4.1 4.1 1.9-4.1 1.9-1.9 4.1-1.9-4.1-4.1-1.9 4.1-1.9z"'.$G.'/><path d="M28 20C21.5 27 14 32.5 5.5 36"'.$S.'/><path d="M31.5 24.5c-5 5.5-11 9.8-18 13"'.$S.'/></g>'.$E);
     $L['telescope'] = array('n'=>'Telescope','c'=>'Space','s'=>$V.'<g class="gla glSwing"><g transform="rotate(-28 24 19)"><rect x="7.5" y="15.5" width="23" height="8" rx="2.4"'.$P.'/><rect x="30.5" y="14" width="8" height="11" rx="2.4"'.$A.'/></g></g><path d="M22 28.5l-8 13M24.5 28.5l8 13M23.2 29.5v6"'.$P.'/>'.$E);
     $L['galaxy'] = array('n'=>'Galaxy','c'=>'Space','s'=>$V.'<g class="gla glSpin"><path d="M24 24c-1-8 5.5-14 14.5-13"'.$A.'/><path d="M24 24c1 8-5.5 14-14.5 13"'.$A.'/><path d="M24 24c8-1 14 5.5 13 14.5"'.$S.'/><path d="M24 24c-8 1-14-5.5-13-14.5"'.$S.'/></g><circle cx="24" cy="24" r="3.4"'.$G.'/>'.$E);
@@ -958,7 +958,7 @@ function gsLeSvgLib() {
     $L['shield'] = array('n'=>'Shield','c'=>'Shop','s'=>$V.'<g class="gla glPulse"><path d="M24 4.5l15.5 5.8V22c0 9.7-6.3 17-15.5 21.5C14.8 39 8.5 31.7 8.5 22V10.3z"'.$P.'/><path d="M16.5 23.5l5.5 5.5 10-10"'.$A.'/></g>'.$E);
     $L['star'] = array('n'=>'Star','c'=>'Shop','s'=>$V.'<path class="gla glPulse" d="M24 5.5l5.7 11.9 12.8 1.7-9.4 8.9 2.4 12.7L24 34.6l-11.5 6.1 2.4-12.7-9.4-8.9 12.8-1.7z"'.$G.'/>'.$E);
     $L['sparkles'] = array('n'=>'Sparkles','c'=>'Shop','s'=>$V.'<path class="gla glPulse" d="M19 7l3.2 8.3L30.5 18l-8.3 2.7L19 29l-3.2-8.3L7.5 18l8.3-2.7z"'.$P.'/><path class="gla glPulse glD1" d="M36 9l1.7 4.3L42 15l-4.3 1.7L36 21l-1.7-4.3L30 15l4.3-1.7z"'.$A.'/><path class="gla glPulse glD2" d="M33 29l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"'.$S.'/>'.$E);
-    $L['chat'] = array('n'=>'Chat','c'=>'Shop','s'=>$V.'<g class="gla glFloat"><path d="M24 6.5C13.5 6.5 5.5 13 5.5 21.5c0 4.8 2.5 9 6.5 11.8L10.5 41l8.6-4.2c1.6.3 3.2.4 4.9.4 10.5 0 18.5-6.5 18.5-15.2S34.5 6.5 24 6.5z"'.$P.'/><circle class="glBlink" cx="16.5" cy="21.5" r="1.7" fill="#667eea"/><circle class="glBlink glD1" cx="24" cy="21.5" r="1.7" fill="#667eea"/><circle class="glBlink glD2" cx="31.5" cy="21.5" r="1.7" fill="#667eea"/></g>'.$E);
+    $L['chat'] = array('n'=>'Chat','c'=>'Shop','s'=>$V.'<g class="gla glFloat"><path d="M24 6.5C13.5 6.5 5.5 13 5.5 21.5c0 4.8 2.5 9 6.5 11.8L10.5 41l8.6-4.2c1.6.3 3.2.4 4.9.4 10.5 0 18.5-6.5 18.5-15.2S34.5 6.5 24 6.5z"'.$P.'/><circle class="glBlink" cx="16.5" cy="21.5" r="1.7" fill="#2a2622"/><circle class="glBlink glD1" cx="24" cy="21.5" r="1.7" fill="#2a2622"/><circle class="glBlink glD2" cx="31.5" cy="21.5" r="1.7" fill="#2a2622"/></g>'.$E);
     $L['phone'] = array('n'=>'Phone','c'=>'Shop','s'=>$V.'<g class="gla glShake"><rect x="12.5" y="5.5" width="22" height="37" rx="3.5"'.$P.'/><line x1="12.5" y1="11.5" x2="34.5" y2="11.5"'.$S.'/><line x1="12.5" y1="35.5" x2="34.5" y2="35.5"'.$S.'/><circle cx="23.5" cy="39" r="1.4" fill="#2c3550"/></g><path class="glBlink" d="M39.5 14a7.5 7.5 0 0 1 0 9.5M43 11a12.5 12.5 0 0 1 0 15.5"'.$A.'/>'.$E);
     $L['coin'] = array('n'=>'Coin','c'=>'Shop','s'=>$V.'<g class="gla glFloat"><circle cx="24" cy="24" r="17"'.$G.'/><circle cx="24" cy="24" r="11.5"'.$G.' stroke-dasharray="3 4"/><path d="M27.5 18.5c-.8-1.4-2.2-2-3.7-2-2.2 0-3.8 1.3-3.8 3.2 0 4.6 8 2.4 8 7 0 2-1.7 3.3-4 3.3-1.8 0-3.3-.8-4-2.2M24 14.5v2M24 31.5v2"'.$G.'/></g>'.$E);
     $L['package'] = array('n'=>'Package','c'=>'Shop','s'=>$V.'<g class="gla glFloat"><path d="M24 5.5l16.5 8v21l-16.5 8-16.5-8v-21z"'.$P.'/><path d="M7.5 13.5L24 21.5l16.5-8M24 21.5v21"'.$P.'/><path d="M15.5 9.5l16.5 8"'.$A.'/></g>'.$E);
@@ -1903,7 +1903,7 @@ function gsLiveEditJS($slug, $engineJs) {
       +'@keyframes leBounceIn{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.08)}80%{transform:scale(.96)}100%{transform:scale(1)}}'
       +'@keyframes leReveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}'
       +'@keyframes leTracking{from{letter-spacing:.45em;opacity:0}to{letter-spacing:normal;opacity:1}}'
-      +'@keyframes leTxtGlow{0%,100%{text-shadow:0 0 0 rgba(102,126,234,0)}50%{text-shadow:0 0 18px rgba(102,126,234,.95)}}';
+      +'@keyframes leTxtGlow{0%,100%{text-shadow:0 0 0 rgba(42,38,34,0)}50%{text-shadow:0 0 18px rgba(42,38,34,.95)}}';
     FD.head.appendChild(s);
   }
   var tip=null;

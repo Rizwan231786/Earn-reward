@@ -1,1151 +1,468 @@
-<!DOCTYPE html>
+<?php
+// ZAVI COLLECTION - storefront homepage (junaidjamshed-style layout).
+// Products come from the admin panel (data/posts.json); each card opens that
+// product's page, which leads to the order form. Nothing here takes payments.
+if (!defined('GS_DATA_DIR')) define('GS_DATA_DIR', __DIR__ . '/data');
+
+function zv_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+// Same folder lookup as admin.php gsPostWeb()
+function zv_post_web($slug) {
+    if (is_dir(GS_DATA_DIR . '/posts/' . $slug)) return 'data/posts/' . $slug;
+    if (is_dir(__DIR__ . '/posts/' . $slug))     return 'posts/' . $slug;
+    return $slug;
+}
+
+function zv_money($cur, $v) {
+    $n = preg_replace('/[^0-9.]/', '', (string)$v);
+    if ($n === '' || (float)$n <= 0) return '';
+    return trim($cur) . ' ' . number_format((float)$n);
+}
+
+$zvProducts = array();
+$zvFile = GS_DATA_DIR . '/posts.json';
+if (is_file($zvFile)) {
+    $all = json_decode((string)@file_get_contents($zvFile), true);
+    if (is_array($all)) {
+        foreach ($all as $p) {
+            if (!is_array($p) || empty($p['slug']) || empty($p['title'])) continue;
+            $slug = preg_replace('/[^a-z0-9_-]/', '', strtolower($p['slug']));
+            if ($slug === '') continue;
+            $web = zv_post_web($slug);
+            $img = (!empty($p['images']) && is_array($p['images'])) ? $web . '/img/' . rawurlencode(basename($p['images'][0])) : '';
+            $img2 = (!empty($p['images'][1])) ? $web . '/img/' . rawurlencode(basename($p['images'][1])) : '';
+            $cur = !empty($p['currency']) ? $p['currency'] : 'Rs.';
+            $price = zv_money($cur, isset($p['price']) && $p['price'] !== '' ? $p['price'] : (isset($p['base_price']) ? $p['base_price'] : ''));
+            $was = zv_money($cur, isset($p['orig_price']) ? $p['orig_price'] : '');
+            $pn = (float)preg_replace('/[^0-9.]/', '', (string)(isset($p['price']) ? $p['price'] : 0));
+            $on = (float)preg_replace('/[^0-9.]/', '', (string)(isset($p['orig_price']) ? $p['orig_price'] : 0));
+            $off = ($on > $pn && $pn > 0) ? (int)round(100 - $pn * 100 / $on) : 0;
+            if (!$off) $was = '';
+            $zvProducts[] = array(
+                'title' => $p['title'], 'url' => $web . '/', 'img' => $img, 'img2' => $img2,
+                'price' => $price, 'was' => $was, 'off' => $off,
+                'cat' => isset($p['category']) ? trim($p['category']) : '',
+                'created' => isset($p['created']) ? (int)$p['created'] : 0,
+            );
+        }
+    }
+}
+// newest first when the admin stored a timestamp, otherwise keep admin order
+usort($zvProducts, function ($a, $b) { return $b['created'] - $a['created']; });
+$zvCats = array();
+foreach ($zvProducts as $p) if ($p['cat'] !== '') $zvCats[$p['cat']] = true;
+$zvCats = array_keys($zvCats);
+$zvHero = '';
+foreach ($zvProducts as $p) if ($p['img'] !== '') { $zvHero = $p['img']; break; }
+?><!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="icon" type="image/x-icon" href="imgs/fav.png">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZAVI COLLECTION</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* Reset and Base Styles */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        body {
-            background-color: #f8f9fa;
-            color: #333;
-            line-height: 1.6;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 20px;
-        }
-
-        /* Header Styles - Awesome Gradient */
-        header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px 0;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-            position: relative;
-            overflow: hidden;
-        }
-
-        header::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 50%);
-            pointer-events: none;
-        }
-
-        
-
-        .logo {
-            font-size: 28px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
-        }
-
-        .logo i {
-            margin-right: 10px;
-            font-size: 32px;
-            color: #ffdd00;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 25px;
-        }
-
-        .nav-links a {
-            color: white;
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            border-radius: 5px;
-        }
-
-        .nav-links a:hover {
-            color: #ffdd00;
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-2px);
-        }
-
-    
-
-        /* Hero Section */
-        .hero {
-            background: linear-gradient(rgba(102, 126, 234, 0.8), rgba(118, 75, 162, 0.8)), url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1350&q=80');
-            background-size: cover;
-            background-position: center;
-            color: white;
-            text-align: center;
-            padding: 100px 0;
-            margin-bottom: 60px;
-            border-radius: 0 0 20px 20px;
-        }
-
-        .hero h1 {
-            font-size: 48px;
-            margin-bottom: 20px;
-            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
-        }
-
-        .hero p {
-            font-size: 22px;
-            max-width: 800px;
-            margin: 0 auto 30px;
-            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
-        }
-
-        .hero-btn {
-            display: inline-block;
-            background: #ffdd00;
-            color: #333;
-            padding: 15px 35px;
-            border-radius: 50px;
-            font-size: 18px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.3s;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-        }
-
-        .hero-btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-            background: #ffed4e;
-        }
-
-        /* Assurance Badge */
-        .assurance-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #4CAF50, #45a049);
-            color: white;
-            padding: 8px 20px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            margin: 10px 0;
-            box-shadow: 0 3px 10px rgba(76, 175, 80, 0.3);
-        }
-
-        .quality-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #2196F3, #0b7dda);
-            color: white;
-            padding: 8px 20px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            margin: 10px 0;
-            box-shadow: 0 3px 10px rgba(33, 150, 243, 0.3);
-        }
-
-        .speed-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #ff9800, #e68900);
-            color: white;
-            padding: 8px 20px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            margin: 10px 0;
-            box-shadow: 0 3px 10px rgba(255, 152, 0, 0.3);
-        }
-
-        .protection-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #9C27B0, #7b1fa2);
-            color: white;
-            padding: 8px 20px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            margin: 10px 0;
-            box-shadow: 0 3px 10px rgba(156, 39, 176, 0.3);
-        }
-
-        .support-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #607d8b, #546e7a);
-            color: white;
-            padding: 8px 20px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            margin: 10px 0;
-            box-shadow: 0 3px 10px rgba(96, 125, 139, 0.3);
-        }
-
-        /* Main Content Sections */
-        .section {
-            background: white;
-            padding: 50px;
-            border-radius: 15px;
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
-            margin-bottom: 40px;
-        }
-
-        .section-title {
-            font-size: 36px;
-            margin-bottom: 30px;
-            color: #667eea;
-            text-align: center;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 15px;
-        }
-
-        .section-title i {
-            color: #764ba2;
-        }
-
-        .section-subtitle {
-            font-size: 24px;
-            margin: 30px 0 20px;
-            color: #667eea;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .section-content {
-            font-size: 18px;
-            line-height: 1.8;
-            margin-bottom: 25px;
-        }
-
-        .highlight {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 40px;
-            border-radius: 15px;
-            margin: 30px 0;
-            text-align: center;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .highlight h2 {
-            font-size: 32px;
-            margin-bottom: 20px;
-        }
-
-        .highlight p {
-            font-size: 20px;
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        /* Features Grid */
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-            margin-top: 40px;
-        }
-
-        .feature-card {
-            background: #f8f9fa;
-            padding: 30px;
-            border-radius: 10px;
-            text-align: center;
-            transition: all 0.3s;
-            border: 2px solid transparent;
-            position: relative;
-        }
-
-        .feature-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-            border-color: #667eea;
-        }
-
-        .feature-icon {
-            font-size: 50px;
-            color: #667eea;
-            margin-bottom: 20px;
-        }
-
-        .feature-title {
-            font-size: 22px;
-            margin-bottom: 15px;
-            color: #333;
-        }
-
-        .feature-desc {
-            font-size: 16px;
-            color: #666;
-        }
-
-        /* Delivery Info */
-        .delivery-info {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 30px;
-            margin-top: 30px;
-        }
-
-        .delivery-card {
-            background: #f0f2ff;
-            padding: 25px;
-            border-radius: 10px;
-            text-align: center;
-            border-left: 5px solid #667eea;
-            position: relative;
-        }
-
-        .delivery-card h3 {
-            font-size: 20px;
-            margin-bottom: 15px;
-            color: #333;
-        }
-
-        .delivery-card p {
-            font-size: 18px;
-            font-weight: 600;
-            color: #667eea;
-        }
-
-        /* Policy List */
-        .policy-list {
-            list-style: none;
-            margin-top: 20px;
-        }
-
-        .policy-list li {
-            padding: 15px 0;
-            border-bottom: 1px solid #eee;
-            display: flex;
-            align-items: flex-start;
-            gap: 15px;
-        }
-
-        .policy-list li:last-child {
-            border-bottom: none;
-        }
-
-        .policy-list i {
-            color: #667eea;
-            font-size: 20px;
-            margin-top: 5px;
-        }
-
-        .policy-text h4 {
-            font-size: 20px;
-            margin-bottom: 8px;
-            color: #333;
-        }
-
-        .policy-text p {
-            font-size: 16px;
-            color: #666;
-        }
-
-        /* Read More Button */
-        .read-more {
-            text-align: center;
-            margin-top: 40px;
-        }
-
-        .read-more-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 15px 40px;
-            border-radius: 50px;
-            font-size: 18px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-            margin: 10px;
-        }
-
-        .read-more-btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
-        }
-
-        .secondary-btn {
-            background: #f0f0f0;
-            color: #333;
-        }
-
-        .secondary-btn:hover {
-            background: #e0e0e0;
-        }
-
-        /* Policy Details */
-        .policy-details {
-            display: none;
-            background: #f9f9f9;
-            padding: 25px;
-            border-radius: 10px;
-            margin-top: 20px;
-            border-left: 4px solid #667eea;
-        }
-
-        .policy-details.active {
-            display: block;
-        }
-
-        .policy-details h4 {
-            font-size: 20px;
-            margin-bottom: 15px;
-            color: #333;
-        }
-
-        .policy-details ul {
-            margin-left: 20px;
-            margin-bottom: 15px;
-        }
-
-        .policy-details li {
-            margin-bottom: 10px;
-        }
-
-        /* Footer - Awesome Gradient matching header */
-        footer {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 50px 0 20px;
-            position: relative;
-            overflow: hidden;
-            margin-top: 60px;
-        }
-
-        footer::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 50%);
-            pointer-events: none;
-        }
-
-        .footer-content {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 30px;
-            margin-bottom: 30px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .footer-column h3 {
-            font-size: 18px;
-            margin-bottom: 20px;
-            position: relative;
-            padding-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .footer-column h3::after {
-            content: "";
-            position: absolute;
-            left: 0;
-            bottom: 0;
-            width: 40px;
-            height: 2px;
-            background: #ffdd00;
-        }
-
-        .footer-links {
-            list-style: none;
-        }
-
-        .footer-links li {
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .footer-links a {
-            color: #e0e0e0;
-            text-decoration: none;
-            transition: color 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .footer-links a:hover {
-            color: #ffdd00;
-        }
-
-        .footer-links i {
-            width: 20px;
-            text-align: center;
-            color: #ffdd00;
-        }
-
-        .social-icons {
-            display: flex;
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .social-icons a {
-            color: white;
-            font-size: 20px;
-            transition: all 0.3s;
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .social-icons a:hover {
-            color: #ffdd00;
-            transform: translateY(-3px);
-            background: rgba(255, 255, 255, 0.2);
-        }
-
-        .footer-bottom {
-            text-align: center;
-            padding-top: 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            font-size: 14px;
-            color: #ccc;
-            position: relative;
-            z-index: 1;
-        }
-
-        /* Responsive Design */
-        @media (max-width: 992px) {
-            .footer-content {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            
-            .features-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-
-        @media (max-width: 768px) {
-            .header-content {
-            ;
-            }
-            
-            .nav-links {
-                flex-wrap: wrap;
-                justify-content: center;
-            }
-            
-            .footer-content {
-                grid-template-columns: 1fr;
-            }
-            
-            .features-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .hero h1 {
-                font-size: 36px;
-            }
-            
-            .hero p {
-                font-size: 18px;
-            }
-            
-            .section-title {
-                font-size: 28px;
-            }
-            
-            .section {
-                padding: 30px 20px;
-            }
-        }
-        /* header design */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        body {
-            background-color: #f8f9fa;
-            color: #333;
-            line-height: 1.6;
-        }
-
-        .container-header {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 20px;
-        }
-
-        /* Header Styles - Awesome Gradient */
-        header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px 0;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-            position: relative;
-            overflow: hidden;
-        }
-
-        header::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 50%);
-            pointer-events: none;
-        }
-
-        .header-content {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: relative;
-            z-index: 1;
-        }
-
-        .logo {
-            font-size: 28px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
-        }
-
-        .logo i {
-            margin-right: 10px;
-            font-size: 32px;
-            color: #ffdd00;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 25px;
-        }
-
-        .nav-links a {
-            color: white;
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            border-radius: 5px;
-        }
-
-        .nav-links a:hover {
-            color: #ffdd00;
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-2px);
-        }
-
-        .header-actions {
-            display: flex;
-            gap: 15px;
-        }
-
-        .header-actions i {
-            font-size: 20px;
-            cursor: pointer;
-            transition: all 0.3s;
-            padding: 10px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .header-actions i:hover {
-            transform: scale(1.1);
-            background: rgba(255, 255, 255, 0.2);
-            color: #ffdd00;
-        }
-
-        /* Mobile Menu Toggle */
-        .mobile-menu-toggle {
-            display: none;
-            background: none;
-            border: none;
-            color: white;
-            font-size: 24px;
-            cursor: pointer;
-            padding: 5px;
-        }
-
-        /* Country Restriction Popup */
-        .country-popup {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.7);
-            z-index: 2000;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .country-popup.active {
-            display: flex;
-        }
-
-        .popup-content {
-            background: white;
-            padding: 40px;
-            border-radius: 15px;
-            text-align: center;
-            max-width: 500px;
-            width: 90%;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            animation: popupAppear 0.3s ease-out;
-        }
-
-        @keyframes popupAppear {
-            from {
-                opacity: 0;
-                transform: scale(0.8) translateY(-20px);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1) translateY(0);
-            }
-        }
-
-        .popup-icon {
-            font-size: 60px;
-            color: #ff6b6b;
-            margin-bottom: 20px;
-        }
-
-        .popup-title {
-            font-size: 24px;
-            margin-bottom: 15px;
-            color: #333;
-        }
-
-        .popup-message {
-            font-size: 16px;
-            color: #666;
-            margin-bottom: 25px;
-            line-height: 1.6;
-        }
-
-        .popup-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 12px 30px;
-            border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-
-        .popup-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        /* Responsive Design */
-        @media (max-width: 992px) {
-            .nav-links {
-                gap: 15px;
-            }
-            
-            .logo {
-                font-size: 24px;
-            }
-            
-            .logo i {
-                font-size: 28px;
-            }
-        }
-
-        @media (max-width: 895px) {
-            .header-content {
-                flex-wrap: wrap;
-            }
-            
-            .logo {
-                flex: 1;
-            }
-            
-            .mobile-menu-toggle {
-                display: block;
-            }
-            
-            .nav-links {
-                display: none;
-                width: 100%;
-                flex-direction: column;
-                gap: 10px;
-                margin-top: 15px;
-                padding: 15px;
-                background: rgba(255, 255, 255, 0.1);
-                border-radius: 10px;
-            }
-            
-            .nav-links.active {
-                display: flex;
-            }
-            
-            .nav-links a {
-                justify-content: center;
-                padding: 12px;
-            }
-            
-            .header-actions {
-                gap: 10px;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .header-content {
-                gap: 15px;
-            }
-            
-            .logo {
-                width: 100%;
-            }
-            
-            .mobile-menu-toggle {
-                position: absolute;
-                       right: -8px;
-        top: 2px;
-            }
-            
-            .header-actions {
-                width: 100%;
-                justify-content: center;
-            }
-            
-            .popup-content {
-                padding: 30px 20px;
-            }
-            
-            .popup-title {
-                font-size: 20px;
-            }
-        }
-
-        /* end header design */
-        /* ... (end header design) ... */
-    </style>
-    
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZAVI COLLECTION | Women &amp; Men Clothing in Pakistan</title>
+<meta name="description" content="ZAVI COLLECTION - modern clothing for women and men. Premium fabrics, fair prices, cash on delivery all over Pakistan.">
+<link rel="icon" type="image/x-icon" href="imgs/fav.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ivory:#f7f5f0; --paper:#ffffff; --ink:#191919; --ink-2:#4a4038; --muted:#7a716a;
+  --line:#e6e0d6; --sand:#efe9df; --gold:#b89968; --sale:#9b2c2c;
+  --serif:"Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --sans:"Jost", "Helvetica Neue", Arial, sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.wrap{max-width:1320px;margin:0 auto;padding:0 16px}
+@media(min-width:768px){.wrap{padding:0 32px}}
+
+/* announcement */
+.annc{background:var(--ink);color:#f3eee6;font-size:12px;letter-spacing:.14em;text-transform:uppercase;text-align:center;padding:9px 12px}
+.annc span{opacity:.55;margin:0 10px}
+@media(max-width:520px){.annc{font-size:10px;letter-spacing:.08em;padding:8px 10px}.annc span{margin:0 6px}}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.hdr-in{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:72px}
+.brand{font-family:var(--serif);font-weight:700;font-size:26px;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;grid-column:2}
+.brand small{display:block;font-family:var(--sans);font-size:9.5px;letter-spacing:.42em;font-weight:500;color:var(--muted);text-align:center;margin-top:-4px}
+.burger{grid-column:1;justify-self:start;background:none;border:0;width:40px;height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.hdr-right{grid-column:3;justify-self:end;display:flex;gap:6px}
+.hdr-right a{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.nav{border-top:1px solid var(--line);display:none}
+.nav ul{list-style:none;display:flex;justify-content:center;gap:38px;height:48px;align-items:center}
+.nav a{font-size:12.5px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;position:relative;padding:4px 0}
+.nav a::after{content:"";position:absolute;left:0;right:100%;bottom:-2px;height:1px;background:var(--ink);transition:right .3s}
+.nav a:hover::after{right:0}
+.nav a.sale{color:var(--sale)}
+@media(min-width:960px){.nav{display:block}.burger{display:none}.brand{font-size:30px}}
+
+/* drawer */
+.drawer-bg{position:fixed;inset:0;background:rgba(25,25,25,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:90}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:min(86vw,340px);background:var(--paper);z-index:91;transform:translateX(-100%);transition:transform .35s ease;display:flex;flex-direction:column}
+body.menu-open .drawer{transform:none}
+body.menu-open .drawer-bg{opacity:1;pointer-events:auto}
+body.menu-open{overflow:hidden}
+.drawer-top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+.drawer-top b{font-family:var(--serif);letter-spacing:.16em;font-size:20px}
+.drawer-top button{background:none;border:0;width:40px;height:40px;cursor:pointer;font-size:26px;line-height:1;color:var(--ink)}
+.drawer ul{list-style:none;padding:8px 0;overflow:auto}
+.drawer li a{display:block;padding:15px 22px;font-size:13.5px;letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid #f1ede6}
+.drawer .d-foot{margin-top:auto;padding:18px 22px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* hero */
+.hero{position:relative;background:var(--sand);overflow:hidden}
+.hero-in{display:grid;min-height:min(78vh,640px)}
+.hero-img{position:relative;min-height:56vh}
+.hero-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.hero-img.empty{background:linear-gradient(150deg,#ece4d6 0%,#d9ccb6 55%,#c7b597 100%)}
+.hero-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:40px 24px 48px}
+.eyebrow{font-size:11.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--ink-2)}
+.hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(40px,7vw,78px);line-height:1.02;margin:14px 0 16px;letter-spacing:.01em}
+.hero p{color:var(--ink-2);max-width:430px;font-size:16px;font-weight:300}
+.btn{display:inline-block;margin-top:28px;background:var(--ink);color:#fff;font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;padding:16px 38px;border:1px solid var(--ink);transition:background .25s,color .25s}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{background:var(--ink);color:#fff}
+@media(min-width:900px){
+  .hero-in{grid-template-columns:1.05fr 1fr}
+  .hero-img{order:2;min-height:auto}
+  .hero-copy{padding:60px 8% 60px 12%}
+}
+
+/* usp strip */
+.usp{border-bottom:1px solid var(--line)}
+.usp ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr)}
+.usp li{display:flex;gap:12px;align-items:center;justify-content:center;padding:18px 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left}
+.usp li svg{flex:none;color:var(--gold)}
+@media(min-width:900px){.usp ul{grid-template-columns:repeat(4,1fr)}.usp li+li{border-left:1px solid var(--line)}}
+
+/* section heads */
+.sec{padding:64px 0}
+.sec-h{text-align:center;margin-bottom:34px}
+.sec-h h2{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.2vw,44px);letter-spacing:.02em}
+.sec-h p{color:var(--muted);font-size:14px;letter-spacing:.06em;margin-top:6px}
+
+/* category tabs */
+.tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:-8px 0 30px}
+.tabs button{background:none;border:1px solid var(--line);padding:9px 20px;font:500 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;color:var(--ink-2);transition:all .2s}
+.tabs button.on,.tabs button:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* product grid */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 12px}
+@media(min-width:768px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 22px}}
+@media(min-width:1180px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{display:block}
+.card-img{position:relative;aspect-ratio:3/4;background:var(--sand);overflow:hidden}
+.card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s,transform .9s ease}
+.card-img img.alt{opacity:0}
+.card:hover .card-img img.alt{opacity:1}
+.card:hover .card-img img{transform:scale(1.03)}
+.card-img .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:22px;letter-spacing:.2em;color:#b9ad9a}
+.badge{position:absolute;top:10px;left:10px;background:var(--sale);color:#fff;font-size:10.5px;letter-spacing:.12em;padding:4px 9px;text-transform:uppercase;z-index:2}
+.quick{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(255,255,255,.95);text-align:center;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;padding:11px 6px;transform:translateY(130%);transition:transform .3s;z-index:2}
+.card:hover .quick{transform:none}
+@media(hover:none){.quick{display:none}}
+.card-b{padding:14px 2px 0;text-align:center}
+.card-t{font-size:14px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+.card-p{margin-top:6px;font-size:14px;font-weight:500;letter-spacing:.04em}
+.card-p s{color:var(--muted);font-weight:400;margin-right:8px}
+.card-p .now.on-sale{color:var(--sale)}
+.empty{text-align:center;padding:48px 16px;border:1px dashed var(--line);color:var(--muted)}
+.empty b{display:block;font-family:var(--serif);font-size:26px;color:var(--ink);font-weight:600;margin-bottom:6px}
+
+/* editorial band */
+.band{background:var(--ink);color:#f3eee6;text-align:center;padding:72px 16px}
+.band .eyebrow{color:#cdbfa6}
+.band h2{font-family:var(--serif);font-weight:500;font-size:clamp(30px,4.6vw,52px);margin:12px auto 10px;max-width:820px;line-height:1.12}
+.band p{color:#cfc6b8;max-width:560px;margin:0 auto;font-weight:300}
+.band .btn{background:#f3eee6;color:var(--ink);border-color:#f3eee6}
+.band .btn:hover{background:transparent;color:#f3eee6}
+
+/* policies */
+.pol{background:var(--ivory)}
+.pol-list{max-width:880px;margin:0 auto;border-top:1px solid var(--line)}
+.pol-list details{border-bottom:1px solid var(--line);background:transparent}
+.pol-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 4px}
+.pol-list summary::-webkit-details-marker{display:none}
+.pol-list summary h3{font-family:var(--serif);font-weight:600;font-size:22px}
+.pol-list summary span{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.pol-list summary i{flex:none;width:14px;height:14px;position:relative}
+.pol-list summary i::before,.pol-list summary i::after{content:"";position:absolute;left:0;right:0;top:6px;height:1.5px;background:var(--ink);transition:transform .25s}
+.pol-list summary i::after{transform:rotate(90deg)}
+.pol-list details[open] summary i::after{transform:rotate(0)}
+.pol-body{padding:0 4px 24px;color:var(--ink-2);font-size:15px;font-weight:300}
+.pol-body ul{margin:10px 0 0 18px}
+.pol-body li{margin:6px 0}
+.pol-body strong{font-weight:500;color:var(--ink)}
+
+/* footer */
+.ftr{background:#141414;color:#cfc6b8;padding:60px 0 0;font-size:14px}
+.ftr-grid{display:grid;grid-template-columns:1fr;gap:34px}
+@media(min-width:768px){.ftr-grid{grid-template-columns:1.3fr 1fr 1fr 1.2fr}}
+.ftr h4{color:#fff;font-size:12px;letter-spacing:.22em;text-transform:uppercase;font-weight:500;margin-bottom:16px}
+.ftr .f-brand{font-family:var(--serif);font-size:26px;letter-spacing:.16em;color:#fff;margin-bottom:10px}
+.ftr ul{list-style:none}
+.ftr li{margin:9px 0}
+.ftr a:hover{color:#fff}
+.ftr-bot{border-top:1px solid #2a2a2a;margin-top:46px;padding:20px 0;text-align:center;font-size:12px;letter-spacing:.08em;color:#8d857a}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}*{scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
-    <!-- Header Section -->
-     <header>
-        <div class="container-header">
-            <div class="header-content">
-                <a href="/" style="color: white;
-    text-decoration: none;">
-                <div class="logo">
-                    <img src="imgs/logo1.png" style="width: 60px;">
-                    ZAVI COLLECTION
-                </div>
-                </a>
-                <button class="mobile-menu-toggle" id="mobile-menu-toggle">
-                    <i class="fas fa-bars"></i>
-                </button>
-               
-                
-                <div class="nav-links" id="nav-links">
-                    <a href="/"><i class="fas fa-home"></i> Home</a>
-                       <a href="about"><i class="fas fa-info-circle"></i> About</a>
-                    <a href="contact"><i class="fas fa-envelope"></i> Contact</a>
-                    <a href="returns"><i class="fas fa-undo-alt"></i> Returns</a>
-                    <a href="faq"><i class="fas fa-question-circle"></i> FAQ</a>
-                 
-                </div>
-                
-                
-            </div>
-        </div>
-    </header>
-     
-        </section>
 
-        <!-- Policies Section -->
-        <section class="section">
-            <h2 class="section-title"><i class="fas fa-file-contract"></i> Our Policies</h2>
-            
-            <ul class="policy-list">
-                <li>
-                    <i class="fas fa-undo-alt"></i>
-                    <div class="policy-text">
-                        <h4>Easy Return Policy <span class="assurance-badge">Hassle-Free</span></h4>
-                        <p>Not satisfied with your purchase? No problem! We offer a hassle-free 14-day return policy. If the product doesn't meet your expectations, simply contact our customer service, and we'll guide you through the easy return process.</p>
-                    </div>
-                </li>
-                <div class="policy-details" id="return-policy-details">
-                    <h4>Detailed Return Policy Information</h4>
-                    <p>Our customer-friendly return policy ensures your complete satisfaction:</p>
-                    <ul>
-                        <li><strong>14-Day Return Window:</strong> You have 14 days from the date of delivery to initiate a return.</li>
-                        <li><strong>Condition Requirements:</strong> Products must be in original condition with all tags and packaging intact.</li>
-                        <li><strong>Return Process:</strong> Contact our customer service team to get a return authorization and shipping label.</li>
-                        <li><strong>Refund Timeline:</strong> Refunds are processed within 3-5 business days after we receive the returned item.</li>
-                        <li><strong>Return Shipping:</strong> Free return shipping for defective or incorrect items.</li>
-                    </ul>
-                    <p>For electronics and special category items, additional conditions may apply. Please refer to our complete return policy document for detailed information.</p>
-                </div>
-                
-                <li>
-                    <i class="fas fa-exchange-alt"></i>
-                    <div class="policy-text">
-                        <h4>Product Exchange Policy <span class="assurance-badge">Simple Process</span></h4>
-                        <p>Received the wrong item or size? We make exchanges simple and straightforward. Within 7 days of delivery, you can exchange your product for the correct one or choose a different item of equal value.</p>
-                    </div>
-                </li>
-                <div class="policy-details" id="exchange-policy-details">
-                    <h4>Detailed Exchange Policy Information</h4>
-                    <p>Our exchange policy is designed to make things right when you're not completely satisfied:</p>
-                    <ul>
-                        <li><strong>7-Day Exchange Window:</strong> Exchanges must be requested within 7 days of delivery.</li>
-                        <li><strong>Eligible Items:</strong> Most products are eligible for exchange unless marked as final sale.</li>
-                        <li><strong>Condition Requirements:</strong> Items must be unused, in original packaging with all accessories.</li>
-                        <li><strong>Exchange Process:</strong> Contact customer support to initiate the exchange process.</li>
-                        <li><strong>Size/Color Exchanges:</strong> Free exchanges for size or color changes when available.</li>
-                        <li><strong>Price Differences:</strong> If exchanging for a higher-priced item, you'll pay the difference.</li>
-                    </ul>
-                    <p>Some restrictions apply to personalized, intimate, or software products. Contact our support team for specific exchange eligibility.</p>
-                </div>
-                
-                <li>
-                    <i class="fas fa-shield-alt"></i>
-                    <div class="policy-text">
-                        <h4>Quality Assurance <span class="quality-badge">Premium Quality</span></h4>
-                        <p>Every product we import undergoes strict quality checks to ensure you receive only the best. We stand behind the quality of all our products with comprehensive warranty support.</p>
-                    </div>
-                </li>
-                <div class="policy-details" id="quality-policy-details">
-                    <h4>Detailed Quality Assurance Information</h4>
-                    <p>We take quality seriously and have implemented multiple checkpoints:</p>
-                    <ul>
-                        <li><strong>Supplier Vetting:</strong> All our international suppliers undergo rigorous qualification processes.</li>
-                        <li><strong>Pre-Shipment Inspection:</strong> Products are inspected before leaving the country of origin.</li>
-                        <li><strong>Customs Clearance Check:</strong> Additional quality checks during customs clearance in Pakistan.</li>
-                        <li><strong>Final Quality Control:</strong> Every product undergoes final inspection before shipping to customers.</li>
-                        <li><strong>Warranty Support:</strong> Manufacturer warranties are honored and supported by our team.</li>
-                        <li><strong>Quality Certifications:</strong> We maintain ISO 9001 standards for our quality management system.</li>
-                    </ul>
-                    <p>Our quality assurance team consists of experienced professionals who understand international quality standards and local market requirements.</p>
-                </div>
-                
-                <li>
-                    <i class="fas fa-user-shield"></i>
-                    <div class="policy-text">
-                        <h4>Privacy Policy <span class="protection-badge">Secure & Protected</span></h4>
-                        <p>Your privacy is our priority. We have strict policies to protect your personal information and ensure secure transactions.</p>
-                    </div>
-                </li>
-                <div class="policy-details" id="privacy-policy-details">
-                    <h4>Detailed Privacy Policy Information</h4>
-                    <p>We are committed to protecting your personal information and privacy:</p>
-                    <ul>
-                        <li><strong>Data Collection:</strong> We only collect necessary information to process your orders and improve your shopping experience.</li>
-                        <li><strong>Information Usage:</strong> Your data is used solely for order processing, delivery, and customer service.</li>
-                        <li><strong>Data Protection:</strong> We implement industry-standard security measures including SSL encryption.</li>
-                        <li><strong>Third-Party Sharing:</strong> We never sell your data and only share with essential service providers (shipping carriers, payment processors).</li>
-                        <li><strong>Your Rights:</strong> You have the right to access, correct, or delete your personal information.</li>
-                        <li><strong>Cookies:</strong> We use cookies to enhance your browsing experience and analyze website traffic.</li>
-                    </ul>
-                    <p>Our complete privacy policy document provides detailed information about how we collect, use, and protect your data.</p>
-                </div>
-                
-                <li>
-                    <i class="fas fa-headset"></i>
-                    <div class="policy-text">
-                        <h4>Customer Support <span class="support-badge">Always Available</span></h4>
-                        <p>Our dedicated customer support team is available 7 days a week to assist you with any questions or concerns. We believe in building lasting relationships with our customers through exceptional service.</p>
-                    </div>
-                </li>
-                <div class="policy-details" id="support-policy-details">
-                    <h4>Detailed Customer Support Information</h4>
-                    <p>We provide comprehensive customer support through multiple channels:</p>
-                    <ul>
-                        <li><strong>24/7 Support:</strong> Round-the-clock customer service via phone, email, and live chat.</li>
-                        <li><strong>Multiple Languages:</strong> Support available in Urdu, English, and regional languages.</li>
-                        <li><strong>Expert Assistance:</strong> Our team includes product specialists and import experts.</li>
-                        <li><strong>Response Time:</strong> We commit to response within 2 hours for urgent inquiries.</li>
-                        <li><strong>After-Sales Support:</strong> Continuous support even after your purchase is delivered.</li>
-                        <li><strong>Technical Support:</strong> Specialized technical assistance for electronics and complex products.</li>
-                    </ul>
-                    <p>Contact us through any channel, and our trained representatives will provide prompt, professional assistance for all your needs.</p>
-                </div>
-            </ul>
-            
-            <div class="read-more">
-                <button class="read-more-btn" onclick="togglePolicy('return-policy-details')">
-                    <i class="fas fa-undo-alt"></i> Read Return Policy Details
-                </button>
-                <button class="read-more-btn" onclick="togglePolicy('exchange-policy-details')">
-                    <i class="fas fa-exchange-alt"></i> Read Exchange Policy Details
-                </button>
-                <button class="read-more-btn" onclick="togglePolicy('quality-policy-details')">
-                    <i class="fas fa-shield-alt"></i> Read Quality Policy Details
-                </button>
-                <button class="read-more-btn" onclick="togglePolicy('privacy-policy-details')">
-                    <i class="fas fa-user-shield"></i> Read Privacy Policy Details
-                </button>
-                <button class="read-more-btn" onclick="togglePolicy('support-policy-details')">
-                    <i class="fas fa-headset"></i> Read Support Policy Details
-                </button>
-            </div>
-        </section>
+<div class="annc">Free Delivery All Over Pakistan<span>|</span>Cash on Delivery</div>
 
-        <!-- Why Choose Us Section -->
-        <section class="section">
-            <h2 class="section-title"><i class="fas fa-award"></i> Why Choose ZAVI COLLECTION?</h2>
-            
-            <div class="features-grid">
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <i class="fas fa-globe"></i>
-                    </div>
-                    <h3 class="feature-title">Global Sourcing</h3>
-                    <p class="feature-desc">Thoughtfully designed clothing in premium, natural fabrics</p>
-                    <div class="quality-badge">Worldwide Network</div>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <i class="fas fa-bolt"></i>
-                    </div>
-                    <h3 class="feature-title">Fastest Delivery</h3>
-                    <p class="feature-desc">Quickest international shipping times in Pakistan with multiple delivery options</p>
-                    <div class="speed-badge">Express Service</div>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <i class="fas fa-check-circle"></i>
-                    </div>
-                    <h3 class="feature-title">Quality Assured</h3>
-                    <p class="feature-desc">Rigorous quality checks on all imported products with warranty support</p>
-                    <div class="quality-badge">Premium Quality</div>
-                </div>
-              
-            </div>
-            
-            <div class="read-more">
-               
-            </div>
-        </section>
+<header class="hdr">
+  <div class="wrap hdr-in">
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a href="./" class="brand">Zavi<small>Collection</small></a>
+    <div class="hdr-right">
+      <a href="#shop" aria-label="Shop">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+      </a>
     </div>
+  </div>
+  <nav class="nav" aria-label="Main">
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="#shop">New Arrivals</a></li>
+      <?php foreach (array_slice($zvCats, 0, 4) as $c): ?>
+      <li><a href="#shop" data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></a></li>
+      <?php endforeach; ?>
+      <li><a href="about">About</a></li>
+      <li><a href="contact">Contact</a></li>
+      <li><a href="faq">FAQ</a></li>
+    </ul>
+  </nav>
+</header>
 
-    <!-- Footer Section -->
-    <footer>
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-column">
-                    <h3><i class="fas fa-globe-europe"></i> ZAVI COLLECTION</h3>
-                    <p><i class="fas fa-quote-left"></i> Modern clothing for women and men — premium fabrics, fair prices, fast nationwide delivery.</p>
-                
-                </div>
-                <div class="footer-column">
-                    <h3><i class="fas fa-link"></i> Quick Links</h3>
-                    <ul class="footer-links">
-                        <li><a href="/"><i class="fas fa-home"></i> Home</a></li>
-                        <li><a href="about"><i class="fas fa-info-circle"></i> About Us</a></li>
-                    </ul>
-                </div>
-                <div class="footer-column">
-                    <h3><i class="fas fa-headset"></i> Customer Service</h3>
-                    <ul class="footer-links">
-                        <li><a href="contact"><i class="fas fa-envelope"></i> Contact Us</a></li>
-                        <li><a href="policy"><i class="fas fa-shipping-fast"></i> Shipping Policy</a></li>
-                        <li><a href="returns"><i class="fas fa-undo-alt"></i> Returns & Refunds</a></li>
-                        <li><a href="faq"><i class="fas fa-question-circle"></i> FAQ</a></li>
-                        <li><a href="returns"><i class="fas fa-exchange-alt"></i> Exchange Policy</a></li>
-                    </ul>
-                </div>
-                <div class="footer-column">
-                    <h3><i class="fas fa-address-card"></i> Contact Info</h3>
-                    <ul class="footer-links">
-                        <li><i class="fas fa-map-marker-alt"></i> Islamabad,Lahore,Faisalabad, Pakistan</li>
-                        <li><i class="fas fa-phone"></i> +92 300 1234567</li>
-                        <li><i class="fas fa-envelope"></i> info@zavicollection.pk</li>
-                        <li><i class="fas fa-clock"></i> Mon-Sun: 9AM-11PM</li>
-                    </ul>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <p><i class="far fa-copyright"></i> 2020 ZAVI COLLECTION. All rights reserved.</p>
-            </div>
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-label="Menu">
+  <div class="drawer-top"><b>ZAVI</b><button id="drawerClose" aria-label="Close menu">&times;</button></div>
+  <ul>
+    <li><a href="./">Home</a></li>
+    <li><a href="#shop">New Arrivals</a></li>
+    <?php foreach ($zvCats as $c): ?>
+    <li><a href="#shop" data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></a></li>
+    <?php endforeach; ?>
+    <li><a href="about">About Us</a></li>
+    <li><a href="contact">Contact</a></li>
+    <li><a href="returns">Returns &amp; Exchange</a></li>
+    <li><a href="policy">Shipping Policy</a></li>
+    <li><a href="faq">FAQ</a></li>
+  </ul>
+  <div class="d-foot">Mon&ndash;Sun, 9AM&ndash;11PM<br>info@zavicollection.pk</div>
+</aside>
+
+<section class="hero">
+  <div class="hero-in">
+    <div class="hero-img<?= $zvHero === '' ? ' empty' : '' ?>">
+      <?php if ($zvHero !== ''): ?><img src="<?= zv_h($zvHero) ?>" alt="New season collection" fetchpriority="high"><?php endif; ?>
+    </div>
+    <div class="hero-copy">
+      <span class="eyebrow">New Season</span>
+      <h1>The New<br>Collection</h1>
+      <p>Thoughtfully made clothing for women and men &mdash; premium fabrics, refined details and prices that stay fair.</p>
+      <a href="#shop" class="btn">Shop Now</a>
+    </div>
+  </div>
+</section>
+
+<section class="usp">
+  <ul class="wrap">
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>Free Delivery</li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.6"/></svg>Cash on Delivery</li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>7-Day Exchange</li>
+    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Quality Checked</li>
+  </ul>
+</section>
+
+<section class="sec" id="shop">
+  <div class="wrap">
+    <div class="sec-h rv"><h2>New Arrivals</h2><p>The latest pieces, just in</p></div>
+    <?php if (count($zvCats) > 1): ?>
+    <div class="tabs rv" id="tabs">
+      <button class="on" data-cat="">All</button>
+      <?php foreach ($zvCats as $c): ?><button data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></button><?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
+    <?php if (!$zvProducts): ?>
+      <div class="empty rv"><b>Our new collection is arriving soon</b>Please check back shortly.</div>
+    <?php else: ?>
+    <div class="grid" id="grid">
+      <?php foreach ($zvProducts as $p): ?>
+      <a class="card rv" href="<?= zv_h($p['url']) ?>" data-cat="<?= zv_h($p['cat']) ?>">
+        <div class="card-img">
+          <?php if ($p['off']): ?><span class="badge"><?= (int)$p['off'] ?>% Off</span><?php endif; ?>
+          <?php if ($p['img'] !== ''): ?>
+            <img src="<?= zv_h($p['img']) ?>" alt="<?= zv_h($p['title']) ?>" loading="lazy">
+            <?php if ($p['img2'] !== ''): ?><img class="alt" src="<?= zv_h($p['img2']) ?>" alt="" loading="lazy"><?php endif; ?>
+          <?php else: ?><span class="ph">ZAVI</span><?php endif; ?>
+          <span class="quick">Shop Now</span>
         </div>
-    </footer>
+        <div class="card-b">
+          <div class="card-t"><?= zv_h($p['title']) ?></div>
+          <?php if ($p['price'] !== ''): ?>
+          <div class="card-p"><?php if ($p['was'] !== ''): ?><s><?= zv_h($p['was']) ?></s><?php endif; ?><span class="now<?= $p['was'] !== '' ? ' on-sale' : '' ?>"><?= zv_h($p['price']) ?></span></div>
+          <?php endif; ?>
+        </div>
+      </a>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+  </div>
+</section>
 
-    <script>
-        // Simple animation for elements when they come into view
-        document.addEventListener('DOMContentLoaded', function() {
-            // Add hover effects to feature cards
-            const featureCards = document.querySelectorAll('.feature-card');
-            featureCards.forEach(card => {
-                card.addEventListener('mouseenter', function() {
-                    this.style.transform = 'translateY(-10px)';
-                });
-                
-                card.addEventListener('mouseleave', function() {
-                    this.style.transform = 'translateY(0)';
-                });
-            });
-            
-            // Add click effect to read more buttons
-            const readMoreBtns = document.querySelectorAll('.read-more-btn');
-            readMoreBtns.forEach(btn => {
-                btn.addEventListener('click', function() {
-                    if (!this.classList.contains('secondary-btn')) {
-                        this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
-                        setTimeout(() => {
-                            this.innerHTML = '<i class="fas fa-check"></i> Policy Details Loaded';
-                        }, 1500);
-                    }
-                });
-            });
-        });
+<section class="band">
+  <div class="rv">
+    <span class="eyebrow">The Zavi Promise</span>
+    <h2>Pay only when your order reaches your door</h2>
+    <p>Cash on delivery across Pakistan, free delivery, and a simple 7-day exchange if the size isn&rsquo;t right.</p>
+    <a href="#shop" class="btn">Explore the Collection</a>
+  </div>
+</section>
 
-        // Toggle policy details
-        function togglePolicy(policyId) {
-            const policyDetails = document.getElementById(policyId);
-            policyDetails.classList.toggle('active');
-            
-            // Scroll to the policy details
-            if (policyDetails.classList.contains('active')) {
-                policyDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        }
-    </script>
+<section class="sec pol" id="policies">
+  <div class="wrap">
+    <div class="sec-h rv"><h2>Our Policies</h2><p>Simple, clear and customer-first</p></div>
+    <div class="pol-list rv">
+      <details>
+        <summary><div><h3>Easy Returns</h3><span>14 days</span></div><i></i></summary>
+        <div class="pol-body">
+          <p>Not happy with your purchase? Contact our customer service within 14 days of delivery and we will guide you through the return.</p>
+          <ul>
+            <li><strong>Return window:</strong> 14 days from the date of delivery.</li>
+            <li><strong>Condition:</strong> unworn and unwashed, with original tags and packaging.</li>
+            <li><strong>Process:</strong> contact us first so we can arrange the return.</li>
+            <li><strong>Refund timeline:</strong> processed within 3&ndash;5 working days after we receive the item.</li>
+            <li><strong>Wrong or faulty item:</strong> return delivery is free.</li>
+          </ul>
+        </div>
+      </details>
+      <details>
+        <summary><div><h3>Size &amp; Product Exchange</h3><span>7 days</span></div><i></i></summary>
+        <div class="pol-body">
+          <p>Received the wrong size or item? Exchange it within 7 days of delivery for the correct one or another piece of equal value.</p>
+          <ul>
+            <li><strong>Exchange window:</strong> request within 7 days of delivery.</li>
+            <li><strong>Eligible items:</strong> all products except those marked final sale.</li>
+            <li><strong>Condition:</strong> unworn, in original packaging with tags attached.</li>
+            <li><strong>Size / colour exchange:</strong> free, subject to availability.</li>
+            <li><strong>Price difference:</strong> if you choose a higher-priced piece, you pay only the difference.</li>
+          </ul>
+        </div>
+      </details>
+      <details>
+        <summary><div><h3>Quality</h3><span>Checked before dispatch</span></div><i></i></summary>
+        <div class="pol-body">
+          <p>Every piece is checked for stitching, fabric and finishing before it is packed and sent to you. If anything is not right when it arrives, tell us and we will make it right.</p>
+        </div>
+      </details>
+      <details>
+        <summary><div><h3>Privacy</h3><span>Your data stays private</span></div><i></i></summary>
+        <div class="pol-body">
+          <ul>
+            <li><strong>What we collect:</strong> only what is needed to deliver your order &mdash; name, phone number and address.</li>
+            <li><strong>How it is used:</strong> for order processing, delivery and customer service only.</li>
+            <li><strong>Sharing:</strong> we never sell your data; it is shared only with the courier delivering your order.</li>
+            <li><strong>Your rights:</strong> ask us at any time to see, correct or delete your information.</li>
+          </ul>
+        </div>
+      </details>
+      <details>
+        <summary><div><h3>Customer Support</h3><span>7 days a week</span></div><i></i></summary>
+        <div class="pol-body">
+          <p>Our team is available Monday to Sunday, 9AM&ndash;11PM, by phone, WhatsApp and email, in Urdu and English &mdash; before and after your purchase.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer class="ftr">
+  <div class="wrap">
+    <div class="ftr-grid">
+      <div>
+        <div class="f-brand">ZAVI</div>
+        <p>Modern clothing for women and men &mdash; premium fabrics, fair prices, fast nationwide delivery.</p>
+      </div>
+      <div>
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="./">Home</a></li>
+          <li><a href="#shop">New Arrivals</a></li>
+          <li><a href="about">About Us</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Customer Service</h4>
+        <ul>
+          <li><a href="contact">Contact Us</a></li>
+          <li><a href="policy">Shipping Policy</a></li>
+          <li><a href="returns">Returns &amp; Exchange</a></li>
+          <li><a href="faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <ul>
+          <li>Islamabad, Lahore, Faisalabad, Pakistan</li>
+          <li>+92 300 1234567</li>
+          <li>info@zavicollection.pk</li>
+          <li>Mon&ndash;Sun: 9AM&ndash;11PM</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ftr-bot">&copy; <?= date('Y') ?> ZAVI COLLECTION. All rights reserved.</div>
+</footer>
+
+<script>
+(function () {
+  var body = document.body, burger = document.getElementById('burger');
+  function setMenu(open) {
+    body.classList.toggle('menu-open', open);
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  burger.addEventListener('click', function () { setMenu(true); });
+  document.getElementById('drawerClose').addEventListener('click', function () { setMenu(false); });
+  document.getElementById('drawerBg').addEventListener('click', function () { setMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
+  document.querySelectorAll('.drawer a').forEach(function (a) { a.addEventListener('click', function () { setMenu(false); }); });
+
+  // category filter (tabs + menu links)
+  function filter(cat) {
+    document.querySelectorAll('#grid .card').forEach(function (c) {
+      c.style.display = (!cat || c.getAttribute('data-cat') === cat) ? '' : 'none';
+      if (!c.classList.contains('in')) c.classList.add('in');
+    });
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cat') === cat); });
+  }
+  document.querySelectorAll('[data-cat]').forEach(function (el) {
+    if (el.classList.contains('card')) return;
+    el.addEventListener('click', function () { filter(el.getAttribute('data-cat') || ''); });
+  });
+
+  // reveal on scroll
+  var els = document.querySelectorAll('.rv');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, { rootMargin: '0px 0px -40px 0px' });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
 </body>
 </html>
