@@ -94,11 +94,12 @@ function pe_write($id, array $p, array $values) {
 function pe_set_ai_owned($id, array $owned) { q('UPDATE products SET ai_fields = ? WHERE id = ?', [json_encode(array_values(array_unique($owned))), (int)$id]); }
 
 // ---------------------------------------------------------------- create draft
-function pe_draft_create($title, $adminId) {
+function pe_draft_create($title, $adminId, $brief = '') {
     $title = mb_substr(trim(preg_replace('/\s+/', ' ', (string)$title)), 0, 180);
     if (mb_strlen($title) < 3) throw new RuntimeException('Please enter a product title (at least 3 characters).');
+    $brief = mb_substr(trim((string)$brief), 0, 2000);
     do { $sku = 'ZC-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5)); } while (q_val('SELECT id FROM products WHERE sku = ?', [$sku]));
-    q('INSERT INTO products (name, slug, sku, gender, price, is_published, is_new) VALUES (?,?,?,?,NULL,0,1)', [$title, unique_slug('products', $title), $sku, 'unisex']);
+    q('INSERT INTO products (name, slug, sku, gender, price, is_published, is_new, ai_brief) VALUES (?,?,?,?,NULL,0,1,?)', [$title, unique_slug('products', $title), $sku, 'unisex', $brief !== '' ? $brief : null]);
     $id = (int)db()->lastInsertId();
     sync_variants($id, $adminId);
     return $id;
@@ -295,9 +296,10 @@ function pe_ai_conflicts(array $p, array $mapped) {
 function pe_ai_run($id, $scope) {
     $p = pe_product($id);
     if (!$p) throw new RuntimeException('Product not found.');
-    if (!$p['images'] && $scope === 'all') throw new RuntimeException('Add at least one product photo first.');
+    $brief = trim((string)($p['ai_brief'] ?? ''));
+    if (!$p['images'] && $brief === '' && $scope === 'all') throw new RuntimeException('Add at least one product photo, or write a short description for the AI, first.');
     $cur = ['short_description' => $p['short_description'], 'description' => $p['description'], 'fabric' => in_array('fabric', $p['ai_owned'], true) ? '' : $p['fabric'],
-            'gender' => $p['gender'] !== 'unisex' ? $p['gender'] : '', 'clothing_type' => $p['attrs']['clothing_type'] ?? ''];
+            'gender' => $p['gender'] !== 'unisex' ? $p['gender'] : '', 'clothing_type' => $p['attrs']['clothing_type'] ?? '', 'owner_brief' => $brief];
     $res = ai_generate($p['name'], array_column($p['images'], 'path'), $scope, $cur);
     $mapped = pe_ai_map($res['fields'], $p);
     // The admin's own title counts as theirs: it is offered for replacement, never replaced silently.
@@ -330,13 +332,14 @@ function pe_ai_store_result($id, $scope, array $fields, array $meta, array $over
     $conf = pe_ai_conflicts($p, $mapped);
     $apply = []; $skipped = [];
     foreach ($mapped as $k => $v) { if (isset($conf[$k]) && !in_array($k, $overwrite, true)) { $skipped[] = $k; continue; } $apply[$k] = $v; }
+    // The AI's slug could collide with another product — make it unique before writing.
+    if (isset($apply['slug'])) $apply['slug'] = unique_slug('products', (string)$apply['slug'] !== '' ? $apply['slug'] : $p['name'], $id);
     $snap = []; foreach ($apply as $k => $v) $snap[$k] = pe_value($p, $k);
     $db = db(); $db->beginTransaction();
     try {
         $changed = pe_write($id, $p, $apply);
         if ($changed) {
             q('INSERT INTO product_ai_history (product_id, action, snapshot, admin_id) VALUES (?,?,?,?)', [$id, $scope, json_encode(['values' => array_intersect_key($snap, array_flip($changed)), 'ai_fields' => $p['ai_owned'], 'ai_suggestions' => $p['ai']], JSON_UNESCAPED_UNICODE), $adminId]);
-            if (in_array('slug', $changed, true)) q('UPDATE products SET slug = ? WHERE id = ?', [unique_slug('products', $apply['slug'], $id), $id]);
         }
         $sug = $p['ai']; $f = $fields;
         foreach (['suggested_sizes', 'suggested_colors', 'price_min', 'price_max', 'price_note', 'labels', 'image_observations', 'fabric_confidence'] as $k) if (array_key_exists($k, $f)) $sug[$k] = $f[$k];
@@ -416,7 +419,7 @@ function pe_ajax($do, $adminId) {
     try {
         switch ($do) {
             case 'pe_draft_create':
-                $id = pe_draft_create(post('title'), $adminId);
+                $id = pe_draft_create(post('title'), $adminId, post('brief'));
                 json_out(['ok' => true, 'id' => $id, 'editor' => 'admin.php?p=product&id=' . $id]);
             case 'pe_image_upload':
                 if (empty($_FILES['image'])) throw new RuntimeException('No image received. The file may be larger than the server allows (' . ini_get('upload_max_filesize') . ').');
@@ -492,9 +495,21 @@ function pe_render_new() {
     $max = (int)cs_config('max_upload_mb', 5);
     admin_shell_start('Add new product'); ?>
     <div class="pn-wrap">
-      <div class="page-head"><div><a class="crumb" href="admin.php?p=products">← Products</a><h1>Add new product</h1><p class="muted">Start with a title and photos. AI drafts everything else for you to review.</p></div></div>
+      <div class="page-head"><div><a class="crumb" href="admin.php?p=products">← Products</a><h1>Add new product</h1><p class="muted">Title + photos do, ya Roman Urdu mein likho — AI baaki sab bhar dega. Aap review kar ke save karein.</p></div></div>
       <?= pe_ai_notice_setup() ?>
-      <section class="card pn-card" id="pnCard" data-ai-ready="<?= ai_ready() ? '1' : '0' ?>" data-max-mb="<?= $max ?>">
+      <section class="card pn-card" id="pnCard" data-ai-ready="<?= ai_ready() ? '1' : '0' ?>" data-vision="<?= ai_vision() ? '1' : '0' ?>" data-max-mb="<?= $max ?>">
+        <div class="pn-brief">
+          <div class="pn-brief-head"><span aria-hidden="true">✦</span> Roman Urdu mein likho — AI baaki sab fill karega <em>(optional)</em></div>
+          <textarea id="pnBrief" class="pn-brief-ta" rows="3" maxlength="2000" placeholder="Yahan Roman Urdu mein product describe karo…&#10;Misaal: ye embroidered lawn ka 3-piece suit hai, shirt par heavy front work, printed dupatta, summer ke liye. Fabric lawn hai."></textarea>
+          <div class="pn-chips"><span class="muted">Examples:</span>
+            <?php foreach ([['Embroidered Lawn 3-Piece Suit', 'Ye embroidered lawn ka 3-piece suit hai (shirt, trouser, dupatta). Shirt par front embroidery, printed dupatta. Fabric lawn. Eid/summer ke liye.'],
+                            ['Men Formal Shirt', 'Men ki formal cotton shirt, slim fit, full sleeves, office aur casual dono ke liye. Fabric cotton.'],
+                            ['Chiffon Party Wear', 'Women ka chiffon party-wear 3-piece, embroidered front, sequin work, shaadi function ke liye.'],
+                            ['Unstitched Khaddar', 'Winter khaddar unstitched 2-piece (shirt + trouser), warm fabric, plain + thori embroidery.']] as $ex): ?>
+            <button type="button" class="chip" data-brief="<?= e($ex[1]) ?>"><?= e($ex[0]) ?></button>
+            <?php endforeach; ?>
+          </div>
+        </div>
         <div class="pn-step"><span class="pn-num">1</span><label for="pnTitle">Product title</label></div>
         <input id="pnTitle" class="pn-title" maxlength="180" placeholder="e.g. Premium Embroidered Lawn 3-Piece Suit" autocomplete="off" enterkeyhint="next">
         <div class="pn-step"><span class="pn-num">2</span><label for="pnFiles">Product images</label><span class="muted small">Front, back and close-up details · JPG, PNG or WebP · up to <?= $max ?> MB each</span></div>

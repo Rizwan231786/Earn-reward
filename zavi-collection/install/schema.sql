@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS products (
   ai_fields      TEXT NULL,                    -- JSON list of fields whose value is AI-written and not yet edited by the admin
   ai_suggestions MEDIUMTEXT NULL,              -- JSON: last AI output (suggested sizes/colours/price range/fields to confirm)
   ai_model       VARCHAR(120) NULL,
+  ai_brief       TEXT NULL,                    -- owner's Roman-Urdu/English brief, used as context for AI generation
   ai_generated_at DATETIME NULL,
   is_published   TINYINT(1) NOT NULL DEFAULT 1,
   is_featured    TINYINT(1) NOT NULL DEFAULT 0,

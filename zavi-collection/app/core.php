@@ -8,7 +8,7 @@ if (defined('CS_CORE')) return;
 define('CS_CORE', 1);
 define('CS_ROOT', dirname(__DIR__));
 define('CS_VERSION', '2.0.0');
-define('CS_SCHEMA_VERSION', 2);
+define('CS_SCHEMA_VERSION', 3);
 define('CS_BRAND', 'ZAVI COLLECTION');
 
 $GLOBALS['CS_CONFIG'] = require CS_ROOT . '/config/config.php';
@@ -869,7 +869,7 @@ function cs_migrate() {
         'addresses' => ['label' => 'VARCHAR(40) NULL AFTER customer_id'],
         'products'  => ['price_confirmed' => 'TINYINT(1) NOT NULL DEFAULT 0', 'inventory_confirmed' => 'TINYINT(1) NOT NULL DEFAULT 0', 'attributes' => 'MEDIUMTEXT NULL',
                         'tags' => 'VARCHAR(500) NULL', 'meta_keywords' => 'VARCHAR(500) NULL', 'ai_fields' => 'TEXT NULL', 'ai_suggestions' => 'MEDIUMTEXT NULL',
-                        'ai_model' => 'VARCHAR(120) NULL', 'ai_generated_at' => 'DATETIME NULL'],
+                        'ai_model' => 'VARCHAR(120) NULL', 'ai_generated_at' => 'DATETIME NULL', 'ai_brief' => 'TEXT NULL'],
         'orders'    => ['checkout_type' => "ENUM('guest','account') NOT NULL DEFAULT 'guest' AFTER customer_id"],
     ];
     foreach ($cols as $t => $list) foreach ($list as $c => $ddl) {

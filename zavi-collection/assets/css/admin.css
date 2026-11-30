@@ -505,6 +505,16 @@ body.cp-open .main{margin-right:420px}
 .cp-prompt{width:100%;border:1px solid var(--line2);border-radius:8px;padding:8px;font:inherit;font-size:13px;margin:6px 0 10px}
 @media (max-width:760px){.cp-toggle{padding:0 10px}.cp{width:100vw}}
 
-/* Germanyshop-style welcome + role badge */
+/* Classic-panel welcome + role badge */
 .role-badge{display:inline-block;margin-top:3px;font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--indigo);background:var(--indigo-soft);padding:2px 7px;border-radius:20px;align-self:flex-start}
 .side-foot{background:#FAFAFE;border-radius:12px;padding:8px;border-top:1px solid var(--line)}
+
+/* New-product: Roman-Urdu AI brief box (classic panel style) */
+.pn-brief{background:linear-gradient(135deg,#F3F0FF,#EEF4FF);border:1px solid #E0DAFB;border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.pn-brief-head{font-weight:700;font-size:14px;color:#4F46E5;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.pn-brief-head em{font-style:normal;font-weight:500;color:var(--muted)}
+.pn-brief-ta{width:100%;border:1px solid var(--line2);border-radius:10px;padding:11px 13px;font:inherit;font-size:14px;resize:vertical;background:#fff}
+.pn-brief-ta:focus{outline:none;border-color:#7C6CF0;box-shadow:0 0 0 3px rgba(124,108,240,.15)}
+.pn-chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:10px;font-size:13px}
+.pn-chips .chip{border-color:#CfC7F5;color:#4F46E5;background:#fff}
+.pn-chips .chip:hover{background:#4F46E5;color:#fff;border-color:#4F46E5}

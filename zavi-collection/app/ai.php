@@ -121,6 +121,9 @@ function ai_user_prompt($title, $scope, $imgCount, $vision, array $current) {
     $t = "Admin's product title: " . $title . "\n";
     $t .= $vision && $imgCount ? "$imgCount product photo(s) are attached, in order.\n" : "No photos are available to you for this request. Do not describe visual details you cannot know.\n";
     $t .= "Store categories: $catList\n";
+    if (trim((string)($current['owner_brief'] ?? '')) !== '') {
+        $t .= "The shopkeeper wrote this note about the product (it may be in Roman Urdu — understand it, but write the final listing in polished English). Use the facts it states (e.g. a fabric or piece count it names counts as stated by the admin); do not invent beyond it:\n\"\"\"\n" . mb_substr(trim((string)$current['owner_brief']), 0, 2000) . "\n\"\"\"\n";
+    }
     $ctx = array_filter(['Current short description' => $current['short_description'] ?? '', 'Current description' => $current['description'] ?? '', 'Fabric confirmed by admin' => $current['fabric'] ?? '',
                          'Department' => $current['gender'] ?? '', 'Clothing type' => $current['clothing_type'] ?? '']);
     foreach ($ctx as $k => $v) $t .= "$k: " . mb_substr((string)$v, 0, 1500) . "\n";

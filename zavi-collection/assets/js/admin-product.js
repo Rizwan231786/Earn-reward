@@ -33,16 +33,23 @@
   var card = $('#pnCard');
   if (card) {
     MAXMB = parseInt(card.dataset.maxMb || '5', 10);
-    var title = $('#pnTitle'), input = $('#pnFiles'), drop = $('#pnDrop'), list = $('#pnThumbs');
+    var title = $('#pnTitle'), input = $('#pnFiles'), drop = $('#pnDrop'), list = $('#pnThumbs'), brief = $('#pnBrief');
     var genBtn = $('#pnGenerate'), manBtn = $('#pnManual'), hint = $('#pnHint'), prog = $('#pnProgress');
-    var aiReady = card.dataset.aiReady === '1';
+    var aiReady = card.dataset.aiReady === '1', canSee = card.dataset.vision === '1';
     var files = []; // [{file, url}]
+    function hasBrief() { return brief && brief.value.trim().length >= 10; }
     function refresh() {
-      var ok = title.value.trim().length >= 3 && files.length > 0;
-      genBtn.disabled = !ok || !aiReady; manBtn.disabled = !(title.value.trim().length >= 3);
+      var hasTitle = title.value.trim().length >= 3;
+      var ok = hasTitle && (files.length > 0 || hasBrief());
+      genBtn.disabled = !ok || !aiReady; manBtn.disabled = !hasTitle;
       genBtn.classList.toggle('is-ready', ok && aiReady);
-      hint.textContent = !title.value.trim() ? 'Add a title and at least one photo to continue.' : (!files.length ? 'Now add at least one product photo.' : (aiReady ? 'Ready. AI will analyse the title and ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '.' : 'AI is not set up — use "Create manually" or add a key in Settings → AI.'));
+      hint.textContent = !hasTitle ? 'Product ka title likhein (ya upar Roman Urdu mein describe karein).'
+        : !ok ? 'Ab photos add karein, ya upar Roman Urdu mein thora describe karein — dono mein se kuch bhi.'
+        : !aiReady ? 'AI set up nahi hai — "Create manually" use karein, ya Settings → AI mein key daalein.'
+        : (files.length ? ('Ready. AI ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + (hasBrief() ? ' + aap ki tafseel' : '') + (canSee ? '' : ' (title/tafseel se, photos read nahi hotin)') + ' use kar ke sab bharega.')
+                        : 'Ready. AI aap ki tafseel se saara content bharega (photos baad mein add kar sakte hain).');
     }
+    if (brief) brief.addEventListener('input', refresh);
     function render() {
       list.innerHTML = '';
       files.forEach(function (f, i) {
@@ -85,7 +92,7 @@
     function start(useAi) {
       genBtn.disabled = manBtn.disabled = true; title.disabled = true;
       setProg(0.03, 'Creating draft…');
-      api({ do: 'pe_draft_create', title: title.value.trim() }).then(function (r) {
+      api({ do: 'pe_draft_create', title: title.value.trim(), brief: brief ? brief.value.trim() : '' }).then(function (r) {
         if (!r.ok) throw new Error(r.error);
         var id = r.id, editor = r.editor, i = 0, failed = [];
         function next() {
@@ -106,7 +113,14 @@
     }
     genBtn.addEventListener('click', function () { if (!genBtn.disabled) start(true); });
     manBtn.addEventListener('click', function () { if (!manBtn.disabled) start(false); });
-    window.addEventListener('beforeunload', function (e) { if (files.length && !title.disabled) { e.preventDefault(); e.returnValue = ''; } });
+    $$('[data-brief]', card).forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (brief) { brief.value = chip.getAttribute('data-brief'); brief.focus(); }
+        if (title.value.trim() === '') title.value = chip.textContent.trim();
+        refresh();
+      });
+    });
+    window.addEventListener('beforeunload', function (e) { if ((files.length || hasBrief()) && !title.disabled) { e.preventDefault(); e.returnValue = ''; } });
     refresh(); title.focus();
   }
 
