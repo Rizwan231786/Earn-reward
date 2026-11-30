@@ -1,0 +1,11 @@
+uploads/*/*
+!uploads/*/.gitkeep
+!uploads/.htaccess
+config/database.php
+config/.installed
+storage/
+tests/screenshots/
+tests/mock-ai-requests.jsonl
+tests/e2e-results.json
+node_modules/
+dist/
