@@ -1,468 +1,854 @@
 <?php
-// ZAVI COLLECTION - storefront homepage (junaidjamshed-style layout).
-// Products come from the admin panel (data/posts.json); each card opens that
-// product's page, which leads to the order form. Nothing here takes payments.
-if (!defined('GS_DATA_DIR')) define('GS_DATA_DIR', __DIR__ . '/data');
+// ============================================================
+//  ZAVI COLLECTION - customer storefront
+//  Layout follows the junaidjamshed.com mobile storefront:
+//  category bar, MENU / logo / search-wishlist-bag header, hero,
+//  shop-by-category slider, video campaign, trending, promo banners,
+//  trending fits, store/brand banner, newsletter, footer.
+//  Every section's text/images is edited in admin.php > Homepage.
+//  Products come from admin.php > New Post (synced to clothing_store_db).
+// ============================================================
+require __DIR__ . '/store/lib.php';
+zv_session();
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
 
-function zv_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
-
-// Same folder lookup as admin.php gsPostWeb()
-function zv_post_web($slug) {
-    if (is_dir(GS_DATA_DIR . '/posts/' . $slug)) return 'data/posts/' . $slug;
-    if (is_dir(__DIR__ . '/posts/' . $slug))     return 'posts/' . $slug;
-    return $slug;
+try {
+    zv_db();
+    zv_sync_products();
+} catch (Exception $e) {
+    http_response_code(503);
+    error_log('ZAVI storefront DB error: ' . $e->getMessage());
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZAVI COLLECTION</title>'
+       . '<div style="font-family:sans-serif;max-width:480px;margin:18vh auto;padding:0 20px;text-align:center"><h1 style="letter-spacing:.2em;font-weight:600">ZAVI</h1>'
+       . '<p>We are updating the store. Please check back in a few minutes.</p></div>';
+    exit;
 }
 
-function zv_money($cur, $v) {
-    $n = preg_replace('/[^0-9.]/', '', (string)$v);
-    if ($n === '' || (float)$n <= 0) return '';
-    return trim($cur) . ' ' . number_format((float)$n);
+$C = zv_content();
+
+// ---------------------------------------------------------------- helpers
+function zv_url(array $q = array()) { $q = array_filter($q, function ($v) { return $v !== '' && $v !== null && $v !== array(); }); return $q ? '?' . http_build_query($q) : './'; }
+function zv_safe_url($u) {
+    $u = trim((string)$u);
+    if ($u === '') return '#';
+    if (preg_match('~^(https?:)?//~i', $u) || preg_match('~^[?#]~', $u)) return $u;
+    // relative paths such as assets/demo/x.jpg, uploads/store/x.mp4, data/posts/slug/img/1.jpg, ./
+    if (strpos($u, '..') === false && preg_match('~^(\./|/)?[a-z0-9_-][a-z0-9_./%-]*([?#].*)?$~i', $u)) return $u;
+    if ($u === './' || $u === '/') return $u;
+    if (preg_match('~^(mailto|tel):~i', $u)) return $u;
+    return '#';
+}
+function zv_img($u) { $u = trim((string)$u); if ($u === '') return ''; return zv_safe_url($u) === '#' ? '' : $u; }
+function zv_base_url() {
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    $host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/[^a-z0-9.:-]/i', '', $_SERVER['HTTP_HOST']) : 'localhost';
+    $path = strtok(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', '?');
+    return ($https ? 'https' : 'http') . '://' . $host . $path;
+}
+function zv_flash($msg = null, $type = 'ok') {
+    if ($msg !== null) { $_SESSION['zv_flash'] = array($msg, $type); return null; }
+    $f = isset($_SESSION['zv_flash']) ? $_SESSION['zv_flash'] : null; unset($_SESSION['zv_flash']); return $f;
+}
+function zv_redirect($u) { header('Location: ' . $u, true, 303); exit; }
+function zv_json_out($a) { header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode($a); exit; }
+function zv_post($k, $d = '') { return isset($_POST[$k]) && is_string($_POST[$k]) ? $_POST[$k] : $d; }
+function zv_get($k, $d = '') { return isset($_GET[$k]) && is_string($_GET[$k]) ? $_GET[$k] : $d; }
+
+// src grammar used by admin: new | trending | sale | all | c:<category> | g:<gender>
+function zv_src_url($src) {
+    if ($src === 'all' || $src === '') return '?c=all';
+    if (strpos($src, 'g:') === 0) return '?g=' . rawurlencode(substr($src, 2));
+    if (strpos($src, 'c:') === 0) return '?c=' . rawurlencode(zv_slugify(substr($src, 2)));
+    return '?c=' . rawurlencode($src);
 }
 
-$zvProducts = array();
-$zvFile = GS_DATA_DIR . '/posts.json';
-if (is_file($zvFile)) {
-    $all = json_decode((string)@file_get_contents($zvFile), true);
-    if (is_array($all)) {
-        foreach ($all as $p) {
-            if (!is_array($p) || empty($p['slug']) || empty($p['title'])) continue;
-            $slug = preg_replace('/[^a-z0-9_-]/', '', strtolower($p['slug']));
-            if ($slug === '') continue;
-            $web = zv_post_web($slug);
-            $img = (!empty($p['images']) && is_array($p['images'])) ? $web . '/img/' . rawurlencode(basename($p['images'][0])) : '';
-            $img2 = (!empty($p['images'][1])) ? $web . '/img/' . rawurlencode(basename($p['images'][1])) : '';
-            $cur = !empty($p['currency']) ? $p['currency'] : 'Rs.';
-            $price = zv_money($cur, isset($p['price']) && $p['price'] !== '' ? $p['price'] : (isset($p['base_price']) ? $p['base_price'] : ''));
-            $was = zv_money($cur, isset($p['orig_price']) ? $p['orig_price'] : '');
-            $pn = (float)preg_replace('/[^0-9.]/', '', (string)(isset($p['price']) ? $p['price'] : 0));
-            $on = (float)preg_replace('/[^0-9.]/', '', (string)(isset($p['orig_price']) ? $p['orig_price'] : 0));
-            $off = ($on > $pn && $pn > 0) ? (int)round(100 - $pn * 100 / $on) : 0;
-            if (!$off) $was = '';
-            $zvProducts[] = array(
-                'title' => $p['title'], 'url' => $web . '/', 'img' => $img, 'img2' => $img2,
-                'price' => $price, 'was' => $was, 'off' => $off,
-                'cat' => isset($p['category']) ? trim($p['category']) : '',
-                'created' => isset($p['created']) ? (int)$p['created'] : 0,
-            );
-        }
+function zv_icon($n, $s = 22) {
+    $p = array(
+        'menu'   => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
+        'heart'  => '<path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.4 0 5.7 3.3 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/>',
+        'bag'    => '<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+        'bagplus'=> '<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M12 12v5M9.5 14.5h5"/>',
+        'close'  => '<path d="M5 5l14 14M19 5 5 19"/>',
+        'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+        'phone'  => '<path d="M6.6 3.5 9 3l2 4.5-2.2 1.6a12 12 0 0 0 6 6l1.6-2.2L21 15l-.5 2.4A2.5 2.5 0 0 1 18 19.5C10 19.5 4.5 14 4.5 6A2.5 2.5 0 0 1 6.6 3.5z"/>',
+        'mail'   => '<rect x="3" y="5.5" width="18" height="13" rx="1"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+        'arrow'  => '<path d="M4 12h15M14 6l6 6-6 6"/>',
+        'chev'   => '<path d="m9 5 7 7-7 7"/>',
+        'filter' => '<path d="M4 6h16M7 12h10M10 18h4"/>',
+        'mute'   => '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+        'sound'  => '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+        'truck'  => '<path d="M3 6.5h11v10H3zM14 10h4l3 3v3.5h-7"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
+        'minus'  => '<path d="M5 12h14"/>', 'plus' => '<path d="M12 5v14M5 12h14"/>',
+    );
+    return '<svg class="ic" width="' . $s . '" height="' . $s . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . (isset($p[$n]) ? $p[$n] : '') . '</svg>';
+}
+
+function zv_price_html(array $p) {
+    $h = '<span class="pr-now' . ($p['compare_price'] ? ' sale' : '') . '">' . zv_money($p['price']) . '</span>';
+    if ($p['compare_price']) $h = '<s class="pr-was">' . zv_money($p['compare_price']) . '</s> ' . $h . ' <span class="pr-off">-' . (int)round(100 - $p['price'] * 100 / $p['compare_price']) . '%</span>';
+    return $h;
+}
+
+function zv_card(array $p, array $wish, $cls = '') {
+    $img = isset($p['images'][0]) ? $p['images'][0] : '';
+    $img2 = isset($p['images'][1]) ? $p['images'][1] : '';
+    $on = in_array((int)$p['id'], $wish, true);
+    $label = !$p['in_stock'] ? '<span class="tag tag-out">SOLD OUT</span>' : (zv_is_new_row($p) ? '<span class="tag">NEW IN</span>' : ($p['compare_price'] ? '<span class="tag tag-sale">SALE</span>' : ''));
+    ob_start(); ?>
+<article class="card <?= $cls ?>">
+  <div class="card-media">
+  <a class="card-img" href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>">
+    <?php if ($img): ?><img src="<?= zv_h($img) ?>" alt="<?= zv_h($p['title']) ?>" loading="lazy" decoding="async"><?php if ($img2): ?><img class="alt" src="<?= zv_h($img2) ?>" alt="" loading="lazy" decoding="async"><?php endif; ?>
+    <?php else: ?><span class="noimg">ZAVI</span><?php endif; ?>
+    <?= $label ?>
+  </a>
+  <button type="button" class="card-wish<?= $on ? ' on' : '' ?>" data-wish="<?= (int)$p['id'] ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>" aria-label="Add <?= zv_h($p['title']) ?> to wishlist"><?= zv_icon('heart', 20) ?></button>
+  <?php if ($p['in_stock']): ?><button type="button" class="card-add" data-quick="<?= (int)$p['id'] ?>" aria-label="Quick add <?= zv_h($p['title']) ?>"><?= zv_icon('bagplus', 17) ?></button><?php endif; ?>
+  </div>
+  <a class="card-b" href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>">
+    <h3 class="card-t"><?= zv_h($p['title']) ?></h3>
+    <div class="card-p"><?= zv_price_html($p) ?></div>
+  </a>
+</article>
+<?php return ob_get_clean();
+}
+
+// Bag drawer body (also returned by the API)
+function zv_bag_html() {
+    $b = zv_cart_lines();
+    ob_start();
+    if (!$b['lines']): ?>
+  <div class="bag-empty"><?= zv_icon('bag', 40) ?><p>Your bag is empty.</p><a class="btn" href="<?= zv_h(zv_url(array('c' => 'new'))) ?>">SHOP NEW IN</a></div>
+<?php else: ?>
+  <ul class="bag-list">
+  <?php foreach ($b['lines'] as $l): $p = $l['p']; ?>
+    <li class="bag-it">
+      <a href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>" class="bag-img"><?php if (!empty($p['images'][0])): ?><img src="<?= zv_h($p['images'][0]) ?>" alt="" loading="lazy"><?php endif; ?></a>
+      <div class="bag-info">
+        <a class="bag-t" href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>"><?= zv_h($p['title']) ?></a>
+        <div class="bag-v"><?= $l['size'] !== '' ? 'Size: ' . zv_h($l['size']) : '' ?><?= $l['size'] !== '' && $l['color'] !== '' ? ' &middot; ' : '' ?><?= $l['color'] !== '' ? 'Colour: ' . zv_h($l['color']) : '' ?></div>
+        <div class="bag-p"><?= zv_money($p['price']) ?></div>
+        <?php if ($l['problem']): ?><div class="bag-warn"><?= zv_h($l['problem']) ?></div><?php endif; ?>
+        <div class="bag-row">
+          <div class="qty" data-key="<?= zv_h($l['key']) ?>">
+            <button type="button" data-q="-1" aria-label="Decrease quantity"><?= zv_icon('minus', 14) ?></button><span><?= (int)$l['qty'] ?></span><button type="button" data-q="1" aria-label="Increase quantity"><?= zv_icon('plus', 14) ?></button>
+          </div>
+          <button type="button" class="bag-rm" data-rm="<?= zv_h($l['key']) ?>">REMOVE</button>
+        </div>
+      </div>
+    </li>
+  <?php endforeach; ?>
+  </ul>
+  <div class="bag-foot">
+    <div class="bag-sum"><span>SUBTOTAL</span><b><?= zv_money($b['subtotal']) ?></b></div>
+    <div class="bag-note"><?= $b['delivery'] ? 'Delivery ' . zv_money($b['delivery']) . ' added at checkout.' : 'Free delivery &middot; Cash on Delivery' ?></div>
+    <a class="btn btn-block" href="<?= zv_h(zv_url(array('checkout' => 1))) ?>">CHECKOUT</a>
+  </div>
+<?php endif;
+    return ob_get_clean();
+}
+
+// ---------------------------------------------------------------- JSON API
+if (isset($_GET['api'])) {
+    $api = zv_get('api');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $tok = isset($_SERVER['HTTP_X_ZV_CSRF']) ? $_SERVER['HTTP_X_ZV_CSRF'] : zv_post('csrf');
+        if (!zv_csrf_ok($tok)) zv_json_out(array('ok' => false, 'msg' => 'Your session expired. Please refresh the page.'));
+    }
+    $counts = function () { return array('bag' => zv_cart_count(), 'wish' => count(zv_wish_ids())); };
+    switch ($api) {
+        case 'bag':
+            zv_json_out(array('ok' => true, 'html' => zv_bag_html(), 'counts' => $counts()));
+        case 'cart_add':
+            $r = zv_cart_add((int)zv_post('pid'), zv_post('size'), zv_post('color'), (int)zv_post('qty', '1'));
+            zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? 'Added to bag' : $r, 'html' => $r === true ? zv_bag_html() : '', 'counts' => $counts()));
+        case 'cart_set':
+            $r = zv_cart_set(zv_post('key'), (int)zv_post('qty'));
+            zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? '' : $r, 'html' => zv_bag_html(), 'counts' => $counts()));
+        case 'wish':
+            $on = zv_wish_toggle((int)zv_post('pid'));
+            zv_json_out(array('ok' => $on !== null, 'on' => (bool)$on, 'msg' => $on === null ? 'Product not found' : ($on ? 'Saved to wishlist' : 'Removed from wishlist'), 'counts' => $counts()));
+        case 'quick':
+            $p = zv_product_by_id((int)zv_get('id'));
+            if (!$p) zv_json_out(array('ok' => false, 'msg' => 'Product not found'));
+            $sizes = array(); foreach ($p['sizes'] as $s) { $av = zv_avail($p, $s); $sizes[] = array('name' => $s, 'out' => $av !== null && $av <= 0); }
+            zv_json_out(array('ok' => true, 'id' => (int)$p['id'], 'title' => $p['title'], 'price' => zv_price_html($p), 'img' => isset($p['images'][0]) ? $p['images'][0] : '',
+                'url' => zv_url(array('p' => $p['slug'])), 'sizes' => $sizes, 'colors' => $p['colors'], 'out' => !$p['in_stock']));
+        case 'search':
+            $q = trim(zv_get('q'));
+            if (mb_strlen($q) < 2) zv_json_out(array('ok' => true, 'items' => array()));
+            $r = zv_products(array('q' => $q, 'limit' => 6));
+            $items = array(); foreach ($r['items'] as $p) $items[] = array('t' => $p['title'], 'u' => zv_url(array('p' => $p['slug'])), 'i' => isset($p['images'][0]) ? $p['images'][0] : '', 'p' => zv_money($p['price']));
+            zv_json_out(array('ok' => true, 'items' => $items, 'total' => $r['total'], 'all' => zv_url(array('q' => $q))));
+        case 'newsletter':
+            $r = zv_newsletter_add(zv_post('email'));
+            zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? 'Thank you for subscribing.' : $r));
+    }
+    zv_json_out(array('ok' => false, 'msg' => 'Unknown request'));
+}
+
+// ---------------------------------------------------------------- form posts (PRG)
+$formErr = array(); $formVal = array();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['do'])) {
+    $do = zv_post('do');
+    if (!zv_csrf_ok(zv_post('csrf'))) { zv_flash('Your session expired. Please try again.', 'err'); zv_redirect(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : './'); }
+    if ($do === 'checkout') {
+        if (zv_post('city') === '__other') $_POST['city'] = trim(zv_post('city_other'));
+        $r = zv_place_order($_POST);
+        if (!empty($r['ok'])) zv_redirect(zv_url(array('order' => $r['order_no'])));
+        $formErr = isset($r['errors']) ? $r['errors'] : array('form' => $r['error']);
+        $formVal = $_POST;
+        $_GET = array('checkout' => '1');
+    } elseif ($do === 'login') {
+        $r = zv_login(zv_post('id'), zv_post('password'));
+        if ($r === true) { $next = zv_post('next'); zv_redirect($next === 'checkout' ? zv_url(array('checkout' => 1)) : zv_url(array('account' => 'me'))); }
+        $formErr = array('login' => $r); $formVal = $_POST; $_GET = array('account' => 'login');
+    } elseif ($do === 'register') {
+        $r = zv_register(zv_post('name'), zv_post('phone'), zv_post('email'), zv_post('password'));
+        if ($r === true) { zv_flash('Welcome to ZAVI COLLECTION! Your account is ready.'); zv_redirect(zv_post('next') === 'checkout' ? zv_url(array('checkout' => 1)) : zv_url(array('account' => 'me'))); }
+        $formErr = array('register' => $r); $formVal = $_POST; $_GET = array('account' => 'register');
+    } elseif ($do === 'logout') {
+        zv_logout(); zv_flash('You have been logged out.'); zv_redirect('./');
+    } elseif ($do === 'forgot') {
+        zv_reset_request(zv_post('email'), strtok(zv_base_url(), '?'));
+        zv_flash('If an account exists for that email, we have sent a link to reset your password.');
+        zv_redirect(zv_url(array('account' => 'login')));
+    } elseif ($do === 'reset') {
+        $r = zv_reset_do(zv_post('token'), zv_post('password'));
+        if ($r === true) { zv_flash('Your password has been updated.'); zv_redirect(zv_url(array('account' => 'me'))); }
+        $formErr = array('reset' => $r); $_GET = array('account' => 'reset', 'token' => zv_post('token'));
+    } elseif ($do === 'track') {
+        $o = zv_order_lookup(zv_post('order_no'), zv_post('phone'));
+        if ($o) { $_SESSION['zv_track'] = $o['order_no']; zv_redirect(zv_url(array('track' => $o['order_no']))); }
+        $formErr = array('track' => 'We could not find an order with that number and phone. Please check and try again.'); $formVal = $_POST; $_GET = array('track' => '1');
     }
 }
-// newest first when the admin stored a timestamp, otherwise keep admin order
-usort($zvProducts, function ($a, $b) { return $b['created'] - $a['created']; });
-$zvCats = array();
-foreach ($zvProducts as $p) if ($p['cat'] !== '') $zvCats[$p['cat']] = true;
-$zvCats = array_keys($zvCats);
-$zvHero = '';
-foreach ($zvProducts as $p) if ($p['img'] !== '') { $zvHero = $p['img']; break; }
+
+// ---------------------------------------------------------------- route + page data
+$cust = zv_customer();
+$wish = zv_wish_ids();
+$bagCount = zv_cart_count();
+$view = 'home'; $title = 'ZAVI COLLECTION | Women & Men Clothing in Pakistan';
+$metaDesc = 'ZAVI COLLECTION - ready to wear, unstitched and western clothing for women and men. Cash on delivery all over Pakistan.';
+$listing = null; $product = null; $page = null; $order = null;
+
+if (zv_get('p') !== '') {
+    $product = zv_product(zv_get('p'));
+    if ($product) {
+        $view = 'product';
+        $title = ($product['meta_title'] !== '' ? $product['meta_title'] : $product['title']) . ' | ZAVI COLLECTION';
+        if ($product['meta_desc'] !== '') $metaDesc = $product['meta_desc']; elseif ($product['short_desc'] !== '') $metaDesc = mb_substr($product['short_desc'], 0, 160);
+    } else { $view = '404'; http_response_code(404); $title = 'Not found | ZAVI COLLECTION'; }
+} elseif (isset($_GET['c']) || isset($_GET['g']) || isset($_GET['q']) || isset($_GET['wishlist'])) {
+    $view = 'list';
+    $o = array('sort' => zv_get('sort', 'featured'), 'limit' => 24);
+    $pg = max(1, (int)zv_get('page', '1')); $o['offset'] = ($pg - 1) * 24; $o['limit'] = 24;
+    $c = zv_get('c'); $g = strtolower(zv_get('g')); $q = trim(zv_get('q'));
+    $heading = 'ALL PRODUCTS'; $banner = '';
+    if (isset($_GET['wishlist'])) { $heading = 'WISHLIST'; }
+    if (in_array($c, array('new', 'trending', 'sale'), true)) { $o['src'] = $c; $heading = array('new' => 'NEW ARRIVALS', 'trending' => 'TRENDING', 'sale' => 'SALE')[$c]; if ($o['sort'] === 'featured' && $c === 'new') $o['sort'] = 'new'; }
+    elseif ($c !== '' && $c !== 'all') { $o['cat'] = $c; $heading = strtoupper(str_replace('-', ' ', $c)); foreach (zv_categories() as $cat) if ($cat['slug'] === zv_slugify($c)) { $heading = strtoupper($cat['name']); $o['cat'] = $cat['name']; } }
+    if (zv_get('sub') !== '') $o['sub'] = zv_get('sub');
+    if ($g !== '') { $o['gender'] = $g; $heading = strtoupper($g) . ($c !== '' && $c !== 'all' ? ' - ' . $heading : ''); }
+    if ($q !== '') { $o['q'] = mb_substr($q, 0, 80); $heading = 'SEARCH: "' . strtoupper($q) . '"'; }
+    $o['sizes'] = array_values(array_filter(array_map('strval', isset($_GET['size']) && is_array($_GET['size']) ? $_GET['size'] : array())));
+    $o['colors'] = array_values(array_filter(array_map('strval', isset($_GET['color']) && is_array($_GET['color']) ? $_GET['color'] : array())));
+    if (zv_get('min') !== '') $o['min'] = (int)zv_get('min');
+    if (zv_get('max') !== '') $o['max'] = (int)zv_get('max');
+    if (zv_get('instock') !== '') $o['instock'] = 1;
+    // banner: an admin category tile / promo with the same link
+    foreach (array_merge($C['cats'], $C['promo2'], $C['promo3']) as $t) {
+        $u = isset($t['url']) ? $t['url'] : '';
+        if ($u !== '' && ($u === '?' . http_build_query(array_intersect_key($_GET, array('c' => 1, 'g' => 1, 'q' => 1))))) { $banner = isset($t['img']) ? $t['img'] : ''; break; }
+    }
+    if (isset($_GET['wishlist'])) {
+        $items = array();
+        foreach ($wish as $id) { $p = zv_product_by_id($id); if ($p) $items[] = $p; }
+        $listing = array('items' => $items, 'total' => count($items), 'facets' => null);
+    } else {
+        $listing = zv_products($o);
+        $listing['facets'] = zv_facets($o);
+    }
+    $listing['o'] = $o; $listing['heading'] = $heading; $listing['page'] = $pg; $listing['banner'] = $banner;
+    $title = ucwords(strtolower($heading)) . ' | ZAVI COLLECTION';
+} elseif (isset($_GET['checkout'])) {
+    $view = 'checkout'; $title = 'Checkout | ZAVI COLLECTION';
+} elseif (zv_get('order') !== '') {
+    $no = zv_get('order');
+    $order = zv_order_by_no($no);
+    $mine = $order && ((isset($_SESSION['zv_last_order']) && $_SESSION['zv_last_order'] === $no) || ($cust && (int)$order['customer_id'] === (int)$cust['id']));
+    if (!$mine) $order = null;
+    $view = $order ? 'done' : '404'; $title = 'Thank you | ZAVI COLLECTION';
+} elseif (isset($_GET['account'])) {
+    $a = zv_get('account');
+    if ($a === 'reset') $view = 'reset';
+    elseif ($a === 'forgot') $view = 'forgot';
+    elseif ($cust && $a !== 'login' && $a !== 'register') $view = 'account';
+    else $view = 'login';
+    $title = 'My Account | ZAVI COLLECTION';
+} elseif (isset($_GET['track'])) {
+    $view = 'track'; $title = 'Track My Order | ZAVI COLLECTION';
+    $t = zv_get('track');
+    if ($t !== '' && $t !== '1' && isset($_SESSION['zv_track']) && $_SESSION['zv_track'] === $t) $order = zv_order_by_no($t);
+} elseif (isset($_GET['bag'])) {
+    $view = 'bag'; $title = 'Shopping Bag | ZAVI COLLECTION';
+} elseif (zv_get('page') !== '' && isset($C['pages'][zv_get('page')])) {
+    $view = 'page'; $page = $C['pages'][zv_get('page')]; $page['key'] = zv_get('page'); $title = $page['title'] . ' | ZAVI COLLECTION';
+} elseif (count($_GET) && !isset($_GET['fbclid']) && !isset($_GET['utm_source']) && !isset($_GET['srsltid'])) {
+    $view = '404'; http_response_code(404); $title = 'Not found | ZAVI COLLECTION';
+}
+$flash = zv_flash();
+$csrf = zv_csrf();
+$v = filemtime(__DIR__ . '/assets/store.css') . filemtime(__DIR__ . '/assets/store.js');
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ZAVI COLLECTION | Women &amp; Men Clothing in Pakistan</title>
-<meta name="description" content="ZAVI COLLECTION - modern clothing for women and men. Premium fabrics, fair prices, cash on delivery all over Pakistan.">
-<link rel="icon" type="image/x-icon" href="imgs/fav.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  --ivory:#f7f5f0; --paper:#ffffff; --ink:#191919; --ink-2:#4a4038; --muted:#7a716a;
-  --line:#e6e0d6; --sand:#efe9df; --gold:#b89968; --sale:#9b2c2c;
-  --serif:"Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --sans:"Jost", "Helvetica Neue", Arial, sans-serif;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-img{display:block;max-width:100%}
-.wrap{max-width:1320px;margin:0 auto;padding:0 16px}
-@media(min-width:768px){.wrap{padding:0 32px}}
-
-/* announcement */
-.annc{background:var(--ink);color:#f3eee6;font-size:12px;letter-spacing:.14em;text-transform:uppercase;text-align:center;padding:9px 12px}
-.annc span{opacity:.55;margin:0 10px}
-@media(max-width:520px){.annc{font-size:10px;letter-spacing:.08em;padding:8px 10px}.annc span{margin:0 6px}}
-
-/* header */
-.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-.hdr-in{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:72px}
-.brand{font-family:var(--serif);font-weight:700;font-size:26px;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;grid-column:2}
-.brand small{display:block;font-family:var(--sans);font-size:9.5px;letter-spacing:.42em;font-weight:500;color:var(--muted);text-align:center;margin-top:-4px}
-.burger{grid-column:1;justify-self:start;background:none;border:0;width:40px;height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink)}
-.hdr-right{grid-column:3;justify-self:end;display:flex;gap:6px}
-.hdr-right a{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
-.nav{border-top:1px solid var(--line);display:none}
-.nav ul{list-style:none;display:flex;justify-content:center;gap:38px;height:48px;align-items:center}
-.nav a{font-size:12.5px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;position:relative;padding:4px 0}
-.nav a::after{content:"";position:absolute;left:0;right:100%;bottom:-2px;height:1px;background:var(--ink);transition:right .3s}
-.nav a:hover::after{right:0}
-.nav a.sale{color:var(--sale)}
-@media(min-width:960px){.nav{display:block}.burger{display:none}.brand{font-size:30px}}
-
-/* drawer */
-.drawer-bg{position:fixed;inset:0;background:rgba(25,25,25,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:90}
-.drawer{position:fixed;top:0;left:0;bottom:0;width:min(86vw,340px);background:var(--paper);z-index:91;transform:translateX(-100%);transition:transform .35s ease;display:flex;flex-direction:column}
-body.menu-open .drawer{transform:none}
-body.menu-open .drawer-bg{opacity:1;pointer-events:auto}
-body.menu-open{overflow:hidden}
-.drawer-top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
-.drawer-top b{font-family:var(--serif);letter-spacing:.16em;font-size:20px}
-.drawer-top button{background:none;border:0;width:40px;height:40px;cursor:pointer;font-size:26px;line-height:1;color:var(--ink)}
-.drawer ul{list-style:none;padding:8px 0;overflow:auto}
-.drawer li a{display:block;padding:15px 22px;font-size:13.5px;letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid #f1ede6}
-.drawer .d-foot{margin-top:auto;padding:18px 22px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
-
-/* hero */
-.hero{position:relative;background:var(--sand);overflow:hidden}
-.hero-in{display:grid;min-height:min(78vh,640px)}
-.hero-img{position:relative;min-height:56vh}
-.hero-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
-.hero-img.empty{background:linear-gradient(150deg,#ece4d6 0%,#d9ccb6 55%,#c7b597 100%)}
-.hero-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:40px 24px 48px}
-.eyebrow{font-size:11.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--ink-2)}
-.hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(40px,7vw,78px);line-height:1.02;margin:14px 0 16px;letter-spacing:.01em}
-.hero p{color:var(--ink-2);max-width:430px;font-size:16px;font-weight:300}
-.btn{display:inline-block;margin-top:28px;background:var(--ink);color:#fff;font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;padding:16px 38px;border:1px solid var(--ink);transition:background .25s,color .25s}
-.btn:hover{background:transparent;color:var(--ink)}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn.ghost:hover{background:var(--ink);color:#fff}
-@media(min-width:900px){
-  .hero-in{grid-template-columns:1.05fr 1fr}
-  .hero-img{order:2;min-height:auto}
-  .hero-copy{padding:60px 8% 60px 12%}
-}
-
-/* usp strip */
-.usp{border-bottom:1px solid var(--line)}
-.usp ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr)}
-.usp li{display:flex;gap:12px;align-items:center;justify-content:center;padding:18px 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left}
-.usp li svg{flex:none;color:var(--gold)}
-@media(min-width:900px){.usp ul{grid-template-columns:repeat(4,1fr)}.usp li+li{border-left:1px solid var(--line)}}
-
-/* section heads */
-.sec{padding:64px 0}
-.sec-h{text-align:center;margin-bottom:34px}
-.sec-h h2{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.2vw,44px);letter-spacing:.02em}
-.sec-h p{color:var(--muted);font-size:14px;letter-spacing:.06em;margin-top:6px}
-
-/* category tabs */
-.tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:-8px 0 30px}
-.tabs button{background:none;border:1px solid var(--line);padding:9px 20px;font:500 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;color:var(--ink-2);transition:all .2s}
-.tabs button.on,.tabs button:hover{background:var(--ink);border-color:var(--ink);color:#fff}
-
-/* product grid */
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 12px}
-@media(min-width:768px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 22px}}
-@media(min-width:1180px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.card{display:block}
-.card-img{position:relative;aspect-ratio:3/4;background:var(--sand);overflow:hidden}
-.card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s,transform .9s ease}
-.card-img img.alt{opacity:0}
-.card:hover .card-img img.alt{opacity:1}
-.card:hover .card-img img{transform:scale(1.03)}
-.card-img .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:22px;letter-spacing:.2em;color:#b9ad9a}
-.badge{position:absolute;top:10px;left:10px;background:var(--sale);color:#fff;font-size:10.5px;letter-spacing:.12em;padding:4px 9px;text-transform:uppercase;z-index:2}
-.quick{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(255,255,255,.95);text-align:center;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;padding:11px 6px;transform:translateY(130%);transition:transform .3s;z-index:2}
-.card:hover .quick{transform:none}
-@media(hover:none){.quick{display:none}}
-.card-b{padding:14px 2px 0;text-align:center}
-.card-t{font-size:14px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
-.card-p{margin-top:6px;font-size:14px;font-weight:500;letter-spacing:.04em}
-.card-p s{color:var(--muted);font-weight:400;margin-right:8px}
-.card-p .now.on-sale{color:var(--sale)}
-.empty{text-align:center;padding:48px 16px;border:1px dashed var(--line);color:var(--muted)}
-.empty b{display:block;font-family:var(--serif);font-size:26px;color:var(--ink);font-weight:600;margin-bottom:6px}
-
-/* editorial band */
-.band{background:var(--ink);color:#f3eee6;text-align:center;padding:72px 16px}
-.band .eyebrow{color:#cdbfa6}
-.band h2{font-family:var(--serif);font-weight:500;font-size:clamp(30px,4.6vw,52px);margin:12px auto 10px;max-width:820px;line-height:1.12}
-.band p{color:#cfc6b8;max-width:560px;margin:0 auto;font-weight:300}
-.band .btn{background:#f3eee6;color:var(--ink);border-color:#f3eee6}
-.band .btn:hover{background:transparent;color:#f3eee6}
-
-/* policies */
-.pol{background:var(--ivory)}
-.pol-list{max-width:880px;margin:0 auto;border-top:1px solid var(--line)}
-.pol-list details{border-bottom:1px solid var(--line);background:transparent}
-.pol-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 4px}
-.pol-list summary::-webkit-details-marker{display:none}
-.pol-list summary h3{font-family:var(--serif);font-weight:600;font-size:22px}
-.pol-list summary span{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.pol-list summary i{flex:none;width:14px;height:14px;position:relative}
-.pol-list summary i::before,.pol-list summary i::after{content:"";position:absolute;left:0;right:0;top:6px;height:1.5px;background:var(--ink);transition:transform .25s}
-.pol-list summary i::after{transform:rotate(90deg)}
-.pol-list details[open] summary i::after{transform:rotate(0)}
-.pol-body{padding:0 4px 24px;color:var(--ink-2);font-size:15px;font-weight:300}
-.pol-body ul{margin:10px 0 0 18px}
-.pol-body li{margin:6px 0}
-.pol-body strong{font-weight:500;color:var(--ink)}
-
-/* footer */
-.ftr{background:#141414;color:#cfc6b8;padding:60px 0 0;font-size:14px}
-.ftr-grid{display:grid;grid-template-columns:1fr;gap:34px}
-@media(min-width:768px){.ftr-grid{grid-template-columns:1.3fr 1fr 1fr 1.2fr}}
-.ftr h4{color:#fff;font-size:12px;letter-spacing:.22em;text-transform:uppercase;font-weight:500;margin-bottom:16px}
-.ftr .f-brand{font-family:var(--serif);font-size:26px;letter-spacing:.16em;color:#fff;margin-bottom:10px}
-.ftr ul{list-style:none}
-.ftr li{margin:9px 0}
-.ftr a:hover{color:#fff}
-.ftr-bot{border-top:1px solid #2a2a2a;margin-top:46px;padding:20px 0;text-align:center;font-size:12px;letter-spacing:.08em;color:#8d857a}
-
-/* reveal */
-.rv{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
-.rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}*{scroll-behavior:auto!important}}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><?= zv_h($title) ?></title>
+<meta name="description" content="<?= zv_h($metaDesc) ?>">
+<meta name="csrf" content="<?= zv_h($csrf) ?>">
+<meta name="theme-color" content="#ffffff">
+<?php if ($view === 'product'): ?>
+<meta property="og:title" content="<?= zv_h($product['title']) ?>"><meta property="og:type" content="product">
+<?php if (!empty($product['images'][0])): ?><meta property="og:image" content="<?= zv_h($product['images'][0]) ?>"><?php endif; ?>
+<?php endif; ?>
+<?php if (in_array($view, array('checkout', 'done', 'account', 'login', 'reset', 'forgot', 'track', 'bag'), true)): ?><meta name="robots" content="noindex"><?php endif; ?>
+<link rel="icon" href="imgs/fav.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/store.css?v=<?= $v ?>">
 </head>
-<body>
+<body class="v-<?= zv_h($view) ?>">
+<a class="skip" href="#main">Skip to content</a>
 
-<div class="annc">Free Delivery All Over Pakistan<span>|</span>Cash on Delivery</div>
-
-<header class="hdr">
-  <div class="wrap hdr-in">
-    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-    </button>
-    <a href="./" class="brand">Zavi<small>Collection</small></a>
-    <div class="hdr-right">
-      <a href="#shop" aria-label="Shop">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
-      </a>
+<?php // ---------------------------------------------------------------- category bar + header ?>
+<nav class="catbar" aria-label="Collections">
+  <div class="catbar-in">
+  <?php $curQ = isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : ''; foreach ($C['topnav'] as $n): $u = zv_safe_url($n['url']); ?>
+    <a href="<?= zv_h($u) ?>"<?= $curQ !== '' && $curQ === $u ? ' class="on" aria-current="page"' : '' ?>><?= zv_h($n['label']) ?></a>
+  <?php endforeach; ?>
+  </div>
+</nav>
+<header class="hdr" id="hdr">
+  <div class="hdr-in">
+    <button type="button" class="hbtn" data-open="menu" aria-label="Open menu" aria-controls="menu" aria-expanded="false"><?= zv_icon('menu', 24) ?><span>MENU</span></button>
+    <a href="./" class="logo" aria-label="ZAVI COLLECTION home">
+      <?php if (zv_img($C['logo_img']) !== ''): ?><img src="<?= zv_h($C['logo_img']) ?>" alt="ZAVI COLLECTION">
+      <?php else: ?><b><?= zv_h($C['logo_text']) ?></b><?php if ($C['logo_sub'] !== ''): ?><small><?= zv_h($C['logo_sub']) ?></small><?php endif; ?><?php endif; ?>
+    </a>
+    <div class="hdr-r">
+      <button type="button" class="hbtn" data-open="search" aria-label="Search" aria-controls="search" aria-expanded="false"><?= zv_icon('search', 23) ?><span>SEARCH</span></button>
+      <a class="hbtn" href="?wishlist=1" aria-label="Wishlist"><?= zv_icon('heart', 23) ?><span>WISHLIST</span><i class="cnt" data-count="wish"><?= count($wish) ?></i></a>
+      <button type="button" class="hbtn" data-open="bag" aria-label="Shopping bag" aria-controls="bag" aria-expanded="false"><?= zv_icon('bag', 23) ?><span>BAG</span><i class="cnt" data-count="bag"><?= (int)$bagCount ?></i></button>
     </div>
   </div>
-  <nav class="nav" aria-label="Main">
-    <ul>
-      <li><a href="./">Home</a></li>
-      <li><a href="#shop">New Arrivals</a></li>
-      <?php foreach (array_slice($zvCats, 0, 4) as $c): ?>
-      <li><a href="#shop" data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></a></li>
-      <?php endforeach; ?>
-      <li><a href="about">About</a></li>
-      <li><a href="contact">Contact</a></li>
-      <li><a href="faq">FAQ</a></li>
-    </ul>
-  </nav>
+  <div class="search" id="search" hidden>
+    <form class="search-f" action="./" method="get" role="search">
+      <?= zv_icon('search', 20) ?>
+      <input type="search" name="q" id="searchInput" placeholder="Search for kurta, co-ords, lawn..." autocomplete="off" aria-label="Search products" value="<?= zv_h(zv_get('q')) ?>">
+      <button type="button" class="search-x" data-close="search" aria-label="Close search"><?= zv_icon('close', 20) ?></button>
+    </form>
+    <div class="search-res" id="searchRes" aria-live="polite"></div>
+    <div class="search-pop">
+      <span>POPULAR</span>
+      <?php foreach (array_slice($C['cats'], 0, 6) as $t): ?><a href="<?= zv_h(zv_safe_url($t['url'])) ?>"><?= zv_h($t['title']) ?></a><?php endforeach; ?>
+    </div>
+  </div>
 </header>
 
-<div class="drawer-bg" id="drawerBg"></div>
-<aside class="drawer" id="drawer" aria-label="Menu">
-  <div class="drawer-top"><b>ZAVI</b><button id="drawerClose" aria-label="Close menu">&times;</button></div>
-  <ul>
-    <li><a href="./">Home</a></li>
-    <li><a href="#shop">New Arrivals</a></li>
-    <?php foreach ($zvCats as $c): ?>
-    <li><a href="#shop" data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></a></li>
-    <?php endforeach; ?>
-    <li><a href="about">About Us</a></li>
-    <li><a href="contact">Contact</a></li>
-    <li><a href="returns">Returns &amp; Exchange</a></li>
-    <li><a href="policy">Shipping Policy</a></li>
-    <li><a href="faq">FAQ</a></li>
-  </ul>
-  <div class="d-foot">Mon&ndash;Sun, 9AM&ndash;11PM<br>info@zavicollection.pk</div>
+<?php // ---------------------------------------------------------------- drawers ?>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer drawer-l" id="menu" aria-label="Menu" hidden>
+  <div class="drawer-h"><b>MENU</b><button type="button" data-close="menu" aria-label="Close menu"><?= zv_icon('close', 22) ?></button></div>
+  <nav class="menu-nav">
+    <?php foreach ($C['topnav'] as $n): ?><a href="<?= zv_h(zv_safe_url($n['url'])) ?>"><?= zv_h($n['label']) ?><?= zv_icon('chev', 16) ?></a><?php endforeach; ?>
+    <?php $cats = zv_categories(); if ($cats): ?>
+    <details class="menu-sub"><summary>SHOP BY CATEGORY<?= zv_icon('plus', 16) ?></summary>
+      <?php foreach ($cats as $cat): if (!$cat['product_count']) continue; ?><a href="<?= zv_h(zv_url(array('c' => $cat['slug']))) ?>"><?= zv_h($cat['name']) ?></a><?php endforeach; ?>
+      <a href="?c=all">View all</a>
+    </details>
+    <?php endif; ?>
+  </nav>
+  <div class="menu-links">
+    <?php if ($cust): ?><a href="?account=me"><?= zv_icon('user', 18) ?> My Account (<?= zv_h(explode(' ', $cust['name'])[0]) ?>)</a>
+    <?php else: ?><a href="?account=login"><?= zv_icon('user', 18) ?> Login / Register</a><?php endif; ?>
+    <a href="?wishlist=1"><?= zv_icon('heart', 18) ?> Wishlist</a>
+    <a href="?track=1"><?= zv_icon('truck', 18) ?> Track My Order</a>
+    <a href="?page=contact"><?= zv_icon('phone', 18) ?> Contact Us</a>
+  </div>
 </aside>
+<aside class="drawer drawer-r" id="bag" aria-label="Shopping bag" hidden>
+  <div class="drawer-h"><b>SHOPPING BAG (<span data-count="bag"><?= (int)$bagCount ?></span>)</b><button type="button" data-close="bag" aria-label="Close bag"><?= zv_icon('close', 22) ?></button></div>
+  <div class="bag-body" id="bagBody"><div class="spin"></div></div>
+</aside>
+<div class="sheet" id="quick" role="dialog" aria-modal="true" aria-label="Quick add" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<section class="hero">
-  <div class="hero-in">
-    <div class="hero-img<?= $zvHero === '' ? ' empty' : '' ?>">
-      <?php if ($zvHero !== ''): ?><img src="<?= zv_h($zvHero) ?>" alt="New season collection" fetchpriority="high"><?php endif; ?>
+<main id="main">
+<?php if ($flash): ?><div class="flash flash-<?= zv_h($flash[1]) ?>" role="status"><?= zv_h($flash[0]) ?></div><?php endif; ?>
+
+<?php
+// ================================================================ HOME
+if ($view === 'home'):
+    $all = zv_products(array('limit' => 1));
+    $hasProducts = $all['total'] > 0;
+    foreach ($C['sections'] as $sec):
+        if (in_array($sec, $C['hidden'], true)) continue;
+
+        if ($sec === 'hero'): $h = $C['hero']; if (zv_img($h['img']) === '' && zv_img($h['img_m']) === '') continue; ?>
+<section class="hero hero-<?= zv_h($h['pos']) ?>">
+  <a href="<?= zv_h(zv_safe_url($h['url'])) ?>" class="hero-a">
+    <picture>
+      <?php if (zv_img($h['img_m']) !== ''): ?><source media="(max-width: 767px)" srcset="<?= zv_h($h['img_m']) ?>"><?php endif; ?>
+      <img src="<?= zv_h(zv_img($h['img']) !== '' ? $h['img'] : $h['img_m']) ?>" alt="<?= zv_h(trim($h['script'] . ' ' . $h['title'])) ?>" fetchpriority="high">
+    </picture>
+    <div class="hero-txt">
+      <?php if ($h['script'] !== ''): ?><span class="hero-script"><?= zv_h($h['script']) ?></span><?php endif; ?>
+      <?php if ($h['title'] !== ''): ?><span class="hero-title"><?= zv_h($h['title']) ?></span><?php endif; ?>
+      <?php if ($h['text'] !== ''): ?><span class="hero-text"><?= zv_h($h['text']) ?></span><?php endif; ?>
+      <span class="hero-orn" aria-hidden="true">&#10045;</span>
+      <?php if ($h['btn'] !== ''): ?><span class="hero-btn"><?= zv_h($h['btn']) ?></span><?php endif; ?>
     </div>
-    <div class="hero-copy">
-      <span class="eyebrow">New Season</span>
-      <h1>The New<br>Collection</h1>
-      <p>Thoughtfully made clothing for women and men &mdash; premium fabrics, refined details and prices that stay fair.</p>
-      <a href="#shop" class="btn">Shop Now</a>
-    </div>
+  </a>
+</section>
+
+<?php elseif ($sec === 'cats' && $C['cats']): ?>
+<section class="sec sec-cats">
+  <h2 class="sec-t"><?= zv_h($C['cats_title']) ?></h2>
+  <div class="slider cat-slider" data-slider>
+    <?php foreach ($C['cats'] as $t): ?>
+    <a class="cat" href="<?= zv_h(zv_safe_url($t['url'])) ?>">
+      <span class="cat-img"><?php if (zv_img($t['img']) !== ''): ?><img src="<?= zv_h($t['img']) ?>" alt="" loading="lazy" decoding="async"><?php endif; ?></span>
+      <span class="cat-t"><?= zv_h($t['title']) ?></span>
+    </a>
+    <?php endforeach; ?>
   </div>
+  <div class="dots" aria-hidden="true"></div>
 </section>
 
-<section class="usp">
-  <ul class="wrap">
-    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>Free Delivery</li>
-    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.6"/></svg>Cash on Delivery</li>
-    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>7-Day Exchange</li>
-    <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Quality Checked</li>
-  </ul>
+<?php elseif ($sec === 'video'): $vd = $C['video']; if (zv_img($vd['src']) === '' && zv_img($vd['poster']) === '') continue; ?>
+<section class="vid">
+  <?php if (zv_img($vd['src']) !== ''): ?>
+  <video class="vid-m" autoplay muted loop playsinline preload="metadata" poster="<?= zv_h(zv_img($vd['poster'])) ?>"><source src="<?= zv_h($vd['src']) ?>"></video>
+  <button type="button" class="vid-snd" aria-label="Turn sound on" aria-pressed="false"><?= zv_icon('mute', 22) ?></button>
+  <?php else: ?><img class="vid-m" src="<?= zv_h($vd['poster']) ?>" alt="" loading="lazy"><?php endif; ?>
+  <a class="vid-txt" href="<?= zv_h(zv_safe_url($vd['url'])) ?>">
+    <?php if ($vd['kicker'] !== ''): ?><span class="vid-k"><?= zv_h($vd['kicker']) ?></span><?php endif; ?>
+    <span class="vid-t"><?= zv_h($vd['title']) ?></span>
+    <?php if ($vd['btn'] !== ''): ?><span class="vid-b"><?= zv_h($vd['btn']) ?></span><?php endif; ?>
+  </a>
 </section>
 
-<section class="sec" id="shop">
-  <div class="wrap">
-    <div class="sec-h rv"><h2>New Arrivals</h2><p>The latest pieces, just in</p></div>
-    <?php if (count($zvCats) > 1): ?>
-    <div class="tabs rv" id="tabs">
-      <button class="on" data-cat="">All</button>
-      <?php foreach ($zvCats as $c): ?><button data-cat="<?= zv_h($c) ?>"><?= zv_h($c) ?></button><?php endforeach; ?>
-    </div>
+<?php elseif ($sec === 'trending' && $hasProducts):
+        $tabs = array();
+        foreach ($C['trending_tabs'] as $tb) { $r = zv_products(array('src' => $tb['src'], 'limit' => 9, 'sort' => $tb['src'] === 'new' ? 'new' : 'featured')); if ($r['items']) $tabs[] = array('t' => $tb, 'items' => $r['items']); }
+        if (!$tabs) { $r = zv_products(array('limit' => 9, 'sort' => 'new')); $tabs[] = array('t' => array('label' => 'New In', 'src' => 'all'), 'items' => $r['items']); } ?>
+<section class="sec sec-prod">
+  <div class="sec-h">
+    <h2 class="sec-t"><?= zv_h($C['trending_title']) ?></h2>
+    <?php if (count($tabs) > 1): ?><div class="tabs" role="tablist">
+      <?php foreach ($tabs as $i => $tb): ?><button type="button" role="tab" id="tt<?= $i ?>" aria-controls="tp<?= $i ?>" aria-selected="<?= $i ? 'false' : 'true' ?>"<?= $i ? '' : ' class="on"' ?>><?= zv_h($tb['t']['label']) ?></button><?php endforeach; ?>
+    </div><?php endif; ?>
+  </div>
+  <?php foreach ($tabs as $i => $tb): ?>
+  <div class="tabp" role="tabpanel" id="tp<?= $i ?>" aria-labelledby="tt<?= $i ?>"<?= $i ? ' hidden' : '' ?>>
+    <div class="slider prod-row" data-slider><?php foreach ($tb['items'] as $p) echo zv_card($p, $wish); ?></div>
+    <div class="see"><a href="<?= zv_h(zv_src_url($tb['t']['src'])) ?>">SEE ALL</a></div>
+  </div>
+  <?php endforeach; ?>
+</section>
+
+<?php elseif (($sec === 'promo2' || $sec === 'promo3') && $C[$sec]): ?>
+<section class="promo promo-<?= $sec === 'promo2' ? '2' : '3' ?>">
+  <?php foreach ($C[$sec] as $t): ?>
+  <a class="promo-it" href="<?= zv_h(zv_safe_url($t['url'])) ?>">
+    <?php if (zv_img($t['img']) !== ''): ?><img src="<?= zv_h($t['img']) ?>" alt="" loading="lazy" decoding="async"><?php endif; ?>
+    <span class="promo-txt"><b><?= zv_h($t['title']) ?></b><?php if (!empty($t['sub'])): ?><em><?= zv_h($t['sub']) ?></em><?php endif; ?><span>SHOP NOW</span></span>
+  </a>
+  <?php endforeach; ?>
+</section>
+
+<?php elseif ($sec === 'fits' && $hasProducts):
+        $r = zv_products(array('src' => $C['fits_src'], 'limit' => 9));
+        if (!$r['items']) $r = zv_products(array('limit' => 9, 'sort' => 'featured'));
+        if (!$r['items']) continue; ?>
+<section class="sec sec-prod">
+  <div class="sec-h"><h2 class="sec-t"><?= zv_h($C['fits_title']) ?></h2></div>
+  <div class="slider prod-row" data-slider><?php foreach ($r['items'] as $p) echo zv_card($p, $wish); ?></div>
+  <div class="see"><a href="<?= zv_h(zv_src_url($C['fits_src'])) ?>">SEE ALL</a></div>
+</section>
+
+<?php elseif ($sec === 'locator'): $lc = $C['locator']; if ($lc['mode'] === 'off') continue; ?>
+<section class="loc">
+  <a href="<?= zv_h(zv_safe_url($lc['url'])) ?>">
+    <?php if (zv_img($lc['img']) !== ''): ?><img src="<?= zv_h($lc['img']) ?>" alt="" loading="lazy"><?php endif; ?>
+    <span class="loc-txt"><b><?= zv_h($lc['title']) ?></b><?php if ($lc['text'] !== ''): ?><em><?= zv_h($lc['text']) ?></em><?php endif; ?></span>
+  </a>
+</section>
+
+<?php elseif ($sec === 'newsletter'): /* rendered with the footer below */ endif;
+    endforeach;
+    if (!$hasProducts): ?>
+<section class="sec empty-note"><p>New styles are on their way. Products added in the admin panel will appear here automatically.</p></section>
+<?php endif;
+
+// ================================================================ LISTING
+elseif ($view === 'list'):
+    $L = $listing; $o = $L['o']; $f = $L['facets'];
+    $keep = array_intersect_key($_GET, array('c' => 1, 'g' => 1, 'q' => 1, 'sub' => 1, 'wishlist' => 1));
+    $active = count($o['sizes']) + count($o['colors']) + (isset($o['min']) ? 1 : 0) + (isset($o['max']) ? 1 : 0) + (!empty($o['instock']) ? 1 : 0); ?>
+<?php if (zv_img($L['banner']) !== ''): ?><div class="list-ban"><img src="<?= zv_h($L['banner']) ?>" alt=""><h1><?= zv_h($L['heading']) ?></h1></div><?php endif; ?>
+<section class="list">
+  <div class="list-h">
+    <?php if (zv_img($L['banner']) === ''): ?><h1 class="list-t"><?= zv_h($L['heading']) ?></h1><?php endif; ?>
+    <p class="list-n"><?= (int)$L['total'] ?> <?= $L['total'] === 1 ? 'item' : 'items' ?></p>
+  </div>
+  <?php if ($f): ?>
+  <form class="tools" method="get" action="./" id="sortForm">
+    <?php foreach ($keep as $k => $val) if (is_string($val)) echo '<input type="hidden" name="' . zv_h($k) . '" value="' . zv_h($val) . '">'; ?>
+    <?php foreach ($o['sizes'] as $s) echo '<input type="hidden" name="size[]" value="' . zv_h($s) . '">'; foreach ($o['colors'] as $s) echo '<input type="hidden" name="color[]" value="' . zv_h($s) . '">'; ?>
+    <?php foreach (array('min', 'max', 'instock') as $k) if (zv_get($k) !== '') echo '<input type="hidden" name="' . $k . '" value="' . zv_h(zv_get($k)) . '">'; ?>
+    <button type="button" class="tool-btn" data-open="filters" aria-controls="filters" aria-expanded="false"><?= zv_icon('filter', 18) ?> FILTER<?= $active ? ' (' . $active . ')' : '' ?></button>
+    <label class="tool-sort"><span class="sr">Sort by</span>
+      <select name="sort" onchange="this.form.submit()">
+        <?php foreach (array('featured' => 'Featured', 'new' => 'Newest', 'price_asc' => 'Price: Low to High', 'price_desc' => 'Price: High to Low', 'name' => 'Name A-Z') as $k => $lbl): ?>
+        <option value="<?= $k ?>"<?= $o['sort'] === $k ? ' selected' : '' ?>><?= $lbl ?></option><?php endforeach; ?>
+      </select>
+    </label>
+  </form>
+  <?php endif; ?>
+  <?php if ($L['items']): ?>
+  <div class="grid"><?php foreach ($L['items'] as $p) echo zv_card($p, $wish); ?></div>
+  <?php if ($f && $L['total'] > $L['page'] * 24): ?><div class="more"><a class="btn btn-o" href="<?= zv_h(zv_url(array_merge($_GET, array('page' => $L['page'] + 1)))) ?>">LOAD MORE</a></div><?php endif; ?>
+  <?php else: ?>
+  <div class="none"><p><?= isset($_GET['wishlist']) ? 'Your wishlist is empty. Tap the heart on any product to save it here.' : 'No products match your selection.' ?></p>
+    <a class="btn" href="<?= $active ? zv_h(zv_url($keep)) : '?c=new' ?>"><?= $active ? 'CLEAR FILTERS' : 'SHOP NEW IN' ?></a></div>
+  <?php endif; ?>
+</section>
+<?php if ($f): ?>
+<aside class="drawer drawer-r" id="filters" aria-label="Filters" hidden>
+  <div class="drawer-h"><b>FILTER</b><button type="button" data-close="filters" aria-label="Close filters"><?= zv_icon('close', 22) ?></button></div>
+  <form method="get" action="./" class="filt">
+    <?php foreach ($keep as $k => $val) if (is_string($val) && $k !== 'c') echo '<input type="hidden" name="' . zv_h($k) . '" value="' . zv_h($val) . '">'; ?>
+    <input type="hidden" name="sort" value="<?= zv_h($o['sort']) ?>">
+    <?php if ($f['cats']): ?>
+    <details open><summary>CATEGORY</summary><div class="filt-opts">
+      <label class="chip"><input type="radio" name="c" value="<?= zv_h(in_array(zv_get('c'), array('new', 'sale', 'trending'), true) ? zv_get('c') : 'all') ?>"<?= empty($o['cat']) ? ' checked' : '' ?>><span>All</span></label>
+      <?php foreach ($f['cats'] as $ct): ?><label class="chip"><input type="radio" name="c" value="<?= zv_h(zv_slugify($ct['category'])) ?>"<?= !empty($o['cat']) && strcasecmp($o['cat'], $ct['category']) === 0 ? ' checked' : '' ?>><span><?= zv_h($ct['category']) ?> (<?= (int)$ct['n'] ?>)</span></label><?php endforeach; ?>
+    </div></details>
+    <?php elseif (isset($keep['c'])): ?><input type="hidden" name="c" value="<?= zv_h($keep['c']) ?>"><?php endif; ?>
+    <?php if ($f['sizes']): ?>
+    <details open><summary>SIZE</summary><div class="filt-opts">
+      <?php foreach ($f['sizes'] as $s): ?><label class="chip"><input type="checkbox" name="size[]" value="<?= zv_h($s) ?>"<?= in_array($s, $o['sizes'], true) ? ' checked' : '' ?>><span><?= zv_h($s) ?></span></label><?php endforeach; ?>
+    </div></details>
     <?php endif; ?>
+    <?php if ($f['colors']): ?>
+    <details open><summary>COLOUR</summary><div class="filt-opts">
+      <?php foreach ($f['colors'] as $n => $hx): ?><label class="chip chip-c"><input type="checkbox" name="color[]" value="<?= zv_h($n) ?>"<?= in_array($n, $o['colors'], true) ? ' checked' : '' ?>><span><i style="background:<?= zv_h($hx) ?>"></i><?= zv_h($n) ?></span></label><?php endforeach; ?>
+    </div></details>
+    <?php endif; ?>
+    <details open><summary>PRICE (PKR)</summary><div class="filt-price">
+      <label>Min<input type="number" name="min" inputmode="numeric" min="0" placeholder="<?= (int)$f['min'] ?>" value="<?= zv_h(zv_get('min')) ?>"></label>
+      <label>Max<input type="number" name="max" inputmode="numeric" min="0" placeholder="<?= (int)$f['max'] ?>" value="<?= zv_h(zv_get('max')) ?>"></label>
+    </div></details>
+    <details open><summary>AVAILABILITY</summary><div class="filt-opts">
+      <label class="chip"><input type="checkbox" name="instock" value="1"<?= !empty($o['instock']) ? ' checked' : '' ?>><span>In stock only</span></label>
+    </div></details>
+    <div class="filt-act"><a class="btn btn-o" href="<?= zv_h(zv_url($keep)) ?>">CLEAR</a><button class="btn" type="submit">APPLY</button></div>
+  </form>
+</aside>
+<?php endif;
 
-    <?php if (!$zvProducts): ?>
-      <div class="empty rv"><b>Our new collection is arriving soon</b>Please check back shortly.</div>
-    <?php else: ?>
-    <div class="grid" id="grid">
-      <?php foreach ($zvProducts as $p): ?>
-      <a class="card rv" href="<?= zv_h($p['url']) ?>" data-cat="<?= zv_h($p['cat']) ?>">
-        <div class="card-img">
-          <?php if ($p['off']): ?><span class="badge"><?= (int)$p['off'] ?>% Off</span><?php endif; ?>
-          <?php if ($p['img'] !== ''): ?>
-            <img src="<?= zv_h($p['img']) ?>" alt="<?= zv_h($p['title']) ?>" loading="lazy">
-            <?php if ($p['img2'] !== ''): ?><img class="alt" src="<?= zv_h($p['img2']) ?>" alt="" loading="lazy"><?php endif; ?>
-          <?php else: ?><span class="ph">ZAVI</span><?php endif; ?>
-          <span class="quick">Shop Now</span>
-        </div>
-        <div class="card-b">
-          <div class="card-t"><?= zv_h($p['title']) ?></div>
-          <?php if ($p['price'] !== ''): ?>
-          <div class="card-p"><?php if ($p['was'] !== ''): ?><s><?= zv_h($p['was']) ?></s><?php endif; ?><span class="now<?= $p['was'] !== '' ? ' on-sale' : '' ?>"><?= zv_h($p['price']) ?></span></div>
-          <?php endif; ?>
-        </div>
-      </a>
-      <?php endforeach; ?>
+// ================================================================ PRODUCT
+elseif ($view === 'product'):
+    $p = $product; $on = in_array((int)$p['id'], $wish, true);
+    $colors = $p['colors']; $oneColor = count($colors) === 1;
+    $related = zv_products(array('cat' => $p['category'] !== '' ? $p['category'] : null, 'exclude' => $p['id'], 'limit' => 8));
+    if (!$related['items']) $related = zv_products(array('exclude' => $p['id'], 'limit' => 8, 'sort' => 'new')); ?>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="./">Home</a><?php if ($p['category'] !== ''): ?> / <a href="<?= zv_h(zv_url(array('c' => zv_slugify($p['category'])))) ?>"><?= zv_h($p['category']) ?></a><?php endif; ?> / <span><?= zv_h($p['title']) ?></span></nav>
+<section class="pdp">
+  <div class="gal<?= count($p['images']) > 1 ? '' : ' gal-one' ?>" data-gallery>
+    <div class="gal-main slider" data-slider>
+      <?php if ($p['images']): foreach ($p['images'] as $i => $im): ?>
+      <figure class="gal-it"><img src="<?= zv_h($im) ?>" alt="<?= zv_h($p['title']) ?> - photo <?= $i + 1 ?>"<?= $i ? ' loading="lazy"' : ' fetchpriority="high"' ?> decoding="async"></figure>
+      <?php endforeach; else: ?><figure class="gal-it"><span class="noimg">ZAVI</span></figure><?php endif; ?>
     </div>
+    <?php if (count($p['images']) > 1): ?>
+    <div class="dots" aria-hidden="true"></div>
+    <div class="gal-thumbs"><?php foreach ($p['images'] as $i => $im): ?><button type="button" data-go="<?= $i ?>" aria-label="Show photo <?= $i + 1 ?>"<?= $i ? '' : ' class="on"' ?>><img src="<?= zv_h($im) ?>" alt="" loading="lazy"></button><?php endforeach; ?></div>
     <?php endif; ?>
   </div>
-</section>
-
-<section class="band">
-  <div class="rv">
-    <span class="eyebrow">The Zavi Promise</span>
-    <h2>Pay only when your order reaches your door</h2>
-    <p>Cash on delivery across Pakistan, free delivery, and a simple 7-day exchange if the size isn&rsquo;t right.</p>
-    <a href="#shop" class="btn">Explore the Collection</a>
-  </div>
-</section>
-
-<section class="sec pol" id="policies">
-  <div class="wrap">
-    <div class="sec-h rv"><h2>Our Policies</h2><p>Simple, clear and customer-first</p></div>
-    <div class="pol-list rv">
-      <details>
-        <summary><div><h3>Easy Returns</h3><span>14 days</span></div><i></i></summary>
-        <div class="pol-body">
-          <p>Not happy with your purchase? Contact our customer service within 14 days of delivery and we will guide you through the return.</p>
-          <ul>
-            <li><strong>Return window:</strong> 14 days from the date of delivery.</li>
-            <li><strong>Condition:</strong> unworn and unwashed, with original tags and packaging.</li>
-            <li><strong>Process:</strong> contact us first so we can arrange the return.</li>
-            <li><strong>Refund timeline:</strong> processed within 3&ndash;5 working days after we receive the item.</li>
-            <li><strong>Wrong or faulty item:</strong> return delivery is free.</li>
-          </ul>
-        </div>
-      </details>
-      <details>
-        <summary><div><h3>Size &amp; Product Exchange</h3><span>7 days</span></div><i></i></summary>
-        <div class="pol-body">
-          <p>Received the wrong size or item? Exchange it within 7 days of delivery for the correct one or another piece of equal value.</p>
-          <ul>
-            <li><strong>Exchange window:</strong> request within 7 days of delivery.</li>
-            <li><strong>Eligible items:</strong> all products except those marked final sale.</li>
-            <li><strong>Condition:</strong> unworn, in original packaging with tags attached.</li>
-            <li><strong>Size / colour exchange:</strong> free, subject to availability.</li>
-            <li><strong>Price difference:</strong> if you choose a higher-priced piece, you pay only the difference.</li>
-          </ul>
-        </div>
-      </details>
-      <details>
-        <summary><div><h3>Quality</h3><span>Checked before dispatch</span></div><i></i></summary>
-        <div class="pol-body">
-          <p>Every piece is checked for stitching, fabric and finishing before it is packed and sent to you. If anything is not right when it arrives, tell us and we will make it right.</p>
-        </div>
-      </details>
-      <details>
-        <summary><div><h3>Privacy</h3><span>Your data stays private</span></div><i></i></summary>
-        <div class="pol-body">
-          <ul>
-            <li><strong>What we collect:</strong> only what is needed to deliver your order &mdash; name, phone number and address.</li>
-            <li><strong>How it is used:</strong> for order processing, delivery and customer service only.</li>
-            <li><strong>Sharing:</strong> we never sell your data; it is shared only with the courier delivering your order.</li>
-            <li><strong>Your rights:</strong> ask us at any time to see, correct or delete your information.</li>
-          </ul>
-        </div>
-      </details>
-      <details>
-        <summary><div><h3>Customer Support</h3><span>7 days a week</span></div><i></i></summary>
-        <div class="pol-body">
-          <p>Our team is available Monday to Sunday, 9AM&ndash;11PM, by phone, WhatsApp and email, in Urdu and English &mdash; before and after your purchase.</p>
-        </div>
-      </details>
+  <div class="pi">
+    <?php if (zv_is_new_row($p) && $p['in_stock']): ?><span class="pi-tag">NEW IN</span><?php endif; ?>
+    <h1 class="pi-t"><?= zv_h($p['title']) ?></h1>
+    <?php if ($p['sku'] !== ''): ?><p class="pi-sku">SKU: <?= zv_h($p['sku']) ?></p><?php endif; ?>
+    <div class="pi-p"><?= zv_price_html($p) ?></div>
+    <p class="pi-tax">Price includes all taxes. Free delivery &middot; Cash on Delivery.</p>
+    <form class="buy" id="buyForm" data-pid="<?= (int)$p['id'] ?>" onsubmit="return false">
+      <?php if ($colors): ?>
+      <fieldset class="opt"><legend>COLOUR: <b id="colName"><?= $oneColor ? zv_h($colors[0]['name']) : 'Select' ?></b></legend>
+        <div class="sw"><?php foreach ($colors as $c): ?><label><input type="radio" name="color" value="<?= zv_h($c['name']) ?>"<?= $oneColor ? ' checked' : '' ?>><span style="background:<?= zv_h($c['hex']) ?>" title="<?= zv_h($c['name']) ?>"></span><i class="sr"><?= zv_h($c['name']) ?></i></label><?php endforeach; ?></div>
+      </fieldset>
+      <?php endif; ?>
+      <?php if ($p['sizes']): ?>
+      <fieldset class="opt"><legend>SIZE: <b id="sizeName">Select</b></legend>
+        <button type="button" class="sg-link" data-open="sizeguide" aria-controls="sizeguide" aria-expanded="false">SIZE GUIDE</button>
+        <div class="sz"><?php foreach ($p['sizes'] as $s): $av = zv_avail($p, $s); $out = $av !== null && $av <= 0; ?>
+          <label class="<?= $out ? 'out' : '' ?>"><input type="radio" name="size" value="<?= zv_h($s) ?>"<?= $out ? ' disabled' : '' ?>><span><?= zv_h($s) ?></span></label><?php endforeach; ?></div>
+        <?php foreach ($p['sizes'] as $s) { $av = zv_avail($p, $s); if ($av !== null && $av > 0 && $av <= 3) { echo '<p class="low" data-low="' . zv_h($s) . '" hidden>Only ' . (int)$av . ' left in ' . zv_h($s) . '</p>'; } } ?>
+      </fieldset>
+      <?php endif; ?>
+      <div class="buy-row">
+        <div class="qty qty-l"><button type="button" data-step="-1" aria-label="Decrease quantity"><?= zv_icon('minus', 14) ?></button><input type="number" name="qty" value="1" min="1" max="10" inputmode="numeric" aria-label="Quantity"><button type="button" data-step="1" aria-label="Increase quantity"><?= zv_icon('plus', 14) ?></button></div>
+        <button type="button" class="pi-wish<?= $on ? ' on' : '' ?>" data-wish="<?= (int)$p['id'] ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>" aria-label="Add to wishlist"><?= zv_icon('heart', 22) ?></button>
+      </div>
+      <p class="buy-err" id="buyErr" role="alert"></p>
+      <?php if ($p['in_stock']): ?>
+      <button type="button" class="btn btn-block" data-buy="bag">ADD TO BAG</button>
+      <button type="button" class="btn btn-o btn-block" data-buy="now">BUY NOW</button>
+      <?php else: ?><button type="button" class="btn btn-block" disabled>SOLD OUT</button><?php endif; ?>
+    </form>
+    <div class="pi-del"><?= zv_icon('truck', 20) ?><div><b>Delivery all over Pakistan</b><span>Usually <?= zv_h($C['delivery']['eta']) ?>. Pay cash when your parcel arrives.</span></div></div>
+    <div class="acc">
+      <?php if ($p['short_desc'] !== '' || trim($p['description']) !== '' || $p['features']): ?>
+      <details open><summary>PRODUCT DETAILS</summary><div class="acc-b">
+        <?php if ($p['short_desc'] !== ''): ?><p><?= nl2br(zv_h($p['short_desc'])) ?></p><?php endif; ?>
+        <?php foreach (preg_split('/\n\s*\n|\n/', $p['description']) as $para) if (trim($para) !== '') echo '<p>' . zv_h(trim($para)) . '</p>'; ?>
+        <?php if ($p['features']): ?><ul><?php foreach ($p['features'] as $ft) echo '<li>' . zv_h($ft) . '</li>'; ?></ul><?php endif; ?>
+      </div></details>
+      <?php endif; ?>
+      <?php if ($p['fabric'] !== '' || $p['embroidery'] !== '' || $p['design'] !== '' || $p['care'] !== '' || $p['specs']): ?>
+      <details><summary>FABRIC &amp; SPECIFICATIONS</summary><div class="acc-b"><table class="spec">
+        <?php foreach (array('Fabric' => $p['fabric'], 'Design' => $p['design'], 'Embroidery / Print' => $p['embroidery'], 'Care' => $p['care']) as $k => $val) if ($val !== '') echo '<tr><th>' . $k . '</th><td>' . zv_h($val) . '</td></tr>'; ?>
+        <?php foreach ($p['specs'] as $s) echo '<tr><th>' . zv_h($s['key']) . '</th><td>' . zv_h($s['value']) . '</td></tr>'; ?>
+      </table></div></details>
+      <?php endif; ?>
+      <?php if ($p['highlights']): ?>
+      <details><summary>HIGHLIGHTS</summary><div class="acc-b"><ul><?php foreach ($p['highlights'] as $hl) echo '<li><b>' . zv_h($hl['title']) . '</b>' . ($hl['desc'] !== '' ? ' - ' . zv_h($hl['desc']) : '') . '</li>'; ?></ul></div></details>
+      <?php endif; ?>
+      <details><summary>DELIVERY &amp; EXCHANGE</summary><div class="acc-b">
+        <p><?= nl2br(zv_h($C['pages']['delivery']['body'])) ?></p><p><?= nl2br(zv_h($C['pages']['returns']['body'])) ?></p>
+      </div></details>
     </div>
   </div>
 </section>
+<?php if ($related['items']): ?>
+<section class="sec sec-prod"><div class="sec-h"><h2 class="sec-t">YOU MAY ALSO LIKE</h2></div>
+  <div class="slider prod-row" data-slider><?php foreach ($related['items'] as $rp) echo zv_card($rp, $wish); ?></div></section>
+<?php endif; ?>
+<div class="modal" id="sizeguide" role="dialog" aria-modal="true" aria-label="Size guide" hidden>
+  <div class="modal-b"><div class="drawer-h"><b>SIZE GUIDE (INCHES)</b><button type="button" data-close="sizeguide" aria-label="Close size guide"><?= zv_icon('close', 22) ?></button></div>
+  <table class="sg"><?php foreach (explode("\n", trim($C['size_guide'])) as $i => $row) { $cells = array_map('trim', explode('|', $row)); echo '<tr>'; foreach ($cells as $cell) echo $i ? '<td>' . zv_h($cell) . '</td>' : '<th>' . zv_h($cell) . '</th>'; echo '</tr>'; } ?></table>
+  <p class="sg-n">Measurements are of the garment. If you are between sizes, choose the larger size.</p></div>
+</div>
+<script type="application/ld+json"><?= json_encode(array('@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['title'], 'image' => $p['images'], 'description' => $p['short_desc'], 'sku' => $p['sku'],
+    'offers' => array('@type' => 'Offer', 'priceCurrency' => 'PKR', 'price' => $p['price'], 'availability' => $p['in_stock'] ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock')), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<?php
 
+// ================================================================ BAG (full page fallback)
+elseif ($view === 'bag'): ?>
+<section class="narrow"><h1 class="page-t">SHOPPING BAG</h1><div class="bag-page"><?= zv_bag_html() ?></div></section>
+<?php
+
+// ================================================================ CHECKOUT
+elseif ($view === 'checkout'):
+    $b = zv_cart_lines(); $val = $formVal ?: ($cust ? array('name' => $cust['name'], 'phone' => $cust['phone'], 'email' => $cust['email'], 'address' => $cust['address'], 'city' => $cust['city']) : array());
+    $fv = function ($k) use ($val) { return zv_h(isset($val[$k]) && is_string($val[$k]) ? $val[$k] : ''); };
+    $fe = function ($k) use ($formErr) { return isset($formErr[$k]) ? '<span class="ferr" id="e-' . $k . '">' . zv_h($formErr[$k]) . '</span>' : ''; };
+    $cities = zv_cities(); $curCity = isset($val['city']) && is_string($val['city']) ? $val['city'] : ''; ?>
+<section class="co">
+  <h1 class="page-t">CHECKOUT</h1>
+  <?php if (!$b['lines']): ?>
+  <div class="none"><p>Your bag is empty.</p><a class="btn" href="?c=new">CONTINUE SHOPPING</a></div>
+  <?php else: ?>
+  <?php if (!$cust): ?><p class="co-login">Have an account? <a href="?account=login&amp;next=checkout">Log in</a> for faster checkout &mdash; or simply continue as a guest.</p><?php endif; ?>
+  <?php if (isset($formErr['form'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['form']) ?></div><?php endif; ?>
+  <?php if (isset($formErr['bag'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['bag']) ?> <a href="?bag=1">Open bag</a></div><?php endif; ?>
+  <div class="co-grid">
+    <form class="co-form" method="post" action="?checkout=1" novalidate>
+      <input type="hidden" name="do" value="checkout"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>">
+      <h2>DELIVERY DETAILS</h2>
+      <label class="fl">Full name *<input name="name" autocomplete="name" required maxlength="120" value="<?= $fv('name') ?>"<?= isset($formErr['name']) ? ' aria-invalid="true" aria-describedby="e-name"' : '' ?>><?= $fe('name') ?></label>
+      <label class="fl">Mobile number *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03001234567" required maxlength="20" value="<?= $fv('phone') ?>"<?= isset($formErr['phone']) ? ' aria-invalid="true" aria-describedby="e-phone"' : '' ?>><?= $fe('phone') ?></label>
+      <label class="fl">Email (optional, for order updates)<input name="email" type="email" autocomplete="email" maxlength="190" value="<?= $fv('email') ?>"<?= isset($formErr['email']) ? ' aria-invalid="true" aria-describedby="e-email"' : '' ?>><?= $fe('email') ?></label>
+      <label class="fl">City *
+        <select name="city" required<?= isset($formErr['city']) ? ' aria-invalid="true" aria-describedby="e-city"' : '' ?> data-city>
+          <option value="">Select your city</option>
+          <?php $inList = false; foreach ($cities as $ct): if ($ct === $curCity) $inList = true; ?><option<?= $ct === $curCity ? ' selected' : '' ?>><?= zv_h($ct) ?></option><?php endforeach; ?>
+          <option value="__other"<?= $curCity !== '' && !$inList ? ' selected' : '' ?>>Other city</option>
+        </select><?= $fe('city') ?></label>
+      <label class="fl" data-other-city<?= $curCity !== '' && !$inList ? '' : ' hidden' ?>>Your city *<input name="city_other" maxlength="80" value="<?= $curCity !== '' && !$inList ? zv_h($curCity) : '' ?>"></label>
+      <label class="fl">Full address *<textarea name="address" rows="3" autocomplete="street-address" required maxlength="500" placeholder="House #, street, area, nearest landmark"<?= isset($formErr['address']) ? ' aria-invalid="true" aria-describedby="e-address"' : '' ?>><?= $fv('address') ?></textarea><?= $fe('address') ?></label>
+      <label class="fl">Order note (optional)<input name="notes" maxlength="500" value="<?= $fv('notes') ?>"></label>
+      <h2>PAYMENT</h2>
+      <label class="pay"><input type="radio" name="payment" value="cod" checked><span><b>Cash on Delivery</b><em>Pay in cash when your order arrives. No card details needed.</em></span></label>
+      <button type="submit" class="btn btn-block co-btn">PLACE ORDER &middot; <?= zv_money($b['total']) ?></button>
+      <p class="co-small">By placing your order you agree to our <a href="?page=terms">Terms</a> and <a href="?page=privacy">Privacy Policy</a>. Our team may call to confirm your order.</p>
+    </form>
+    <aside class="co-sum">
+      <h2>ORDER SUMMARY (<?= (int)$b['count'] ?>)</h2>
+      <ul><?php foreach ($b['lines'] as $l): ?><li>
+        <span class="co-img"><?php if (!empty($l['p']['images'][0])): ?><img src="<?= zv_h($l['p']['images'][0]) ?>" alt=""><?php endif; ?><i><?= (int)$l['qty'] ?></i></span>
+        <span class="co-it"><b><?= zv_h($l['p']['title']) ?></b><em><?= zv_h(trim(($l['size'] !== '' ? 'Size ' . $l['size'] : '') . ($l['color'] !== '' ? ' / ' . $l['color'] : ''), ' /')) ?></em><?php if ($l['problem']): ?><em class="bag-warn"><?= zv_h($l['problem']) ?></em><?php endif; ?></span>
+        <span class="co-pr"><?= zv_money($l['line']) ?></span></li><?php endforeach; ?></ul>
+      <dl><dt>Subtotal</dt><dd><?= zv_money($b['subtotal']) ?></dd><dt>Delivery</dt><dd><?= $b['delivery'] ? zv_money($b['delivery']) : 'FREE' ?></dd><dt class="tot">Total</dt><dd class="tot"><?= zv_money($b['total']) ?></dd></dl>
+      <a class="co-edit" href="?bag=1">Edit bag</a>
+    </aside>
+  </div>
+  <?php endif; ?>
+</section>
+<?php
+
+// ================================================================ ORDER PLACED
+elseif ($view === 'done'): $od = $order; ?>
+<section class="narrow done">
+  <div class="done-ic"><?= zv_icon('bag', 34) ?></div>
+  <h1 class="page-t">THANK YOU, <?= zv_h(mb_strtoupper(explode(' ', $od['name'])[0])) ?></h1>
+  <p>Your order <b><?= zv_h($od['order_no']) ?></b> has been placed. Our team will contact you on <b><?= zv_h($od['phone']) ?></b> to confirm it.</p>
+  <div class="ord-box">
+    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?><?= $it['color'] !== '' ? ' &middot; ' . zv_h($it['color']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?>
+    <div class="ord-it"><span>Delivery</span><b><?= $od['delivery_fee'] ? zv_money($od['delivery_fee']) : 'FREE' ?></b></div>
+    <div class="ord-it ord-tot"><span>Total (Cash on Delivery)</span><b><?= zv_money($od['total']) ?></b></div>
+    <p class="ord-addr"><?= zv_h($od['address']) ?>, <?= zv_h($od['city']) ?></p>
+  </div>
+  <div class="done-act"><a class="btn" href="./">CONTINUE SHOPPING</a><a class="btn btn-o" href="?track=1">TRACK MY ORDER</a></div>
+  <?php if (!$cust): ?><p class="co-small">Want to see your orders in one place? <a href="?account=register">Create an account</a> with the same phone number.</p><?php endif; ?>
+</section>
+<?php
+
+// ================================================================ ACCOUNT
+elseif ($view === 'login'): $next = zv_get('next') === 'checkout' ? 'checkout' : (zv_post('next') === 'checkout' ? 'checkout' : '');
+    $reg = zv_get('account') === 'register'; ?>
+<section class="narrow acct">
+  <h1 class="page-t">MY ACCOUNT</h1>
+  <div class="acct-tabs" role="tablist"><a role="tab" href="?account=login<?= $next ? '&amp;next=checkout' : '' ?>"<?= $reg ? '' : ' class="on" aria-selected="true"' ?>>LOGIN</a><a role="tab" href="?account=register<?= $next ? '&amp;next=checkout' : '' ?>"<?= $reg ? ' class="on" aria-selected="true"' : '' ?>>REGISTER</a></div>
+  <?php if (!$reg): ?>
+  <form method="post" action="?account=login" class="af">
+    <input type="hidden" name="do" value="login"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>"><input type="hidden" name="next" value="<?= zv_h($next) ?>">
+    <?php if (isset($formErr['login'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['login']) ?></div><?php endif; ?>
+    <label class="fl">Email or mobile number<input name="id" autocomplete="username" required value="<?= zv_h(isset($formVal['id']) ? $formVal['id'] : '') ?>"></label>
+    <label class="fl">Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn btn-block" type="submit">LOGIN</button>
+    <a class="af-link" href="?account=forgot">Forgot your password?</a>
+  </form>
+  <?php else: ?>
+  <form method="post" action="?account=register" class="af">
+    <input type="hidden" name="do" value="register"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>"><input type="hidden" name="next" value="<?= zv_h($next) ?>">
+    <?php if (isset($formErr['register'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['register']) ?></div><?php endif; ?>
+    <label class="fl">Full name<input name="name" autocomplete="name" required maxlength="120" value="<?= zv_h(isset($formVal['name']) ? $formVal['name'] : '') ?>"></label>
+    <label class="fl">Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03001234567" required value="<?= zv_h(isset($formVal['phone']) ? $formVal['phone'] : '') ?>"></label>
+    <label class="fl">Email<input name="email" type="email" autocomplete="email" required value="<?= zv_h(isset($formVal['email']) ? $formVal['email'] : '') ?>"></label>
+    <label class="fl">Password (min. 8 characters)<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button class="btn btn-block" type="submit">CREATE ACCOUNT</button>
+  </form>
+  <?php endif; ?>
+  <p class="co-small">An account is optional &mdash; you can always check out as a guest.</p>
+</section>
+<?php
+elseif ($view === 'forgot'): ?>
+<section class="narrow acct"><h1 class="page-t">RESET PASSWORD</h1>
+  <form method="post" action="?account=forgot" class="af"><input type="hidden" name="do" value="forgot"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>">
+    <p>Enter the email of your account and we will send you a link to set a new password.</p>
+    <label class="fl">Email<input name="email" type="email" autocomplete="email" required></label>
+    <button class="btn btn-block" type="submit">SEND RESET LINK</button><a class="af-link" href="?account=login">Back to login</a></form></section>
+<?php
+elseif ($view === 'reset'): $tok = zv_get('token'); $okTok = zv_reset_check($tok); ?>
+<section class="narrow acct"><h1 class="page-t">SET A NEW PASSWORD</h1>
+  <?php if (isset($formErr['reset'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['reset']) ?></div><?php endif; ?>
+  <?php if ($okTok): ?>
+  <form method="post" action="?account=reset" class="af"><input type="hidden" name="do" value="reset"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>"><input type="hidden" name="token" value="<?= zv_h($tok) ?>">
+    <label class="fl">New password (min. 8 characters)<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button class="btn btn-block" type="submit">SAVE PASSWORD</button></form>
+  <?php else: ?><p>This reset link is invalid or has expired.</p><a class="btn" href="?account=forgot">REQUEST A NEW LINK</a><?php endif; ?>
+</section>
+<?php
+elseif ($view === 'account'): $orders = zv_customer_orders($cust['id']); ?>
+<section class="narrow acct">
+  <h1 class="page-t">HELLO, <?= zv_h(mb_strtoupper(explode(' ', $cust['name'])[0])) ?></h1>
+  <div class="acct-card"><p><b><?= zv_h($cust['name']) ?></b><br><?= zv_h($cust['email']) ?><br><?= zv_h($cust['phone']) ?></p>
+    <form method="post" action="./"><input type="hidden" name="do" value="logout"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>"><button class="btn btn-o" type="submit">LOGOUT</button></form></div>
+  <h2 class="sub-t">MY ORDERS</h2>
+  <?php if (!$orders): ?><p>You have not placed any orders yet.</p><a class="btn" href="?c=new">START SHOPPING</a>
+  <?php else: foreach ($orders as $od): ?>
+  <div class="ord-box"><div class="ord-h"><b><?= zv_h($od['order_no']) ?></b><span class="st st-<?= zv_h($od['status_tag']) ?>"><?= zv_h($od['status']) ?></span></div>
+    <p class="ord-d"><?= zv_h(date('d M Y', strtotime($od['created_at']))) ?> &middot; <?= zv_money($od['total']) ?> &middot; Cash on Delivery</p>
+    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?></div>
+  <?php endforeach; endif; ?>
+  <p class="co-small"><a href="?wishlist=1">View my wishlist</a></p>
+</section>
+<?php
+
+// ================================================================ TRACK
+elseif ($view === 'track'): ?>
+<section class="narrow acct"><h1 class="page-t">TRACK MY ORDER</h1>
+<?php if ($order):
+    $steps = array('Order received', 'Confirmed', 'Packed - ready to dispatch', 'Dispatched'); $cur = array_search($order['status'], $steps, true); ?>
+  <div class="ord-box"><div class="ord-h"><b><?= zv_h($order['order_no']) ?></b><span class="st st-<?= zv_h($order['status_tag']) ?>"><?= zv_h($order['status']) ?></span></div>
+    <?php if ($order['status_tag'] !== 'order_cancel'): ?><ol class="steps"><?php foreach ($steps as $i => $s): ?><li class="<?= $cur !== false && $i <= $cur ? 'done' : '' ?>"><?= zv_h($s) ?></li><?php endforeach; ?></ol><?php endif; ?>
+    <?php foreach ($order['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?>
+    <div class="ord-it ord-tot"><span>Total</span><b><?= zv_money($order['total']) ?></b></div></div>
+  <a class="af-link" href="?track=1">Track another order</a>
+<?php else: ?>
+  <form method="post" action="?track=1" class="af"><input type="hidden" name="do" value="track"><input type="hidden" name="csrf" value="<?= zv_h($csrf) ?>">
+    <?php if (isset($formErr['track'])): ?><div class="flash flash-err" role="alert"><?= zv_h($formErr['track']) ?></div><?php endif; ?>
+    <label class="fl">Order number<input name="order_no" placeholder="e.g. ZV261130ABCDE" required value="<?= zv_h(isset($formVal['order_no']) ? $formVal['order_no'] : '') ?>"></label>
+    <label class="fl">Mobile number used for the order<input name="phone" type="tel" inputmode="tel" required value="<?= zv_h(isset($formVal['phone']) ? $formVal['phone'] : '') ?>"></label>
+    <button class="btn btn-block" type="submit">TRACK</button></form>
+<?php endif; ?>
+</section>
+<?php
+
+// ================================================================ INFO PAGES
+elseif ($view === 'page'): ?>
+<section class="narrow info"><h1 class="page-t"><?= zv_h(mb_strtoupper($page['title'])) ?></h1>
+  <?php foreach (preg_split('/\n\s*\n/', trim($page['body'])) as $para) echo '<p>' . nl2br(zv_h(trim($para))) . '</p>'; ?>
+  <?php if ($page['key'] === 'contact'): ?><p><a class="btn" href="tel:<?= zv_h(preg_replace('/[^0-9+]/', '', $C['contact']['phone'])) ?>">CALL US</a></p><?php endif; ?>
+</section>
+<?php
+
+// ================================================================ 404
+else: ?>
+<section class="narrow none"><h1 class="page-t">PAGE NOT FOUND</h1><p>Sorry, we could not find that page or product.</p><a class="btn" href="./">BACK TO HOME</a></section>
+<?php endif; ?>
+</main>
+
+<?php // ---------------------------------------------------------------- newsletter + footer
+$showNews = in_array('newsletter', $C['sections'], true) && !in_array('newsletter', $C['hidden'], true); ?>
+<?php if ($showNews): ?>
+<section class="news">
+  <h2><?= zv_h($C['newsletter']['title']) ?></h2>
+  <form class="news-f" data-news>
+    <label class="sr" for="newsEmail">Email address</label>
+    <input id="newsEmail" type="email" name="email" placeholder="EMAIL ADDRESS" autocomplete="email" required>
+    <button type="submit" aria-label="Subscribe"><?= zv_icon('arrow', 22) ?></button>
+  </form>
+  <p class="news-n"><?= zv_h($C['newsletter']['note']) ?> <a href="?page=privacy">Privacy Policy</a> &middot; <a href="?page=terms">Terms</a></p>
+</section>
+<?php endif; ?>
 <footer class="ftr">
-  <div class="wrap">
-    <div class="ftr-grid">
-      <div>
-        <div class="f-brand">ZAVI</div>
-        <p>Modern clothing for women and men &mdash; premium fabrics, fair prices, fast nationwide delivery.</p>
-      </div>
-      <div>
-        <h4>Quick Links</h4>
-        <ul>
-          <li><a href="./">Home</a></li>
-          <li><a href="#shop">New Arrivals</a></li>
-          <li><a href="about">About Us</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Customer Service</h4>
-        <ul>
-          <li><a href="contact">Contact Us</a></li>
-          <li><a href="policy">Shipping Policy</a></li>
-          <li><a href="returns">Returns &amp; Exchange</a></li>
-          <li><a href="faq">FAQ</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Contact</h4>
-        <ul>
-          <li>Islamabad, Lahore, Faisalabad, Pakistan</li>
-          <li>+92 300 1234567</li>
-          <li>info@zavicollection.pk</li>
-          <li>Mon&ndash;Sun: 9AM&ndash;11PM</li>
-        </ul>
-      </div>
+  <div class="ftr-c">
+    <h3>CONTACT</h3>
+    <?php if ($C['contact']['phone'] !== ''): ?><p><?= zv_icon('phone', 18) ?><a href="tel:<?= zv_h(preg_replace('/[^0-9+]/', '', $C['contact']['phone'])) ?>"><?= zv_h($C['contact']['phone']) ?></a></p><?php endif; ?>
+    <?php if ($C['contact']['hours'] !== ''): ?><p class="ftr-h"><?= zv_h($C['contact']['hours']) ?></p><?php endif; ?>
+    <?php if ($C['contact']['email'] !== ''): ?><p><?= zv_icon('mail', 18) ?><a href="mailto:<?= zv_h($C['contact']['email']) ?>"><?= zv_h($C['contact']['email']) ?></a></p><?php endif; ?>
+  </div>
+  <div class="ftr-cols">
+    <div><h3>CUSTOMER SUPPORT</h3><a href="?page=contact">CONTACT US</a><a href="?page=delivery">DELIVERY &amp; ORDERS</a><a href="?page=returns">RETURNS &amp; EXCHANGES</a><a href="?track=1">TRACK MY ORDER</a><a href="?page=payment">PAYMENT GUIDE</a></div>
+    <div><h3>COMPANY</h3><a href="?page=about">ABOUT US</a><a href="?page=careers">CAREERS</a><a href="?page=privacy">PRIVACY POLICY</a><a href="?page=terms">TERMS &amp; CONDITIONS</a></div>
+    <div><h3>CONNECT</h3>
+      <?php $any = false; foreach (array('facebook' => 'FACEBOOK', 'instagram' => 'INSTAGRAM', 'youtube' => 'YOUTUBE', 'tiktok' => 'TIKTOK') as $k => $lbl): if (trim($C['social'][$k]) === '') continue; $any = true; ?>
+      <a href="<?= zv_h(zv_safe_url($C['social'][$k])) ?>" target="_blank" rel="noopener"><?= $lbl ?></a><?php endforeach; ?>
+      <?php if ($C['contact']['whatsapp'] !== ''): $any = true; ?><a href="https://wa.me/<?= zv_h(preg_replace('/\D/', '', $C['contact']['whatsapp'])) ?>" target="_blank" rel="noopener">WHATSAPP</a><?php endif; ?>
+      <?php if (!$any): ?><a href="?page=contact">CONTACT US</a><?php endif; ?>
     </div>
   </div>
-  <div class="ftr-bot">&copy; <?= date('Y') ?> ZAVI COLLECTION. All rights reserved.</div>
+  <div class="ftr-pay"><?php foreach ($C['payments'] as $pm) echo '<span>' . zv_h($pm) . '</span>'; ?></div>
+  <div class="ftr-legal"><a href="?page=terms">TERMS &amp; CONDITIONS</a><a href="?page=privacy">PRIVACY POLICY</a></div>
+  <p class="ftr-copy">&copy; <?= date('Y') ?> ZAVI COLLECTION. All Rights Reserved.</p>
 </footer>
-
-<script>
-(function () {
-  var body = document.body, burger = document.getElementById('burger');
-  function setMenu(open) {
-    body.classList.toggle('menu-open', open);
-    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  burger.addEventListener('click', function () { setMenu(true); });
-  document.getElementById('drawerClose').addEventListener('click', function () { setMenu(false); });
-  document.getElementById('drawerBg').addEventListener('click', function () { setMenu(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
-  document.querySelectorAll('.drawer a').forEach(function (a) { a.addEventListener('click', function () { setMenu(false); }); });
-
-  // category filter (tabs + menu links)
-  function filter(cat) {
-    document.querySelectorAll('#grid .card').forEach(function (c) {
-      c.style.display = (!cat || c.getAttribute('data-cat') === cat) ? '' : 'none';
-      if (!c.classList.contains('in')) c.classList.add('in');
-    });
-    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cat') === cat); });
-  }
-  document.querySelectorAll('[data-cat]').forEach(function (el) {
-    if (el.classList.contains('card')) return;
-    el.addEventListener('click', function () { filter(el.getAttribute('data-cat') || ''); });
-  });
-
-  // reveal on scroll
-  var els = document.querySelectorAll('.rv');
-  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-  }, { rootMargin: '0px 0px -40px 0px' });
-  els.forEach(function (e) { io.observe(e); });
-})();
-</script>
+<script src="assets/store.js?v=<?= $v ?>" defer></script>
 </body>
 </html>

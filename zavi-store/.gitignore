@@ -2,3 +2,6 @@ data/
 card.php
 *.log
 .gen_version
+uploads/store/*
+!uploads/store/.gitkeep
+tests/.mock-ai-log.json

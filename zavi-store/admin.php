@@ -1,5 +1,7 @@
 <?php
 session_start();
+require_once __DIR__ . '/store/admin-clothing.php'; // ZAVI: clothing fields for New/Edit Post
+require_once __DIR__ . '/store/admin-storefront.php'; // ZAVI: website (index.php) editor in Homepage panel
 // AJAX/JSON endpoints ke responses mein PHP warnings (HTML) na ghusen - warna 'Unexpected token <' aata hai
 @ini_set('display_errors', '0');
 @error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING);
@@ -350,6 +352,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['offer_action'])) {
 }
 
 // -- Homepage (index.php) control: team + hero background --
+zv_admin_store_handle($loggedIn, $gsRole); // ZAVI website editor actions
 if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['hp_action'])) {
     header('Content-Type: application/json; charset=utf-8');
     if (!$loggedIn) { echo json_encode(['ok'=>false,'msg'=>'Not logged in']); exit; }
@@ -806,27 +809,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ai_action']) && $_POS
         echo json_encode(['ok'=>false,'msg'=>'Title ya Roman Urdu description zaroor likhein']); exit;
     }
 
-    $specTypeLabel = ($specType === 'medicine') ? 'Medicine/Pharma' :
-                    ($specType === 'electric' ? 'Electronics/Gadget' : 'Product/E-commerce');
-
-    // -- Build prompt -----------------------------------------
-    $inputInfo = '';
-    if ($title !== '')      $inputInfo .= 'Title: ' . $title . "\n";
-    if ($romanGuide !== '') $inputInfo .= 'Guide: ' . $romanGuide . "\n";
-    if ($desc !== '')       $inputInfo .= 'Hint: ' . $desc . "\n";
-    $inputInfo .= 'Category: ' . $specTypeLabel;
-
-    $prompt = 'You write product content for ZAVI COLLECTION Pakistan. Given this product info:\n' . $inputInfo . '\n\nReturn ONLY this JSON (no extra text, no markdown):
-{
-"enhanced_title":"catchy title",
-"description":"2 sentence description",
-"detail":"paragraph1\nparagraph2\nparagraph3",
-"specs":[{"emoji":"*","key":"Type","value":""},{"emoji":"#","key":"Brand","value":""},{"emoji":"#","key":"Size","value":""},{"emoji":"*","key":"Power","value":""},{"emoji":"#","key":"Color","value":""}],
-"features":[{"emoji":"->","text":"feature 1"},{"emoji":"->","text":"feature 2"},{"emoji":"->","text":"feature 3"},{"emoji":"->","text":"feature 4"},{"emoji":"->","text":"feature 5"}],
-"benefits":[{"emoji":"v","title":"Benefit 1","desc":"desc"},{"emoji":"v","title":"Benefit 2","desc":"desc"},{"emoji":"v","title":"Benefit 3","desc":"desc"},{"emoji":"v","title":"Benefit 4","desc":"desc"}],
-"legal_type":"ecommerce"
-}
-Fill all values based on the product. legal_type: medicine products=medicine, electronics=electric, others=ecommerce.';
+    // ZAVI: clothing prompt + the product photos (price/sizes/colours/stock stay with the admin)
+    $zvImgs = zv_admin_ai_images();
+    $zvImgUsed = count($zvImgs) > 0;
+    $prompt = zv_admin_ai_prompt($title, $romanGuide, $desc, count($zvImgs));
+    $zvOwnerText = $title . ' ' . $romanGuide . ' ' . $desc;
 
     if (!function_exists('curl_init')) {
         echo json_encode(['ok'=>false,'msg'=>'cURL not available on this server']); exit;
@@ -839,26 +826,31 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
     // -- Groq (FREE - recommended for Pakistan) --------------
     $groqKey = getGroqKey();
     if ($groqKey !== '' && ($provider === 'groq' || ($provider === 'gemini' && $geminiKey === ''))) {
-        $payload = json_encode([
-            'model' => 'openai/gpt-oss-120b',
-            'messages' => [['role'=>'user','content'=>$prompt]],
-            'max_tokens' => 4000,
-            'temperature' => 0.7,
-            'reasoning_effort' => 'low'
-        ]);
-        $ch = curl_init('https://api.groq.com/openai/v1/chat/completions');
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json','Authorization: Bearer '.$groqKey]);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr  = curl_error($ch);
-        curl_close($ch);
-        if ($curlErr) { echo json_encode(['ok'=>false,'msg'=>'cURL: '.$curlErr]); exit; }
-        if ($httpCode === 401) { echo json_encode(['ok'=>false,'msg'=>'GROQ_KEY_INVALID']); exit; }
-        if ($httpCode !== 200) { echo json_encode(['ok'=>false,'msg'=>'Groq HTTP '.$httpCode.': '.substr($response,0,200)]); exit; }
+        $zvTries = $zvImgUsed ? array('vision', 'text') : array('text');
+        foreach ($zvTries as $zvMode) {
+            if ($zvMode === 'vision') {
+                $zvParts = array(array('type' => 'text', 'text' => $prompt));
+                foreach ($zvImgs as $zvIm) $zvParts[] = array('type' => 'image_url', 'image_url' => array('url' => $zvIm['url']));
+                $payload = json_encode(['model' => 'meta-llama/llama-4-scout-17b-16e-instruct', 'messages' => [['role' => 'user', 'content' => $zvParts]], 'max_tokens' => 3000, 'temperature' => 0.4]);
+            } else {
+                if ($zvImgUsed) { $zvImgUsed = false; $prompt = zv_admin_ai_prompt($title, $romanGuide, $desc, 0); }
+                $payload = json_encode(['model' => 'openai/gpt-oss-120b', 'messages' => [['role' => 'user', 'content' => $prompt]], 'max_tokens' => 4000, 'temperature' => 0.5, 'reasoning_effort' => 'low']);
+            }
+            $ch = curl_init(zv_ai_url('groq', 'https://api.groq.com/openai/v1/chat/completions'));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json','Authorization: Bearer '.$groqKey]);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr  = curl_error($ch);
+            curl_close($ch);
+            if ($curlErr) { echo json_encode(['ok'=>false,'msg'=>'cURL: '.$curlErr]); exit; }
+            if ($httpCode === 401) { echo json_encode(['ok'=>false,'msg'=>'GROQ_KEY_INVALID']); exit; }
+            if ($httpCode === 200) break;
+            if ($zvMode === 'text') { echo json_encode(['ok'=>false,'msg'=>'Groq HTTP '.$httpCode.': '.substr($response,0,200)]); exit; }
+        }
         $apiData = json_decode($response, true);
         $text = $apiData['choices'][0]['message']['content'] ?? '';
         if (trim($text) === '' && isset($apiData['choices'][0]['message']['reasoning'])) $text = $apiData['choices'][0]['message']['reasoning'];
@@ -869,11 +861,11 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
         $text = trim($text);
         // Try direct JSON decode first
         $parsed = json_decode($text, true);
-        if ($parsed && is_array($parsed)) { echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
+        if ($parsed && is_array($parsed)) { $parsed = zv_admin_ai_clean($parsed, $zvOwnerText); $parsed['_images_used'] = $zvImgUsed; echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
         // Try extracting JSON object from text
         if (preg_match('/(\{[\s\S]*\})/s', $text, $matches)) {
             $parsed = json_decode($matches[1], true);
-            if ($parsed && is_array($parsed)) { echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
+            if ($parsed && is_array($parsed)) { $parsed = zv_admin_ai_clean($parsed, $zvOwnerText); $parsed['_images_used'] = $zvImgUsed; echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
             // Try fixing truncated JSON by finding last complete field
             $chunk = $matches[1];
             // Remove trailing incomplete parts and close the JSON
@@ -881,7 +873,7 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
             $chunk = preg_replace('/,?\s*"[^"]*"\s*:\s*\[[^\]]*$/', '', $chunk);
             $chunk = rtrim($chunk, ', ') . '}';
             $parsed = json_decode($chunk, true);
-            if ($parsed && is_array($parsed)) { echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
+            if ($parsed && is_array($parsed)) { $parsed = zv_admin_ai_clean($parsed, $zvOwnerText); $parsed['_images_used'] = $zvImgUsed; echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
         }
         // Last resort: ask for shorter response - retry with explicit JSON instruction
         echo json_encode(['ok'=>false,'msg'=>'JSON parse error - retry karein (AI response truncated tha)']);
@@ -889,12 +881,14 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
     }
 
     if ($provider === 'gemini' && $geminiKey !== '') {
+        $zvGParts = array(array('text' => $prompt));
+        foreach ($zvImgs as $zvIm) $zvGParts[] = array('inline_data' => array('mime_type' => $zvIm['mime'], 'data' => $zvIm['b64']));
         $payload = json_encode([
-            'contents' => [['parts' => [['text' => $prompt]]]],
+            'contents' => [['parts' => $zvGParts]],
             'generationConfig' => ['temperature' => 0.7, 'maxOutputTokens' => 2000]
         ]);
         $geminiModel = isset($_SESSION['gemini_model']) ? $_SESSION['gemini_model'] : 'gemini-2.0-flash-exp';
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . $geminiModel . ':generateContent?key=' . urlencode($geminiKey);
+        $url = zv_ai_url('gemini', 'https://generativelanguage.googleapis.com/v1beta/models/') . $geminiModel . ':generateContent?key=' . urlencode($geminiKey);
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -930,12 +924,12 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
         }
 
         $payload = json_encode([
-            'model' => 'claude-sonnet-4-20250514',
-            'max_tokens' => 2000,
-            'messages' => [['role' => 'user', 'content' => $prompt]]
+            'model' => 'claude-sonnet-5-5',
+            'max_tokens' => 3000,
+            'messages' => [['role' => 'user', 'content' => (function () use ($zvImgs, $prompt) { $c = array(); foreach ($zvImgs as $zvIm) $c[] = array('type' => 'image', 'source' => array('type' => 'base64', 'media_type' => $zvIm['mime'], 'data' => $zvIm['b64'])); $c[] = array('type' => 'text', 'text' => $prompt); return $c; })()]]
         ]);
 
-        $ch = curl_init('https://api.anthropic.com/v1/messages');
+        $ch = curl_init(zv_ai_url('claude', 'https://api.anthropic.com/v1/messages'));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
@@ -964,10 +958,10 @@ Fill all values based on the product. legal_type: medicine products=medicine, el
     $text = preg_replace('/\s*```$/m', '', $text);
     $text = trim($text);
     $parsed = json_decode($text, true);
-    if ($parsed && is_array($parsed)) { echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
+    if ($parsed && is_array($parsed)) { $parsed = zv_admin_ai_clean($parsed, $zvOwnerText); $parsed['_images_used'] = $zvImgUsed; echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
     if (preg_match('/(\{[\s\S]*\})/s', $text, $matches)) {
         $parsed = json_decode($matches[1], true);
-        if ($parsed && is_array($parsed)) { echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
+        if ($parsed && is_array($parsed)) { $parsed = zv_admin_ai_clean($parsed, $zvOwnerText); $parsed['_images_used'] = $zvImgUsed; echo json_encode(['ok'=>true,'data'=>$parsed]); exit; }
     }
     echo json_encode(['ok'=>false,'msg'=>'Could not parse AI response. Raw: ' . substr($text, 0, 400)]);
     exit;
@@ -4739,6 +4733,7 @@ function createPost() {
     if ($leTplPick === '') { $sTmp = gsLoadSettings(); if (!empty($sTmp['default_le_template'])) $leTplPick = $sTmp['default_le_template']; }
     if ($leTplPick !== '' && $leTplPick !== 'none') { gsLeTplApplyToPost($post, $leTplPick); }
 
+    zv_admin_cloth_from_post($post); // ZAVI clothing fields
     $posts[] = $post;
     savePosts($posts);
 
@@ -5012,7 +5007,7 @@ function generateHTML($p, $postDir) {
     $benefitsHTML = '';
     if (!empty($benefits)) {
         $benefitsHTML  = '<div class="usage-benefits">';
-        $benefitsHTML .= '<h3><i class="fas fa-check-circle"></i> Usage Benefits</h3>';
+        $benefitsHTML .= '<h3><i class="fas fa-check-circle"></i> Product Highlights</h3>';
         $benefitsHTML .= '<ul>';
         foreach ($benefits as $b) {
             $title = h(isset($b['title']) ? $b['title'] : '');
@@ -6914,6 +6909,7 @@ function editPost() {
             $leTplPick = isset($_POST['le_template']) ? preg_replace('/[^a-z0-9_]/', '', $_POST['le_template']) : '';
             if ($leTplPick !== '' && $leTplPick !== 'none') { gsLeTplApplyToPost($posts[$i], $leTplPick); }
 
+            zv_admin_cloth_from_post($posts[$i]); // ZAVI clothing fields
             $r = generateHTML($posts[$i], $postDir);
             if ($r !== true) out(false, 'Saved but HTML error: ' . $r, array());
             break;
@@ -7503,11 +7499,7 @@ $gsLogo = gsLogoCurrent();
 $gsPixelTmp = gsLoadSettings();
 $gsPixelCur = isset($gsPixelTmp['meta_pixel']) ? $gsPixelTmp['meta_pixel'] : '';
 $gsHpSet = gsLoadSettings();
-$gsHpTeam = (!empty($gsHpSet['team']) && is_array($gsHpSet['team'])) ? $gsHpSet['team'] : array(
- array('photo'=>'imgs/shizaiqbal.jpeg','name'=>'Shiza Iqbal','role'=>'Founder & CEO','equity'=>'63% Equity Holder','desc'=>'With 10+ years in international trade, Shiza leads our vision of making global products accessible in Pakistan.','email'=>'shizaiqbal7837@gmail.com','whatsapp'=>''),
- array('photo'=>'imgs/chzaid.jpg','name'=>'Ch Zaid','role'=>'Head of Operations & Web Developer','equity'=>'9.8% Equity Holder','desc'=>'60% Stock Holder, Oversees our global supply chain and ensures seamless operations from sourcing to delivery.','email'=>'zaidchgee@gmail.com','whatsapp'=>'https://web.whatsapp.com/send?phone=923281803056'),
- array('photo'=>'imgs/yasir.jpeg','name'=>'Yasir Iqbal','role'=>'Quality Assurance Manager','equity'=>'','desc'=>'Leads our quality control team to ensure every product meets international standards.','email'=>'yasiriqbal8274827@gmail.com','whatsapp'=>'')
-);
+$gsHpTeam = (!empty($gsHpSet['team']) && is_array($gsHpSet['team'])) ? $gsHpSet['team'] : array(); // ZAVI: add your own team in Homepage > Team Members
 $gsHeroBg = !empty($gsHpSet['hero_bg']) ? $gsHpSet['hero_bg'] : '';
 $gsCats = (!empty($gsHpSet['categories']) && is_array($gsHpSet['categories'])) ? array_values($gsHpSet['categories']) : array();
 $geminiKeySet    = getGeminiKey() !== '' ? 'true' : 'false';
@@ -9202,6 +9194,7 @@ body.np-open .psec{display:none !important}
       <div id="revList"><div class="empty-s"><i class="fas fa-comments"></i><p>Reviews manage karne ke liye ek product select karein.</p></div></div>
     </div>
     <div class="psec" id="p-homepage">
+      <?php if ($gsRole === 'admin') zv_admin_store_panel(); ?>
       <div class="sh"><div class="st"><i class="fas fa-table-cells-large"></i> Homepage Layout Design</div></div>
       <div style="font-size:12px;color:var(--tx2);margin-bottom:12px"><i class="fas fa-info-circle"></i> Products homepage par kis design mein dikhein \u2014 choose karein (turant save).</div>
       <style>
@@ -9219,9 +9212,9 @@ body.np-open .psec{display:none !important}
       </style>
       <div class="gsl-pick" id="gslPick"></div>
       <div class="sh"><div class="st"><i class="fas fa-globe"></i> Section Badge Text</div></div>
-      <div style="font-size:12px;color:var(--tx2);margin-bottom:10px"><i class="fas fa-info-circle"></i> Har category ke saath "X items" ki jagah ye text dikhega \u2014 jaise <b>Import from China</b>.</div>
+      <div style="font-size:12px;color:var(--tx2);margin-bottom:10px"><i class="fas fa-info-circle"></i> Har category ke saath "X items" ki jagah ye text dikhega \u2014 jaise <b>New Season</b>.</div>
       <div style="display:flex;gap:8px;margin-bottom:28px">
-        <input type="text" id="catBadgeInp" class="fc" maxlength="40" placeholder="Import from China" style="flex:1">
+        <input type="text" id="catBadgeInp" class="fc" maxlength="40" placeholder="New Season" style="flex:1">
         <button class="btn-new" onclick="saveBadge()"><i class="fas fa-check"></i> Save</button>
       </div>
       <div class="sh"><div class="st"><i class="fas fa-tags"></i> Product Categories (Homepage Sections)</div>
@@ -9230,7 +9223,7 @@ body.np-open .psec{display:none !important}
           <button class="btn-new" style="background:linear-gradient(135deg,var(--gr),#00b894)" onclick="saveCats()"><i class="fas fa-save"></i> Save Categories</button>
         </div>
       </div>
-      <div style="font-size:12px;color:var(--tx2);margin-bottom:12px"><i class="fas fa-info-circle"></i> Ye sections homepage par products ke upar animated heading ke saath dikhenge (jaise Supplements, Anabolic, SARMs, Peptides). Post create/edit karte waqt category choose karein. Grip se order change.</div>
+      <div style="font-size:12px;color:var(--tx2);margin-bottom:12px"><i class="fas fa-info-circle"></i> Ye sections homepage par products ke upar animated heading ke saath dikhenge (jaise Ready to Wear, Unstitched, Co-ords, Kurtas). Post create/edit karte waqt category choose karein. Grip se order change.</div>
       <div id="catList" style="margin-bottom:30px"></div>
       <div class="sh"><div class="st"><i class="fas fa-image"></i> Hero Background Image</div></div>
       <div style="background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:20px">
@@ -9379,17 +9372,17 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
     <div class="roman-guide-bar">
       <div class="rgb-title"><i class="fas fa-robot"></i> Roman Urdu Mein Guide Likho - AI Sab Fill Karega AI*</div>
       <div class="rgb-input-wrap">
-        <textarea class="rgb-input" id="romanGuide" placeholder="Yahan Roman Urdu mein product describe karo...&#10;Misaal: yeh ek powerful car LED headlight hai jo raat ko bahut tez roshan karti hai&#10;Ya: yeh medicine muscles ke liye hai bodybuilders use karte hain"></textarea>
+        <textarea class="rgb-input" id="romanGuide" placeholder="Yahan Roman Urdu mein product describe karo...&#10;Misaal: yeh 3 piece lawn suit hai, shirt par gale ki embroidery, chiffon dupatta, cambric trouser&#10;Ya: yeh men ka khaddar kurta hai, straight cut, winter ke liye"></textarea>
         <button type="button" class="btn-roman-ai" id="btnRomanAI" onclick="runRomanAI()">
           <i class="fas fa-wand-magic-sparkles"></i> AI Se Karo Fill
         </button>
       </div>
       <div class="rgb-examples">
         <strong style="color:var(--tx2)">Examples click:</strong>
-        <span onclick="setRomanGuide('yeh ek powerful LED car headlight hai jo raat ko bahut tez roshan karti hai')">LED Car Lights</span>
-        <span onclick="setRomanGuide('yeh ek muscle booster medicine hai jo gym wale use karte hain body banana ke liye')">Muscle Medicine</span>
-        <span onclick="setRomanGuide('yeh ek wireless bluetooth speaker hai jo waterproof bhi hai outdoor use ke liye')">BT Speaker</span>
-        <span onclick="setRomanGuide('yeh ek smart phone cover hai jo drop proof aur stylish bhi hai')">Phone Cover</span>
+        <span onclick="setRomanGuide('yeh 3 piece lawn suit hai, shirt par gale ki embroidery, chiffon dupatta aur cambric trouser')">Lawn 3 Piece</span>
+        <span onclick="setRomanGuide('yeh men ka khaddar kurta hai, straight cut, winter ke liye')">Men Kurta</span>
+        <span onclick="setRomanGuide('yeh women ka co-ord set hai, printed shirt aur matching trouser, ready to wear')">Co-ord Set</span>
+        <span onclick="setRomanGuide('yeh unstitched embroidered suit hai, shirt front par embroidery, organza dupatta')">Unstitched</span>
       </div>
     </div>
 
@@ -9411,12 +9404,12 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
       <div class="fg"><label>Product Title *</label><input type="text" class="fc" id="pTitle" placeholder="Product ka naam likhein..." oninput="onTitleInput()"></div>
       <div class="fr2">
         <div class="fg"><label>URL / Folder Name <span style="color:var(--tx2);font-weight:400;text-transform:none;font-size:11px">(chhota)</span></label>
-          <input type="text" class="fc" id="pSlug" placeholder="e.g. devil-eyes" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-')" style="font-family:monospace">
+          <input type="text" class="fc" id="pSlug" placeholder="e.g. lawn-3-piece-maroon" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-')" style="font-family:monospace">
           <div style="font-size:11px;color:var(--tx2);margin-top:4px">Folder: <code id="pSlugPrev" style="color:var(--ac)">auto</code></div>
         </div>
         <div class="fg"><label>Category <span style="color:var(--tx2);font-weight:400;text-transform:none;font-size:11px">(homepage)</span></label><select class="fc" id="pCategory"><option value="">- No Category -</option></select></div>
       </div>
-      <div class="fg"><label>Sub-category <span style="color:var(--tx2);font-weight:400;text-transform:none;font-size:11px">(optional - jaise Protein / Gadgets / Serum)</span></label><input type="text" class="fc" id="pSubcat" list="gsSubList" placeholder="e.g. Gadgets"><datalist id="gsSubList"></datalist></div>
+      <div class="fg"><label>Sub-category <span style="color:var(--tx2);font-weight:400;text-transform:none;font-size:11px">(optional - jaise 3 Piece / Kurta / Co-ord Set)</span></label><input type="text" class="fc" id="pSubcat" list="gsSubList" placeholder="e.g. 3 Piece"><datalist id="gsSubList"></datalist></div>
     </div>
     <div class="fg gs-shadowcard">
       <label><svg class="gs-lbl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> Short Description <span style="color:var(--tx2);font-weight:400;text-transform:none;font-size:11px">(optional - AI generate karega)</span></label>
@@ -9485,6 +9478,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
         </button>
       </div>
     </div>
+
+    <?php zv_admin_cloth_section('p'); ?>
 
     <!-- Price + Discount -->
     <div class="form-section">
@@ -9755,8 +9750,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
     <div class="form-section">
       <div class="form-section-title"><i class="fas fa-table"></i> Specifications</div>
       <div class="spec-tabs">
-        <button type="button" class="stab on" onclick="setSpecType('product',this)"> Product Specs</button>
-        <button type="button" class="stab" onclick="setSpecType('medicine',this)">Rx Medicine Specs</button>
+        <button type="button" class="stab on" onclick="setSpecType('product',this)"> Clothing Specs</button>
+        <button type="button" class="stab" onclick="setSpecType('unstitched',this)">Unstitched Specs</button>
         <button type="button" class="stab" onclick="setSpecType('custom',this)"> Custom</button>
       </div>
       <input type="hidden" id="specType" value="product">
@@ -9771,9 +9766,9 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
       <button type="button" class="add-emoji-btn" onclick="addFeat()"><i class="fas fa-plus"></i> Add Feature</button>
     </div>
 
-    <!-- Usage Benefits -->
+    <!-- Product Highlights -->
     <div class="form-section">
-      <div class="form-section-title"><i class="fas fa-check-circle"></i> Usage Benefits</div>
+      <div class="form-section-title"><i class="fas fa-check-circle"></i> Product Highlights</div>
       <div id="benefW"></div>
       <button type="button" class="add-emoji-btn" onclick="addBenefit()"><i class="fas fa-plus"></i> Add Benefit</button>
     </div>
@@ -10039,6 +10034,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
       </button>
     </div>
 
+    <?php zv_admin_cloth_section('e'); ?>
+
     <div class="form-section">
       <div class="form-section-title"><i class="fas fa-tag"></i> Pricing</div>
       <div class="fr">
@@ -10150,7 +10147,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f6f7fb;col
     </div>
 
     <div class="form-section">
-      <div class="form-section-title"><i class="fas fa-check-circle"></i> Usage Benefits</div>
+      <div class="form-section-title"><i class="fas fa-check-circle"></i> Product Highlights</div>
       <div id="eBenefW"></div>
       <button type="button" class="add-emoji-btn" onclick="addEBenefit()"><i class="fas fa-plus"></i> Add Benefit</button>
     </div>
@@ -10804,6 +10801,10 @@ async function doAICall(title, roman) {
     fd.append('roman',       roman || '');
     fd.append('desc',        desc);
     fd.append('specType',    specType);
+    // ZAVI: send the chosen product photos so the AI can see the garment
+    const zvImgs = window.zvAiImages ? await zvAiImages('pImgs') : [];
+    fd.append('images', JSON.stringify(zvImgs));
+    if (zvImgs.length) setAIProgress(40, zvImgs.length + ' photo(s) dekh raha hai...', 'Reading photos...');
 
     const res = await fetch('admin.php', { method:'POST', body:fd });
     if (!res.ok) throw new Error('Server HTTP ' + res.status + ' - admin.php theek se accessible hai?');
@@ -10875,6 +10876,8 @@ async function doAICall(title, roman) {
       }
     }
 
+    if (window.zvClothApplyAI) zvClothApplyAI('p', data); // ZAVI: clothing fields, category, SEO + suggestions
+
     setAIProgress(100, 'Sab kuch ready hai! [OK]', 'Complete!');
     await sleep(500);
     modal.classList.remove('show');
@@ -10932,7 +10935,7 @@ let GS_PIXELS = <?= json_encode(gsGetPixels()) ?>;
 let GS_HIDDEN = <?= json_encode(isset($gsIxs['hidden_posts'])&&is_array($gsIxs['hidden_posts'])?array_values($gsIxs['hidden_posts']):array()) ?>;
 let GS_PORDER = <?= json_encode(isset($gsIxs['post_order'])&&is_array($gsIxs['post_order'])?array_values($gsIxs['post_order']):array()) ?>;
 var GS_LAYOUT = <?= json_encode(isset($gsIxs['index_layout'])&&$gsIxs['index_layout']!==''?$gsIxs['index_layout']:'grid') ?>;
-var GS_BADGE = <?= json_encode(isset($gsIxs['cat_badge_text'])&&$gsIxs['cat_badge_text']!==''?$gsIxs['cat_badge_text']:'Import from China') ?>;
+var GS_BADGE = <?= json_encode(isset($gsIxs['cat_badge_text'])&&$gsIxs['cat_badge_text']!==''?$gsIxs['cat_badge_text']:'New Season') ?>;
 var GS_REV_SETTINGS = <?= json_encode(array(
   'rev_strip'      => !isset($gsIxs['rev_strip']) || !empty($gsIxs['rev_strip']),
   'rev_strip_size' => isset($gsIxs['rev_strip_size']) ? $gsIxs['rev_strip_size'] : 'md',
@@ -12302,7 +12305,8 @@ function guessSpecIcon(key){
 }
 
 const SPEC_PRESETS = {
-  product:  [['tag','Product Type',''],['brand','Brand',''],['ruler','Size / Dimensions',''],['power','Power / Wattage',''],['color','Color',''],['material','Material','']],
+  product:  [['tag','Pieces',''],['material','Fabric',''],['tag','Design',''],['tag','Work / Print',''],['ruler','Fit',''],['info','Occasion','']],
+  unstitched: [['tag','Shirt',''],['tag','Dupatta',''],['tag','Trouser',''],['material','Fabric',''],['tag','Embroidery','']],
   medicine: [['pill','Generic Name',''],['brand','Brand Name',''],['droplet','Dosage Form',''],['flask','Strength',''],['flask','Composition',''],['info','Indications','']],
   custom:   [['info','','']],
 };
@@ -13041,6 +13045,7 @@ async function submitPost() {
   function _hx(str){ str=String(str==null?'':str); var o=''; for(var i=0;i<str.length;i++){ var c=str.charCodeAt(i); if(c<128){ o+=('0'+c.toString(16)).slice(-2); } else { var e=unescape(encodeURIComponent(str[i])); for(var j=0;j<e.length;j++) o+=('0'+e.charCodeAt(j).toString(16)).slice(-2); } } return o; }
   function _appendHx(fd,key,val){ fd.append(key+'__hx', _hx(val)); }
   fd.append('action',      'create_post');
+  if (window.zvClothCollect) zvClothCollect('p', fd);
   fd.append('password',     APASS);
   fd.append('title',        title);
   fd.append('le_template',  (document.getElementById('pLeTplSelect')||{}).value || '');
@@ -13134,7 +13139,7 @@ async function submitPost() {
       throw new Error(errText);
     }
     const d = await res.json();
-    if (d.success) { npClearDraft(false); npFreshForm(); gsDImgReset('p'); NP_LOADED=false; closeMod('newMod'); toast('[OK] Post created! -> ' + d.slug + '/'); await loadData(); }
+    if (d.success) { npClearDraft(false); npFreshForm(); if (window.zvClothFill) zvClothFill('p', {}); gsDImgReset('p'); NP_LOADED=false; closeMod('newMod'); toast('[OK] Post created! -> ' + d.slug + '/'); await loadData(); }
     else throw new Error(d.message || 'Create failed');
   } catch(e) {
     console.error('Create post error:', e);
@@ -13543,6 +13548,7 @@ async function openEdit(slug) {
 
   document.getElementById('eSlug').value = slug;
   document.getElementById('eTitle').value = p.title || '';
+  if (window.zvClothFill) zvClothFill('e', p);
   document.getElementById('eDesc').value = p.description || '';
   window.gsEditSlug = p.slug || '';
   gsDImgFiles.e = []; gsDImgRemove.e = [];
@@ -13841,6 +13847,7 @@ async function submitEdit() {
   function _hx(str){ str=String(str==null?'':str); var o=''; for(var i=0;i<str.length;i++){ var c=str.charCodeAt(i); if(c<128){ o+=('0'+c.toString(16)).slice(-2); } else { var e=unescape(encodeURIComponent(str[i])); for(var j=0;j<e.length;j++) o+=('0'+e.charCodeAt(j).toString(16)).slice(-2); } } return o; }
   function _appendHx(fd,key,val){ fd.append(key+'__hx', _hx(val)); }
   fd.append('action',      'edit_post');
+  if (window.zvClothCollect) zvClothCollect('e', fd);
   fd.append('password',     APASS);
   fd.append('slug',         slug);
   fd.append('title',        title);
@@ -15466,6 +15473,7 @@ function gsCloseSidebar(){
 
 </script>
 
+<?php zv_admin_cloth_assets(); ?>
 <?php endif; ?>
 </body>
 </html>
