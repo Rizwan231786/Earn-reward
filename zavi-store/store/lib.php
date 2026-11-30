@@ -432,9 +432,16 @@ function zv_content_defaults() {
     $d = 'assets/demo/';
     return array(
         'announcement' => 'FREE DELIVERY ALL OVER PAKISTAN  |  CASH ON DELIVERY',
+        // gender links: mobile top bar + desktop header left (like WOMAN | MAN | TEENS)
         'topnav' => array(
             array('label' => 'WOMEN', 'url' => '?g=women'), array('label' => 'MEN', 'url' => '?g=men'),
-            array('label' => 'TEENS', 'url' => '?g=teens'), array('label' => 'NEW ARRIVALS', 'url' => '?c=new'),
+            array('label' => 'TEENS', 'url' => '?g=teens'),
+        ),
+        // category row: desktop second header row + mobile menu list (like NEW IN | READY TO WEAR | ...)
+        'catnav' => array(
+            array('label' => 'NEW IN', 'url' => '?c=new'), array('label' => 'READY TO WEAR', 'url' => '?q=ready'),
+            array('label' => 'UNSTITCHED', 'url' => '?q=unstitched'), array('label' => 'FORMALS', 'url' => '?q=formal'),
+            array('label' => 'DRESSES', 'url' => '?q=dress'), array('label' => 'OUTERWEAR', 'url' => '?q=coat'),
             array('label' => 'SALE', 'url' => '?c=sale'),
         ),
         'logo_text' => 'ZAVI', 'logo_sub' => 'COLLECTION', 'logo_img' => '',

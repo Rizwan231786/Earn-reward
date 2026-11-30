@@ -19,12 +19,12 @@ const digits = s => +String(s).split('').filter(c => c >= '0' && c <= '9').join(
 
   console.log('# header + menu');
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await p.click('.hdr-in > [data-open=menu]');
+  await p.click('.hbtn-menu');
   await p.waitForSelector('#menu.open');
   ok(await p.isVisible('#menu .menu-nav a'), 'MENU opens the navigation drawer');
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => document.getElementById('menu').hidden), 'Escape closes the drawer');
-  const lb = await p.locator('.logo').boundingBox();
+  const lb = await p.locator('.hdr .logo').boundingBox();
   ok(Math.abs(lb.x + lb.width / 2 - 195) < 3, 'logo is centred (' + Math.round(lb.x + lb.width / 2) + 'px of 390)');
 
   console.log('# search');

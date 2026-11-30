@@ -27,7 +27,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok  ' + m); } else { fail
   await p.click('#zvStore [data-smv="2|-1"]');                        // video above categories
   await p.uncheck('#zvStore [data-show="newsletter"]');
   await p.click('#zvStore [data-add="topnav"]');
-  await p.fill('#zvStore [data-p="topnav.5.label"]', 'KIDS'); await p.fill('#zvStore [data-p="topnav.5.url"]', '?g=kids');
+  await p.fill('#zvStore [data-p="topnav.3.label"]', 'KIDS'); await p.fill('#zvStore [data-p="topnav.3.url"]', '?g=kids');
   await p.click('#zvStore summary:has-text("Delivery")');
   await p.fill('#zvStore [data-p="delivery.fee"]', '250'); await p.fill('#zvStore [data-p="delivery.free_over"]', '5000');
   await save(); ok(true, 'Save Website');

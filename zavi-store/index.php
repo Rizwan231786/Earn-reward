@@ -330,33 +330,42 @@ $v = filemtime(__DIR__ . '/assets/store.css') . filemtime(__DIR__ . '/assets/sto
 <?php if (in_array($view, array('checkout', 'done', 'account', 'login', 'reset', 'forgot', 'track', 'bag'), true)): ?><meta name="robots" content="noindex"><?php endif; ?>
 <link rel="icon" href="imgs/fav.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/store.css?v=<?= $v ?>">
 </head>
 <body class="v-<?= zv_h($view) ?>">
 <a class="skip" href="#main">Skip to content</a>
 
-<?php // ---------------------------------------------------------------- category bar + header ?>
-<nav class="catbar" aria-label="Collections">
-  <div class="catbar-in">
-  <?php $curQ = isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : ''; foreach ($C['topnav'] as $n): $u = zv_safe_url($n['url']); ?>
-    <a href="<?= zv_h($u) ?>"<?= $curQ !== '' && $curQ === $u ? ' class="on" aria-current="page"' : '' ?>><?= zv_h($n['label']) ?></a>
-  <?php endforeach; ?>
-  </div>
-</nav>
+<?php // ---------------------------------------------------------------- utility bar, category bar, header (junaidjamshed layout)
+$curQ = isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+$navLink = function ($n, $extra = '') use ($curQ) {
+    $u = zv_safe_url($n['url']); $on = $curQ !== '' && $curQ === $u;
+    return '<a href="' . zv_h($u) . '"' . ($on ? ' class="on" aria-current="page"' : '') . '>' . zv_h($n['label']) . $extra . '</a>';
+};
+$flag = '<svg width="20" height="14" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#01411c"/><rect width="7.5" height="20" fill="#fff"/><circle cx="19" cy="10" r="5.2" fill="#fff"/><circle cx="20.6" cy="8.9" r="4.6" fill="#01411c"/><path d="m22.4 5.6.5 1.6 1.6-.1-1.3 1 .6 1.5-1.4-.9-1.2 1.1.4-1.6-1.4-.8 1.7-.1z" fill="#fff"/></svg>';
+$logoHtml = zv_img($C['logo_img']) !== '' ? '<img src="' . zv_h($C['logo_img']) . '" alt="ZAVI COLLECTION">'
+    : '<b>' . zv_h($C['logo_text']) . '</b>' . ($C['logo_sub'] !== '' ? '<small>' . zv_h($C['logo_sub']) . '</small>' : ''); ?>
+<div class="util"><div class="util-in">
+  <?php if ($cust): ?><a href="?account=me">MY ACCOUNT</a><?php else: ?><a href="?account=login">SIGN IN</a><?php endif; ?>
+  <a href="?track=1">TRACK ORDER</a>
+</div></div>
+<nav class="catbar" aria-label="Shop for"><div class="catbar-in"><?php foreach ($C['topnav'] as $n) echo $navLink($n); ?></div></nav>
 <header class="hdr" id="hdr">
   <div class="hdr-in">
-    <button type="button" class="hbtn" data-open="menu" aria-label="Open menu" aria-controls="menu" aria-expanded="false"><?= zv_icon('menu', 24) ?><span>MENU</span></button>
-    <a href="./" class="logo" aria-label="ZAVI COLLECTION home">
-      <?php if (zv_img($C['logo_img']) !== ''): ?><img src="<?= zv_h($C['logo_img']) ?>" alt="ZAVI COLLECTION">
-      <?php else: ?><b><?= zv_h($C['logo_text']) ?></b><?php if ($C['logo_sub'] !== ''): ?><small><?= zv_h($C['logo_sub']) ?></small><?php endif; ?><?php endif; ?>
-    </a>
+    <div class="hdr-l">
+      <button type="button" class="hbtn hbtn-menu" data-open="menu" aria-label="Open menu" aria-controls="menu" aria-expanded="false"><?= zv_icon('menu', 24) ?><span>MENU</span></button>
+      <nav class="gnav" aria-label="Shop for"><?php foreach ($C['topnav'] as $n) echo $navLink($n); ?></nav>
+    </div>
+    <a href="./" class="logo" aria-label="ZAVI COLLECTION home"><?= $logoHtml ?></a>
     <div class="hdr-r">
       <button type="button" class="hbtn" data-open="search" aria-label="Search" aria-controls="search" aria-expanded="false"><?= zv_icon('search', 23) ?><span>SEARCH</span></button>
-      <a class="hbtn" href="?wishlist=1" aria-label="Wishlist"><?= zv_icon('heart', 23) ?><span>WISHLIST</span><i class="cnt" data-count="wish"><?= count($wish) ?></i></a>
+      <a class="hbtn hbtn-wish" href="?wishlist=1" aria-label="Wishlist"><?= zv_icon('heart', 23) ?><span>WISHLIST</span><i class="cnt" data-count="wish"><?= count($wish) ?></i></a>
       <button type="button" class="hbtn" data-open="bag" aria-label="Shopping bag" aria-controls="bag" aria-expanded="false"><?= zv_icon('bag', 23) ?><span>BAG</span><i class="cnt" data-count="bag"><?= (int)$bagCount ?></i></button>
     </div>
   </div>
+  <?php if ($C['catnav']): ?>
+  <nav class="cnav" aria-label="Categories"><span class="cnav-loc"><?= $flag ?> PAK</span><div class="cnav-in"><?php foreach ($C['catnav'] as $n) echo $navLink($n); ?></div></nav>
+  <?php endif; ?>
   <div class="search" id="search" hidden>
     <form class="search-f" action="./" method="get" role="search">
       <?= zv_icon('search', 20) ?>
@@ -371,26 +380,30 @@ $v = filemtime(__DIR__ . '/assets/store.css') . filemtime(__DIR__ . '/assets/sto
   </div>
 </header>
 
-<?php // ---------------------------------------------------------------- drawers ?>
+<?php // ---------------------------------------------------------------- full-screen menu (mobile) / drawers ?>
 <div class="scrim" id="scrim" hidden></div>
-<aside class="drawer drawer-l" id="menu" aria-label="Menu" hidden>
-  <div class="drawer-h"><b>MENU</b><button type="button" data-close="menu" aria-label="Close menu"><?= zv_icon('close', 22) ?></button></div>
-  <nav class="menu-nav">
-    <?php foreach ($C['topnav'] as $n): ?><a href="<?= zv_h(zv_safe_url($n['url'])) ?>"><?= zv_h($n['label']) ?><?= zv_icon('chev', 16) ?></a><?php endforeach; ?>
-    <?php $cats = zv_categories(); if ($cats): ?>
-    <details class="menu-sub"><summary>SHOP BY CATEGORY<?= zv_icon('plus', 16) ?></summary>
-      <?php foreach ($cats as $cat): if (!$cat['product_count']) continue; ?><a href="<?= zv_h(zv_url(array('c' => $cat['slug']))) ?>"><?= zv_h($cat['name']) ?></a><?php endforeach; ?>
+<aside class="drawer drawer-l menu" id="menu" aria-label="Menu" hidden>
+  <div class="menu-h"><a href="./" class="logo"><?= $logoHtml ?></a><button type="button" data-close="menu" aria-label="Close menu"><?= zv_icon('close', 24) ?></button></div>
+  <nav class="menu-g" aria-label="Shop for"><?php foreach ($C['topnav'] as $n) echo $navLink($n); ?></nav>
+  <?php if ($C['cats']): ?>
+  <div class="menu-tiles"><?php foreach ($C['cats'] as $t): ?><a href="<?= zv_h(zv_safe_url($t['url'])) ?>"><span class="mt-img"><?php if (zv_img($t['img']) !== ''): ?><img src="<?= zv_h($t['img']) ?>" alt="" loading="lazy"><?php endif; ?></span><span class="mt-t"><?= zv_h($t['title']) ?></span></a><?php endforeach; ?></div>
+  <?php endif; ?>
+  <nav class="menu-nav" aria-label="Categories">
+    <?php foreach ($C['catnav'] as $n) echo $navLink($n, zv_icon('chev', 16)); ?>
+    <?php $cats = zv_categories(); $catsOn = array_filter($cats, function ($c) { return $c['product_count'] > 0; }); if ($catsOn): ?>
+    <details class="menu-sub"><summary>ALL CATEGORIES<?= zv_icon('plus', 16) ?></summary>
+      <?php foreach ($catsOn as $cat): ?><a href="<?= zv_h(zv_url(array('c' => $cat['slug']))) ?>"><?= zv_h($cat['name']) ?></a><?php endforeach; ?>
       <a href="?c=all">View all</a>
     </details>
     <?php endif; ?>
   </nav>
-  <div class="menu-links">
-    <?php if ($cust): ?><a href="?account=me"><?= zv_icon('user', 18) ?> My Account (<?= zv_h(explode(' ', $cust['name'])[0]) ?>)</a>
-    <?php else: ?><a href="?account=login"><?= zv_icon('user', 18) ?> Login / Register</a><?php endif; ?>
-    <a href="?wishlist=1"><?= zv_icon('heart', 18) ?> Wishlist</a>
-    <a href="?track=1"><?= zv_icon('truck', 18) ?> Track My Order</a>
-    <a href="?page=contact"><?= zv_icon('phone', 18) ?> Contact Us</a>
+  <div class="menu-acc">
+    <b><?= $cust ? 'HELLO, ' . zv_h(mb_strtoupper(explode(' ', $cust['name'])[0])) : 'SIGN UP/LOG IN ACCOUNT' ?></b>
+    <a href="?wishlist=1">WISHLIST</a>
+    <a href="<?= $cust ? '?account=me' : '?account=login' ?>">ACCOUNT</a>
+    <a href="?track=1">TRACK MY ORDER</a>
   </div>
+  <?php if ($C['contact']['phone'] !== ''): ?><div class="menu-help"><b>NEED HELP?</b><span>CALL US: <a href="tel:<?= zv_h(preg_replace('/[^0-9+]/', '', $C['contact']['phone'])) ?>"><?= zv_h($C['contact']['phone']) ?></a></span></div><?php endif; ?>
 </aside>
 <aside class="drawer drawer-r" id="bag" aria-label="Shopping bag" hidden>
   <div class="drawer-h"><b>SHOPPING BAG (<span data-count="bag"><?= (int)$bagCount ?></span>)</b><button type="button" data-close="bag" aria-label="Close bag"><?= zv_icon('close', 22) ?></button></div>
@@ -464,10 +477,12 @@ if ($view === 'home'):
     <?php if (count($tabs) > 1): ?><div class="tabs" role="tablist">
       <?php foreach ($tabs as $i => $tb): ?><button type="button" role="tab" id="tt<?= $i ?>" aria-controls="tp<?= $i ?>" aria-selected="<?= $i ? 'false' : 'true' ?>"<?= $i ? '' : ' class="on"' ?>><?= zv_h($tb['t']['label']) ?></button><?php endforeach; ?>
     </div><?php endif; ?>
+    <a class="see-top" href="<?= zv_h(zv_src_url($tabs[0]['t']['src'])) ?>" data-see>SEE ALL</a>
   </div>
   <?php foreach ($tabs as $i => $tb): ?>
   <div class="tabp" role="tabpanel" id="tp<?= $i ?>" aria-labelledby="tt<?= $i ?>"<?= $i ? ' hidden' : '' ?>>
     <div class="slider prod-row" data-slider><?php foreach ($tb['items'] as $p) echo zv_card($p, $wish); ?></div>
+    <div class="dots" aria-hidden="true"></div>
     <div class="see"><a href="<?= zv_h(zv_src_url($tb['t']['src'])) ?>">SEE ALL</a></div>
   </div>
   <?php endforeach; ?>
@@ -488,8 +503,9 @@ if ($view === 'home'):
         if (!$r['items']) $r = zv_products(array('limit' => 9, 'sort' => 'featured'));
         if (!$r['items']) continue; ?>
 <section class="sec sec-prod">
-  <div class="sec-h"><h2 class="sec-t"><?= zv_h($C['fits_title']) ?></h2></div>
+  <div class="sec-h"><h2 class="sec-t"><?= zv_h($C['fits_title']) ?></h2><a class="see-top" href="<?= zv_h(zv_src_url($C['fits_src'])) ?>">SEE ALL</a></div>
   <div class="slider prod-row" data-slider><?php foreach ($r['items'] as $p) echo zv_card($p, $wish); ?></div>
+  <div class="dots" aria-hidden="true"></div>
   <div class="see"><a href="<?= zv_h(zv_src_url($C['fits_src'])) ?>">SEE ALL</a></div>
 </section>
 
@@ -827,37 +843,42 @@ else: ?>
 <?php endif; ?>
 </main>
 
-<?php // ---------------------------------------------------------------- newsletter + footer
-$showNews = in_array('newsletter', $C['sections'], true) && !in_array('newsletter', $C['hidden'], true); ?>
-<?php if ($showNews): ?>
-<section class="news">
-  <h2><?= zv_h($C['newsletter']['title']) ?></h2>
+<?php // ---------------------------------------------------------------- newsletter + footer (mobile: band + accordions, desktop: 5 columns)
+$showNews = in_array('newsletter', $C['sections'], true) && !in_array('newsletter', $C['hidden'], true);
+$newsForm = function ($id) use ($C) { ob_start(); ?>
   <form class="news-f" data-news>
-    <label class="sr" for="newsEmail">Email address</label>
-    <input id="newsEmail" type="email" name="email" placeholder="EMAIL ADDRESS" autocomplete="email" required>
+    <label class="sr" for="<?= $id ?>">Email address</label>
+    <input id="<?= $id ?>" type="email" name="email" placeholder="EMAIL ADDRESS" autocomplete="email" required>
     <button type="submit" aria-label="Subscribe"><?= zv_icon('arrow', 22) ?></button>
   </form>
-  <p class="news-n"><?= zv_h($C['newsletter']['note']) ?> <a href="?page=privacy">Privacy Policy</a> &middot; <a href="?page=terms">Terms</a></p>
-</section>
+  <p class="news-n"><?= zv_h($C['newsletter']['note']) ?> <a href="?page=privacy">Privacy Policy</a> and <a href="?page=terms">Terms</a></p>
+<?php return ob_get_clean(); };
+$payHtml = '<div class="ftr-pay">' . implode('', array_map(function ($pm) { return '<span>' . zv_h($pm) . '</span>'; }, $C['payments'])) . '</div>';
+$tel = preg_replace('/[^0-9+]/', '', $C['contact']['phone']); ?>
+<?php if ($showNews): ?>
+<section class="news news-m"><h2><?= zv_h($C['newsletter']['title']) ?></h2><?= $newsForm('newsEmailM') ?></section>
 <?php endif; ?>
 <footer class="ftr">
-  <div class="ftr-c">
-    <h3>CONTACT</h3>
-    <?php if ($C['contact']['phone'] !== ''): ?><p><?= zv_icon('phone', 18) ?><a href="tel:<?= zv_h(preg_replace('/[^0-9+]/', '', $C['contact']['phone'])) ?>"><?= zv_h($C['contact']['phone']) ?></a></p><?php endif; ?>
-    <?php if ($C['contact']['hours'] !== ''): ?><p class="ftr-h"><?= zv_h($C['contact']['hours']) ?></p><?php endif; ?>
-    <?php if ($C['contact']['email'] !== ''): ?><p><?= zv_icon('mail', 18) ?><a href="mailto:<?= zv_h($C['contact']['email']) ?>"><?= zv_h($C['contact']['email']) ?></a></p><?php endif; ?>
-  </div>
-  <div class="ftr-cols">
-    <div><h3>CUSTOMER SUPPORT</h3><a href="?page=contact">CONTACT US</a><a href="?page=delivery">DELIVERY &amp; ORDERS</a><a href="?page=returns">RETURNS &amp; EXCHANGES</a><a href="?track=1">TRACK MY ORDER</a><a href="?page=payment">PAYMENT GUIDE</a></div>
-    <div><h3>COMPANY</h3><a href="?page=about">ABOUT US</a><a href="?page=careers">CAREERS</a><a href="?page=privacy">PRIVACY POLICY</a><a href="?page=terms">TERMS &amp; CONDITIONS</a></div>
-    <div><h3>CONNECT</h3>
+  <div class="ftr-grid">
+    <details class="fcol" open><summary>CONTACT</summary><div class="fcol-b ftr-c">
+      <?php if ($C['contact']['phone'] !== ''): ?><p><?= zv_icon('phone', 18) ?><a href="tel:<?= zv_h($tel) ?>"><?= zv_h($C['contact']['phone']) ?></a></p><?php endif; ?>
+      <?php if ($C['contact']['hours'] !== ''): ?><p class="ftr-h"><?= zv_h($C['contact']['hours']) ?></p><?php endif; ?>
+      <?php if ($C['contact']['email'] !== ''): ?><p><?= zv_icon('mail', 18) ?><a href="mailto:<?= zv_h($C['contact']['email']) ?>"><?= zv_h($C['contact']['email']) ?></a></p><?php endif; ?>
+    </div></details>
+    <details class="fcol"><summary>COMPANY</summary><div class="fcol-b"><a href="?page=about">ABOUT US</a><a href="?page=careers">CAREERS</a><a href="?page=privacy">PRIVACY POLICY</a><a href="?page=terms">TERMS &amp; CONDITIONS</a></div></details>
+    <details class="fcol"><summary>CUSTOMER SUPPORT</summary><div class="fcol-b"><a href="?page=contact">CONTACT US</a><a href="?page=delivery">DELIVERY &amp; ORDERS</a><a href="?page=returns">RETURNS &amp; EXCHANGES</a><a href="?track=1">TRACK MY ORDER</a><a href="?page=payment">PAYMENT GUIDE</a></div></details>
+    <details class="fcol"><summary>CONNECT</summary><div class="fcol-b">
       <?php $any = false; foreach (array('facebook' => 'FACEBOOK', 'instagram' => 'INSTAGRAM', 'youtube' => 'YOUTUBE', 'tiktok' => 'TIKTOK') as $k => $lbl): if (trim($C['social'][$k]) === '') continue; $any = true; ?>
       <a href="<?= zv_h(zv_safe_url($C['social'][$k])) ?>" target="_blank" rel="noopener"><?= $lbl ?></a><?php endforeach; ?>
       <?php if ($C['contact']['whatsapp'] !== ''): $any = true; ?><a href="https://wa.me/<?= zv_h(preg_replace('/\D/', '', $C['contact']['whatsapp'])) ?>" target="_blank" rel="noopener">WHATSAPP</a><?php endif; ?>
       <?php if (!$any): ?><a href="?page=contact">CONTACT US</a><?php endif; ?>
+    </div></details>
+    <div class="fcol fnews">
+      <?php if ($showNews): ?><h3><?= zv_h($C['newsletter']['title']) ?></h3><?= $newsForm('newsEmailD') ?><?php endif; ?>
+      <?= $payHtml ?>
     </div>
   </div>
-  <div class="ftr-pay"><?php foreach ($C['payments'] as $pm) echo '<span>' . zv_h($pm) . '</span>'; ?></div>
+  <div class="ftr-pay-m"><?= $payHtml ?></div>
   <div class="ftr-legal"><a href="?page=terms">TERMS &amp; CONDITIONS</a><a href="?page=privacy">PRIVACY POLICY</a></div>
   <p class="ftr-copy">&copy; <?= date('Y') ?> ZAVI COLLECTION. All Rights Reserved.</p>
 </footer>

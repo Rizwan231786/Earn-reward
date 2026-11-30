@@ -189,7 +189,8 @@ function zv_admin_store_panel() {
     var h = '';
     h += card('heading','Header & category bar',
       '<div class="zvs-g">'+inp('Logo text','logo_text')+inp('Logo chhota text','logo_sub')+'</div>'+media('Logo image (optional - text ki jagah)','logo_img')+
-      '<div class="fg"><label>Top category bar (WOMEN | MEN | TEENS ...)</label></div>'+list('Link','topnav',[['Label','label'],['Link','url','link']],{label:'',url:''}), true);
+      '<div class="fg"><label>Gender links - mobile top bar + desktop left (WOMEN | MEN | TEENS)</label></div>'+list('Link','topnav',[['Label','label'],['Link','url','link']],{label:'',url:''})+
+      '<div class="fg" style="margin-top:16px"><label>Category row - desktop 2nd row + mobile menu (NEW IN | READY TO WEAR ...)</label></div>'+list('Category link','catnav',[['Label','label'],['Link','url','link']],{label:'',url:''}), true);
     h += card('layer-group','Sections - order aur show/hide', secRows);
     h += card('image','Hero banner', media('Desktop image (wide)','hero.img')+media('Mobile image (lambi / portrait)','hero.img_m')+
       '<div class="zvs-g">'+inp('Script heading (e.g. Curated)','hero.script')+inp('Heading','hero.title')+inp('Chhota text','hero.text')+inp('Button text','hero.btn')+inp('Link','hero.url',{link:1})+
