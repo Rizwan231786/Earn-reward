@@ -9,20 +9,32 @@
 //  Products come from admin.php > New Post (synced to clothing_store_db).
 // ============================================================
 require __DIR__ . '/store/lib.php';
+require __DIR__ . '/store/installer.php';
 zv_session();
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
+function zv_simple_page($title, $html) {
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ZAVI COLLECTION</title></head>'
+       . '<body style="margin:0;font-family:Arial,sans-serif;color:#111"><div style="max-width:520px;margin:18vh auto;padding:0 20px;text-align:center">'
+       . '<div style="font-family:Georgia,serif;font-size:34px;letter-spacing:.25em;font-weight:700">ZAVI</div><div style="font-size:10px;letter-spacing:.45em;margin-bottom:26px">COLLECTION</div>'
+       . '<h1 style="font-size:17px;font-weight:600;margin:0 0 10px">' . $title . '</h1>' . $html . '</div></body></html>';
+    exit;
+}
+$zvIsAdmin = !empty($_SESSION['gs_admin']);
+if (!zv_installed()) {
+    http_response_code(503);
+    zv_simple_page('Our new website is opening soon.', $zvIsAdmin ? '<p>Setup abhi baqi hai: <a href="admin.php">admin.php</a> kholein aur database details likhein.</p>' : '<p style="color:#555">Please visit us again shortly.</p>');
+}
 try {
     zv_db();
     zv_sync_products();
 } catch (Exception $e) {
     http_response_code(503);
     error_log('ZAVI storefront DB error: ' . $e->getMessage());
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZAVI COLLECTION</title>'
-       . '<div style="font-family:sans-serif;max-width:480px;margin:18vh auto;padding:0 20px;text-align:center"><h1 style="letter-spacing:.2em;font-weight:600">ZAVI</h1>'
-       . '<p>We are updating the store. Please check back in a few minutes.</p></div>';
-    exit;
+    zv_simple_page('We are updating the store. Please check back in a few minutes.',
+        $zvIsAdmin ? '<p style="text-align:left;background:#fef2f2;border:1px solid #fecaca;padding:12px;border-radius:8px;font-size:13px"><b>Admin ke liye:</b> database se connect nahi ho saka.<br>' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8')
+            . '<br><br>store/config.local.php mein details check karein, ya woh file delete karke admin.php dobara kholein (setup dobara chalega).</p>' : '');
 }
 
 $C = zv_content();

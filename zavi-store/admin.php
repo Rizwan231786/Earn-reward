@@ -2,6 +2,8 @@
 session_start();
 require_once __DIR__ . '/store/admin-clothing.php'; // ZAVI: clothing fields for New/Edit Post
 require_once __DIR__ . '/store/admin-storefront.php'; // ZAVI: website (index.php) editor in Homepage panel
+require_once __DIR__ . '/store/installer.php'; // ZAVI: first-run setup (database + your admin login)
+zv_install_gate();
 // AJAX/JSON endpoints ke responses mein PHP warnings (HTML) na ghusen - warna 'Unexpected token <' aata hai
 @ini_set('display_errors', '0');
 @error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING);
@@ -53,6 +55,9 @@ if (!file_exists(GS_DATA_DIR . '/.migrated')) {
 // ============================================================
 $ADMIN_PASS = 'admin123'; // MAIN ADMIN password (full access)
 $STAFF_PASS = 'staff123';       // STAFF ADMIN password (sirf orders deal kar sakta hai)
+// ZAVI: after Setup, logins use the hashed passwords in store/config.local.php and these two
+// become random tokens, so the fixed passwords above stop working everywhere (also the API).
+if (zv_installed()) { $zvCfg = zv_cfg(); if (!empty($zvCfg['api_token'])) $ADMIN_PASS = $zvCfg['api_token']; if (!empty($zvCfg['staff_token'])) $STAFF_PASS = $zvCfg['staff_token']; }
 
 // -- GROQ FREE API KEY (RECOMMENDED) ----------------------
 // console.groq.com/keys se free key lo - gsk_ se shuru hogi
@@ -75,12 +80,12 @@ $loginErr = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['do_login'])) {
     $pw   = isset($_POST['pass']) ? $_POST['pass'] : '';
     $user = isset($_POST['user']) ? trim($_POST['user']) : '';
-    if ($pw === $ADMIN_PASS && ($user === '' || strtolower($user) === 'admin')) {
+    if (zv_login_ok('admin', $user, $pw, $ADMIN_PASS)) {
         $_SESSION['gs_admin'] = true;
         $_SESSION['gs_role']  = 'admin';
         $_SESSION['gs_name']  = 'Admin';
         header('Location: ' . $_SERVER['PHP_SELF']); exit;
-    } elseif ($pw === $STAFF_PASS && ($user === '' || strtolower($user) === 'staff')) {
+    } elseif (zv_login_ok('staff', $user, $pw, $STAFF_PASS)) {
         $_SESSION['gs_admin'] = true;
         $_SESSION['gs_role']  = 'staff';
         $_SESSION['gs_name']  = 'Staff';

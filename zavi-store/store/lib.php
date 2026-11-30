@@ -21,8 +21,11 @@ define('ZV_ROOT', dirname(__DIR__));
 function zv_cfg() {
     static $c = null;
     if ($c !== null) return $c;
-    $outside = dirname(ZV_ROOT) . '/zavi-config.php';
-    $c = is_file($outside) ? require $outside : require __DIR__ . '/config.php';
+    // 1) ../zavi-config.php (outside the website)  2) store/config.local.php (written by the installer)  3) store/config.php defaults
+    $c = require __DIR__ . '/config.php';
+    foreach (array(dirname(ZV_ROOT) . '/zavi-config.php', __DIR__ . '/config.local.php') as $f) {
+        if (is_file($f)) { $x = require $f; if (is_array($x)) $c = array_merge($c, $x); break; }
+    }
     return $c;
 }
 

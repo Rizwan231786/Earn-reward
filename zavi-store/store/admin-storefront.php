@@ -101,7 +101,7 @@ function zv_admin_store_panel() {
             'news' => (int)zv_db()->query('SELECT COUNT(*) FROM zv_newsletter')->fetchColumn(),
         );
     } catch (Exception $e) {
-        echo '<div style="background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;border-radius:12px;padding:14px;margin-bottom:24px"><b>ZAVI website database se connect nahi ho saka.</b> store/config.php mein MySQL details check karein (database: clothing_store_db).</div>';
+        echo '<div style="background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;border-radius:12px;padding:14px;margin-bottom:24px"><b>ZAVI website database se connect nahi ho saka.</b> File Manager mein store/config.local.php ki details check karein - ya woh file delete karke admin.php dobara kholein, Setup page dobara aayega.</div>';
         return;
     } ?>
 <div id="zvStore">

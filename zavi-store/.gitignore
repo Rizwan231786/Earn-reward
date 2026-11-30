@@ -5,3 +5,4 @@ card.php
 uploads/store/*
 !uploads/store/.gitkeep
 tests/.mock-ai-log.json
+store/config.local.php

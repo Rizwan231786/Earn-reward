@@ -7,14 +7,18 @@ Two parts, two different looks:
 | **Admin panel** | `admin.php` (+ `live-edit.php`) | Your original Germanyshop admin: same login, sidebar, New Post, All Posts, Orders, Reviews, Homepage, Visitors, Users, AI settings, live editor. Only the brand (ZAVI COLLECTION) and the product fields (clothing) changed. |
 | **Customer website** | `index.php` | The junaidjamshed.com mobile storefront layout: category bar, MENU / centred logo / Search-Wishlist-Bag header, hero, Shop by Category slider, video campaign, Trending (with tabs), promo banners, Trending Fits, store/brand banner, newsletter, footer. |
 
-## Install
-1. Upload the whole `zavi-store` folder (admin.php, live-edit.php, index.php, `store/`, `assets/`, `uploads/`).
-2. Create a MySQL database **`clothing_store_db`** (cPanel > MySQL Databases) and a user for it.
-3. Put the database user/password in `store/config.php` — or, safer, copy that file **one folder above**
-   your website folder as `zavi-config.php` (outside public_html); that copy is used automatically.
-   Tables (prefixed `zv_`) are created on the first visit. Germanyshop data is never read or written.
-4. Open `admin.php`, log in (`admin` / `admin123`) and **change `$ADMIN_PASS` and `$STAFF_PASS`** at the top of admin.php.
-5. *Free AI Settings*: add your Groq (free) or Gemini/Claude key. Revoke the old Groq key that used to be in the file.
+## Install (built-in Setup page)
+1. Upload everything from the zip into your website folder (admin.php, live-edit.php, index.php, `store/`, `assets/`, `uploads/`).
+2. cPanel > **MySQL Databases**: create a database (e.g. `cpuser_clothing_store_db`), create a user, and add the user to the
+   database with **ALL PRIVILEGES**.
+3. Open **admin.php** - the **ZAVI COLLECTION Setup** page appears. Enter the database host (usually `localhost`), name,
+   user, password, and choose **your own admin username + password** (and optionally a staff password).
+   Setup tests the connection, creates the `zv_` tables and saves everything in `store/config.local.php`
+   (passwords are stored only as hashes). You are then logged straight into the admin.
+   Until Setup is done the website shows "opening soon".
+4. After Setup the old fixed passwords (`admin123` / `staff123` in admin.php) stop working everywhere.
+   To change the database or admin password later: delete `store/config.local.php` and open admin.php again.
+5. *Free AI Settings*: add your Groq (free) or Gemini/Claude key.
 6. *Homepage* > **ZAVI Website**: upload your own banners, category photos and campaign video, set contact
    details, delivery charges and footer links, then **Save Website**.
 
@@ -58,5 +62,6 @@ ZV_GROQ_URL=http://127.0.0.1:8097/groq php -S 127.0.0.1:8095 &
 node tests/e2e-storefront.js       # 28 checks: menu, search, wishlist, bag, guest checkout, stock, tracking, accounts, filters
 node tests/e2e-admin.js            # 28 checks: Germanyshop New Post + AI Fill with photo -> clothing fields -> website
 node tests/e2e-admin-store.js      # 12 checks: Homepage > ZAVI Website editor -> index.php
+node tests/e2e-install.js URL DIR  # 16 checks: Setup page on a fresh copy (needs MySQL user zvtest)
 ```
 Demo photos in `assets/demo/` are from Unsplash (Unsplash License) — replace them with your own photography.
