@@ -141,6 +141,18 @@ html.is-locked,html.is-locked body{overflow:hidden}
 .hero-sub{font-size:clamp(15px,1.25vw,17px);max-width:460px;color:rgba(255,255,255,.9);margin-bottom:30px}
 .hero-ctas{display:flex;gap:12px;flex-wrap:wrap}
 @keyframes heroIn{from{transform:scale(1.04);opacity:.6}to{transform:none;opacity:1}}
+/* hero slider */
+.hero-track{position:absolute;inset:0}
+.hero-slide{position:absolute;inset:0;display:flex;align-items:flex-end;opacity:0;visibility:hidden;transition:opacity .8s var(--ease)}
+.hero-slide.on{opacity:1;visibility:visible}
+.hero-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;border:1px solid rgba(255,255,255,.34);transition:background .25s,transform .25s}
+.hero-prev{left:clamp(10px,2vw,24px)}.hero-prev .i{transform:rotate(180deg)}
+.hero-next{right:clamp(10px,2vw,24px)}
+.hero-arrow:hover{background:rgba(255,255,255,.32)}
+.hero-dots{position:absolute;bottom:clamp(14px,2.4vh,26px);left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:8px}
+.hero-dots button{width:9px;height:9px;padding:0;border-radius:50%;background:rgba(255,255,255,.5);border:0;cursor:pointer;transition:background .3s,width .3s}
+.hero-dots button.on{background:#fff;width:26px;border-radius:5px}
+@media (max-width:640px){.hero-arrow{display:none}}
 
 /* ---------- sections ---------- */
 .sec{padding-top:clamp(56px,7vw,104px)}

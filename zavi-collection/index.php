@@ -587,7 +587,8 @@ switch ($route) {
 // ---------------------------------------------------------------- home
 case 'home':
     $wish = wishlist_ids();
-    $hero = q_one("SELECT * FROM banners WHERE placement = 'hero' AND is_active = 1 ORDER BY sort_order, id LIMIT 1");
+    $heroes = q_all("SELECT * FROM banners WHERE placement = 'hero' AND is_active = 1 ORDER BY sort_order, id");
+    $hero = $heroes[0] ?? null;
     $campaign = q_one("SELECT * FROM banners WHERE placement = 'campaign' AND is_active = 1 ORDER BY sort_order, id LIMIT 1");
     $story = q_one("SELECT * FROM banners WHERE placement = 'story' AND is_active = 1 ORDER BY sort_order, id LIMIT 1");
     [$featured] = products_query(['featured' => 1, 'sort' => 'featured', 'limit' => 8]);
@@ -597,23 +598,34 @@ case 'home':
     $cats = array_values(array_filter(categories_active(), function ($c) { return $c['show_on_home'] && !$c['parent_id']; }));
     render_head('', '', ['image' => $hero['image'] ?? null, 'body_class' => 'is-home']);
 
-    if ($hero && le_show('hero')): ?>
-    <section class="hero"<?= le_sec('hero') ?>>
-      <picture class="hero-media">
-        <?php if ($hero['image_mobile']): ?><source media="(max-width:640px)" srcset="<?= e(asset($hero['image_mobile'])) ?>"><?php endif; ?>
-        <img src="<?= e(asset($hero['image'])) ?>" alt="" fetchpriority="high" style="object-position:<?= e($hero['focal_point']) ?>"<?= le_attr('b.' . $hero['id'] . '.image', 'image', 'Hero image') ?>>
-      </picture>
-      <div class="hero-inner wrap">
-        <div class="hero-copy">
-          <?php if ($hero['eyebrow']): ?><p class="eyebrow"<?= le_attr('b.' . $hero['id'] . '.eyebrow', 'text', 'Hero eyebrow') ?>><?= e($hero['eyebrow']) ?></p><?php endif; ?>
-          <h1 class="hero-title"<?= le_attr('b.' . $hero['id'] . '.title', 'text', 'Hero heading') ?>><?= e($hero['title']) ?></h1>
-          <?php if ($hero['subtitle']): ?><p class="hero-sub"<?= le_attr('b.' . $hero['id'] . '.subtitle', 'text', 'Hero text') ?>><?= e($hero['subtitle']) ?></p><?php endif; ?>
-          <div class="hero-ctas">
-            <?php if ($hero['cta_text']): ?><a class="btn btn-light" href="<?= e(link_to($hero['cta_link'])) ?>"<?= le_attr('b.' . $hero['id'] . '.cta_text', 'text', 'Hero button') ?>><?= e($hero['cta_text']) ?></a><?php endif; ?>
-            <?php if ($hero['cta2_text']): ?><a class="btn btn-ghost-light" href="<?= e(link_to($hero['cta2_link'])) ?>"<?= le_attr('b.' . $hero['id'] . '.cta2_text', 'text', 'Hero second button') ?>><?= e($hero['cta2_text']) ?></a><?php endif; ?>
+    if ($hero && le_show('hero')): $multi = count($heroes) > 1; ?>
+    <section class="hero<?= $multi ? ' hero-slider' : '' ?>"<?= le_sec('hero') ?> data-hero<?= $multi ? ' data-autoplay="6000"' : '' ?> aria-roledescription="carousel" aria-label="Featured">
+      <div class="hero-track" data-hero-track>
+      <?php foreach ($heroes as $i => $hb): ?>
+        <div class="hero-slide<?= $i === 0 ? ' on' : '' ?>" data-hero-slide role="group" aria-roledescription="slide" aria-label="<?= ($i + 1) . ' of ' . count($heroes) ?>"<?= $i ? ' aria-hidden="true"' : '' ?>>
+          <picture class="hero-media">
+            <?php if ($hb['image_mobile']): ?><source media="(max-width:640px)" srcset="<?= e(asset($hb['image_mobile'])) ?>"><?php endif; ?>
+            <img src="<?= e(asset($hb['image'])) ?>" alt=""<?= $i === 0 ? ' fetchpriority="high"' : ' loading="lazy"' ?> style="object-position:<?= e($hb['focal_point']) ?>"<?= le_attr('b.' . $hb['id'] . '.image', 'image', 'Hero image') ?>>
+          </picture>
+          <div class="hero-inner wrap">
+            <div class="hero-copy">
+              <?php if ($hb['eyebrow']): ?><p class="eyebrow"<?= le_attr('b.' . $hb['id'] . '.eyebrow', 'text', 'Hero eyebrow') ?>><?= e($hb['eyebrow']) ?></p><?php endif; ?>
+              <h1 class="hero-title"<?= le_attr('b.' . $hb['id'] . '.title', 'text', 'Hero heading') ?>><?= e($hb['title']) ?></h1>
+              <?php if ($hb['subtitle']): ?><p class="hero-sub"<?= le_attr('b.' . $hb['id'] . '.subtitle', 'text', 'Hero text') ?>><?= e($hb['subtitle']) ?></p><?php endif; ?>
+              <div class="hero-ctas">
+                <?php if ($hb['cta_text']): ?><a class="btn btn-light" href="<?= e(link_to($hb['cta_link'])) ?>"<?= le_attr('b.' . $hb['id'] . '.cta_text', 'text', 'Hero button') ?>><?= e($hb['cta_text']) ?></a><?php endif; ?>
+                <?php if ($hb['cta2_text']): ?><a class="btn btn-ghost-light" href="<?= e(link_to($hb['cta2_link'])) ?>"<?= le_attr('b.' . $hb['id'] . '.cta2_text', 'text', 'Hero second button') ?>><?= e($hb['cta2_text']) ?></a><?php endif; ?>
+              </div>
+            </div>
           </div>
         </div>
+      <?php endforeach; ?>
       </div>
+      <?php if ($multi): ?>
+      <button type="button" class="hero-arrow hero-prev" data-hero-prev aria-label="Previous slide"><?= icon('chev', 22) ?></button>
+      <button type="button" class="hero-arrow hero-next" data-hero-next aria-label="Next slide"><?= icon('chev', 22) ?></button>
+      <div class="hero-dots" data-hero-dots role="tablist" aria-label="Choose slide"><?php foreach ($heroes as $i => $hb): ?><button type="button" class="<?= $i === 0 ? 'on' : '' ?>" data-hero-dot="<?= $i ?>" role="tab" aria-label="Slide <?= $i + 1 ?>"<?= $i === 0 ? ' aria-selected="true"' : '' ?>></button><?php endforeach; ?></div>
+      <?php endif; ?>
     </section>
     <?php endif; ?>
 

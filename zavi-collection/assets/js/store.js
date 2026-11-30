@@ -455,3 +455,38 @@ window.ZaviScroll = (function () {
     saved.addEventListener('change', fill); fill();
   }
 })();
+
+/* ------------------------------------------------------------------
+   Home hero slider (multiple hero banners). Optional on the page.
+   ------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  var el = document.querySelector('[data-hero][data-autoplay]');
+  if (!el) return;
+  var slides = Array.prototype.slice.call(el.querySelectorAll('[data-hero-slide]'));
+  if (slides.length < 2) return;
+  var dots = Array.prototype.slice.call(el.querySelectorAll('[data-hero-dot]'));
+  var i = 0, timer = null, delay = parseInt(el.getAttribute('data-autoplay'), 10) || 6000;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function show(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (s, k) { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k === i ? 'false' : 'true'); });
+    dots.forEach(function (d, k) { d.classList.toggle('on', k === i); if (k === i) d.setAttribute('aria-selected', 'true'); else d.removeAttribute('aria-selected'); });
+  }
+  function next() { show(i + 1); }
+  function prev() { show(i - 1); }
+  function play() { if (reduce) return; stop(); timer = setInterval(next, delay); }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  var p = el.querySelector('[data-hero-prev]'), n = el.querySelector('[data-hero-next]');
+  if (p) p.addEventListener('click', function () { prev(); play(); });
+  if (n) n.addEventListener('click', function () { next(); play(); });
+  dots.forEach(function (d) { d.addEventListener('click', function () { show(parseInt(d.getAttribute('data-hero-dot'), 10)); play(); }); });
+  el.addEventListener('mouseenter', stop); el.addEventListener('mouseleave', play);
+  el.addEventListener('focusin', stop); el.addEventListener('focusout', play);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else play(); });
+  // touch swipe
+  var x0 = null;
+  el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; stop(); }, { passive: true });
+  el.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { dx < 0 ? next() : prev(); } x0 = null; play(); }, { passive: true });
+  play();
+})();
