@@ -331,11 +331,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('claude_token_created', date('Y-m-d H:i:s'));
             setting_set('claude_token_last_used', '');
             $_SESSION['claude_token_once'] = $tok;
-            flash('success', 'Connection token created. Copy it now — it will not be shown again.');
+            flash('success', 'Connector link created. Copy it now — it will not be shown again.');
             redirect(admin_url(['p' => 'settings']) . '#claude');
         case 'claude_token_revoke':
             setting_set('claude_token_hash', '');
-            flash('success', 'Claude Desktop is disconnected. The old token no longer works.');
+            flash('success', 'Claude is disconnected. The old connector link no longer works.');
             redirect(admin_url(['p' => 'settings']) . '#claude');
         case 'mail_settings_save':
             setting_set('mail_transport', in_array(post('mail_transport'), ['mail', 'smtp', 'log'], true) ? post('mail_transport') : 'mail');
@@ -1230,15 +1230,24 @@ case 'settings':
       </form>
     </section>
     <section class="card stack" id="claude">
-      <div class="card-head"><h2>Claude Desktop (MCP)</h2><span class="muted small"><?= setting('claude_token_hash') !== '' ? '<span class="text-ok">Connected</span>' . (setting('claude_token_last_used') ? ' · last used ' . e(time_ago(setting('claude_token_last_used'))) : ' · not used yet') : 'Not connected' ?></span></div>
-      <p class="muted small">Use your Claude subscription instead of an API key: Claude Desktop on your computer looks at the product photos, writes every section and creates the draft here. Prices, stock and publishing still need your confirmation. Setup: download the <code>claude-mcp</code> folder, run <code>install.bat</code>, then paste the store address and this token.</p>
-      <?php if (!empty($_SESSION['claude_token_once'])): ?>
-        <div class="alert alert-info"><strong>Your token (shown once):</strong><br><code class="token-box" data-token><?= e($_SESSION['claude_token_once']) ?></code><br><span class="small">Store address: <code><?= e(absolute_url(base_path() . '/')) ?></code></span></div>
+      <div class="card-head"><h2>Claude connector</h2><span class="muted small"><?= setting('claude_token_hash') !== '' ? '<span class="text-ok">Active</span>' . (setting('claude_token_last_used') ? ' · Claude last used it ' . e(time_ago(setting('claude_token_last_used'))) : ' · not used yet') : 'Not connected' ?></span></div>
+      <p class="muted small">Connect Claude (claude.ai or Claude Desktop) to your store with one link — nothing to install. Claude looks at your product photos, writes every section and saves it here; it asks you for price, sizes, colours and stock, and publishes only when you say so. Uses your Claude plan, no API key.</p>
+      <?php if (!empty($_SESSION['claude_token_once'])): $curl = absolute_url(base_path() . '/mcp.php?key=' . $_SESSION['claude_token_once']); ?>
+        <div class="alert alert-info stack">
+          <div><strong>Your connector link</strong> (shown only once — copy it now):<br><code class="token-box" data-token id="connUrl"><?= e($curl) ?></code> <button type="button" class="btn btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('connUrl').textContent).then(()=>{this.textContent='Copied ✓'})">Copy</button></div>
+          <ol class="small" style="margin:0;padding-left:18px">
+            <li>Open Claude (claude.ai or Claude Desktop) → <strong>Settings → Connectors</strong>.</li>
+            <li>Click <strong>Add custom connector</strong>. Name: <code>ZAVI COLLECTION</code>. URL: paste the link above. Click <strong>Add</strong> (leave OAuth fields empty).</li>
+            <li>In a new chat, open the <strong>+ / tools</strong> menu and make sure <em>ZAVI COLLECTION</em> is switched on.</li>
+            <li>Try: <em>"store status check karo"</em>, then <em>"jo products draft mein hain unka content likh do"</em>.</li>
+          </ol>
+        </div>
         <?php unset($_SESSION['claude_token_once']); endif; ?>
-      <?php if (!cs_is_https() && !in_array(strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '')), ['localhost', '127.0.0.1'], true)): ?><div class="alert alert-error small">Your store is not using https://. Turn on SSL in cPanel (AutoSSL / Let's Encrypt) — the Claude connection only works over HTTPS.</div><?php endif; ?>
+      <?php if (!cs_is_https() && !in_array(strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '')), ['localhost', '127.0.0.1'], true)): ?><div class="alert alert-error small">Your store is not using https://. Turn on SSL in cPanel (AutoSSL / Let's Encrypt) — Claude can only connect over HTTPS.</div><?php endif; ?>
+      <p class="small"><strong>How to add a product with Claude:</strong> Products → Add New Product → title + photos → <em>Create manually</em>. Then tell Claude: <em>"product #ID complete karo"</em> (or <em>"drafts ka content likh do"</em>). Claude can also add photos from direct image links.</p>
       <div class="btn-row">
-        <form method="post" class="inline" data-confirm="<?= setting('claude_token_hash') !== '' ? 'Create a new token? The current one stops working.' : 'Create a connection token for Claude Desktop?' ?>"><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_create"><button class="btn btn-primary"><?= setting('claude_token_hash') !== '' ? 'Create new token' : 'Create connection token' ?></button></form>
-        <?php if (setting('claude_token_hash') !== ''): ?><form method="post" class="inline" data-confirm="Disconnect Claude Desktop?"><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_revoke"><button class="btn btn-danger-ghost">Disconnect</button></form><?php endif; ?>
+        <form method="post" class="inline" data-confirm="<?= setting('claude_token_hash') !== '' ? 'Create a new connector link? The current link stops working — you will need to update it in Claude.' : 'Create a connector link for Claude?' ?>"><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_create"><button class="btn btn-primary"><?= setting('claude_token_hash') !== '' ? 'Create new link' : 'Create connector link' ?></button></form>
+        <?php if (setting('claude_token_hash') !== ''): ?><form method="post" class="inline" data-confirm="Disconnect Claude? The connector link stops working immediately."><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_revoke"><button class="btn btn-danger-ghost">Disconnect</button></form><?php endif; ?>
       </div>
     </section>
     <section class="card stack" id="email">

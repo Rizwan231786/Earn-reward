@@ -333,14 +333,15 @@ function files_list($field) {
  * Validates and stores an uploaded image. Returns the relative path, e.g. uploads/products/2026/11/9f1c….jpg
  * Throws RuntimeException with a user-friendly message on failure.
  */
-function upload_image(array $file, $folder) {
+function upload_image(array $file, $folder, $serverFile = false) {
     if (!in_array($folder, ['products', 'categories', 'banners', 'site'], true)) throw new RuntimeException('Invalid upload folder.');
     if (!isset($file['error']) || is_array($file['error'])) throw new RuntimeException('Invalid upload.');
     $errs = [UPLOAD_ERR_INI_SIZE => 'The image is larger than the server allows.', UPLOAD_ERR_FORM_SIZE => 'The image is too large.', UPLOAD_ERR_PARTIAL => 'The upload was interrupted. Please try again.', UPLOAD_ERR_NO_FILE => 'No file was selected.'];
     if ($file['error'] !== UPLOAD_ERR_OK) throw new RuntimeException($errs[$file['error']] ?? 'Upload failed (code ' . (int)$file['error'] . ').');
     $max = (int)cs_config('max_upload_mb', 5) * 1024 * 1024;
     if ($file['size'] > $max) throw new RuntimeException('Each image must be under ' . (int)cs_config('max_upload_mb', 5) . ' MB.');
-    if (!is_uploaded_file($file['tmp_name'])) throw new RuntimeException('Invalid upload.');
+    if (!$serverFile && !is_uploaded_file($file['tmp_name'])) throw new RuntimeException('Invalid upload.');
+    if ($serverFile && (!is_file($file['tmp_name']) || strpos(realpath($file['tmp_name']), realpath(sys_get_temp_dir())) !== 0)) throw new RuntimeException('Invalid upload.');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     $map = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     if (!isset($map[$mime])) throw new RuntimeException('Only JPG, PNG or WebP images are allowed.');
@@ -360,7 +361,7 @@ function upload_image(array $file, $folder) {
         image_save_resized($src, $dir . '/' . $name . '-sm.' . $ext, $ext, 640);
         imagedestroy($src);
     } else {
-        if (!move_uploaded_file($file['tmp_name'], $dest)) throw new RuntimeException('Could not save the image.');
+        if (!($serverFile ? rename($file['tmp_name'], $dest) : move_uploaded_file($file['tmp_name'], $dest))) throw new RuntimeException('Could not save the image.');
     }
     @chmod($dest, 0644);
     return $rel . '/' . $name . '.' . $ext;
@@ -1046,3 +1047,28 @@ function absolute_url($path) {
 
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/ai.php';
+
+/**
+ * Downloads a product photo from a public http(s) URL into a temp file (for the Claude connector).
+ * Refuses private/loopback addresses, non-images and files over the upload limit.
+ */
+function fetch_remote_image($url) {
+    $url = trim((string)$url);
+    $u = parse_url($url);
+    if (!$u || !in_array(strtolower($u['scheme'] ?? ''), ['http', 'https'], true) || empty($u['host'])) throw new RuntimeException('Photo links must start with http:// or https://');
+    $ips = gethostbynamel($u['host']) ?: [];
+    if (!$ips) throw new RuntimeException('Could not find the website for ' . $u['host'] . '.');
+    foreach ($ips as $ip) if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) throw new RuntimeException('That photo address is not allowed.');
+    $max = (int)cs_config('max_upload_mb', 5) * 1024 * 1024;
+    if (!function_exists('curl_init')) throw new RuntimeException('The PHP cURL extension is needed to download photos from links.');
+    $tmp = tempnam(sys_get_temp_dir(), 'zimg');
+    $fh = fopen($tmp, 'wb'); $size = 0;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => 'ZAVI-COLLECTION-store/1.0',
+        CURLOPT_RESOLVE => [$u['host'] . ':' . ($u['port'] ?? (strtolower($u['scheme']) === 'https' ? 443 : 80)) . ':' . $ips[0]],
+        CURLOPT_WRITEFUNCTION => function ($c, $data) use ($fh, &$size, $max) { $size += strlen($data); if ($size > $max) return 0; return fwrite($fh, $data); }]);
+    $ok = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch); fclose($fh);
+    if ($size > $max) { @unlink($tmp); throw new RuntimeException('That photo is larger than ' . (int)cs_config('max_upload_mb', 5) . ' MB.'); }
+    if (!$ok || $code !== 200) { @unlink($tmp); throw new RuntimeException('Could not download the photo (HTTP ' . $code . '). Use a direct link to the image file.'); }
+    return ['name' => basename($u['path'] ?? 'photo.jpg') ?: 'photo.jpg', 'type' => '', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => $size];
+}

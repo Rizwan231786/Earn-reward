@@ -9,7 +9,7 @@ It uses its own independent MySQL database, **`clothing_store_db`**. It never re
 | `admin.php` | Installer, admin login and dashboard: orders, **products (AI creation + section editor)**, categories, inventory, customers, discounts, reviews, store content, settings (**AI**, **email**), team |
 | `live-edit.php` | Live visual editor (also a library used by `index.php` and `admin.php`) |
 
-Supporting code: `app/core.php` (engine), `app/admin-products.php` (product workflow), `app/ai.php` (AI providers), `app/mail.php` (email), `config/config.php`, `install/schema.sql`, `assets/`, `uploads/`.
+Supporting code: `app/core.php` (engine), `app/admin-products.php` (product workflow), `app/store-api.php` + `mcp.php` (Claude connector), `app/ai.php` (AI providers), `app/mail.php` (email), `config/config.php`, `install/schema.sql`, `assets/`, `uploads/`.
 
 ---
 
@@ -45,11 +45,20 @@ Providers: **Anthropic Claude** (default model `claude-opus-5-5`; Sonnet 5.5 / H
 
 **API keys are not stored in the database or the web folder.** They go to `secrets.php` (mode 0600) in a private folder: `private_dir` in `config/config.php` if set, otherwise `~/zavi-private-<id>` in your hosting account's home directory (above `public_html` on cPanel). If neither is writable the store falls back to `storage/private` with `.htaccess` protection and shows a warning. Keys are never echoed back (only the last 4 characters).
 
-## 3b. Claude Desktop (MCP) — use your Claude subscription instead of an API key
+## 3b. Claude connector (MCP) — runs inside the website, nothing to install
 
-`api.php` + the `claude-mcp/` folder let **Claude Desktop** create and manage products directly: put photos in `Documents\ZAVI_Store\inbox`, then tell Claude *"make a product from the lawn-suit photos: Premium Embroidered Lawn 3-Piece Suit"*. Claude looks at the photos, writes every section and saves a draft; it asks you for price, sizes, colours and stock, and publishes only when you say so. It can also list orders and update their status (with your OK).
+`mcp.php` is a Model Context Protocol server built into the store. Claude (claude.ai or Claude Desktop) connects to it with **one link** — no Python, no programs on your computer, and it uses your Claude plan instead of an API key.
 
-Setup: Admin → Settings → **Claude Desktop (MCP)** → *Create connection token*, then on your PC run `claude-mcp/install.bat` and paste the store address + token. Requires HTTPS. The token is stored only as a hash and can be revoked any time. Full guide (Roman Urdu + English): `claude-mcp/README.md`. The same safety rules as the web AI are enforced by `api.php`.
+**Connect (once):**
+1. Admin → **Settings → Claude connector** → **Create connector link** → **Copy** (the link is shown only once; it contains a private key).
+2. In Claude: **Settings → Connectors → Add custom connector** → name `ZAVI COLLECTION`, URL = the link → **Add** (leave the OAuth fields empty).
+3. In a chat, make sure *ZAVI COLLECTION* is switched on in the tools menu. Try *"store status check karo"*.
+
+**Add a product with Claude:** Products → Add New Product → title + photos → **Create manually**. Then tell Claude *"product #ID complete karo"* (or *"drafts ka content likh do"*). Claude views the photos stored on the website, writes every section, asks you for price, sizes, colours and stock, and publishes only when you say so. Claude can also add photos from direct image links. It can list orders and change a status after you ask.
+
+**Safety:** the same rules as the web AI are enforced on the server (`app/store-api.php`): prices, sizes, colours, stock, publishing and order changes need your confirmation; your own text is never overwritten without your agreement; invented prices/composition are removed. HTTPS is required. Only a hash of the key is stored; **Disconnect** (or creating a new link) cancels the old link immediately. Photo links pointing to private/internal addresses are refused.
+
+`api.php` exposes the same actions as a JSON API (Bearer key) for advanced use.
 
 ## 4. Customers, guest checkout and tracking
 
@@ -84,6 +93,7 @@ PDO prepared statements everywhere; CSRF tokens on every form and AJAX call; out
 node tests/mock-ai-server.js &          # port 9911
 ZAVI_AI_ENDPOINT_ANTHROPIC=http://127.0.0.1:9911 php -S 127.0.0.1:8080   # in the store folder
 BASE=http://127.0.0.1:8080 PRIVATE_DIR=<private dir> node tests/e2e.js
+ZAVI_CONNECTOR_URL='http://127.0.0.1:8080/mcp.php?key=…' python -m pytest tests/test_mcp_connector.py   # official MCP SDK client
 ```
 
 ## 10. Admin password reset

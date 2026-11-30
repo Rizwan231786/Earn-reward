@@ -109,10 +109,10 @@ function pe_images_json($id) {
     return array_map(function ($i) { return ['id' => (int)$i['id'], 'url' => img_url($i['path'], 'sm'), 'full' => asset($i['path']), 'alt' => (string)$i['alt'], 'primary' => (bool)$i['is_primary'], 'color_id' => $i['color_id'] ? (int)$i['color_id'] : null]; },
         q_all('SELECT * FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order, id', [(int)$id]));
 }
-function pe_image_upload($id, array $file, $replaceId = 0) {
+function pe_image_upload($id, array $file, $replaceId = 0, $serverFile = false) {
     $p = q_one('SELECT id, name FROM products WHERE id = ?', [(int)$id]);
     if (!$p) throw new RuntimeException('Product not found.');
-    $path = upload_image($file, 'products');
+    $path = upload_image($file, 'products', $serverFile);
     if ($replaceId) {
         $old = q_one('SELECT * FROM product_images WHERE id = ? AND product_id = ?', [(int)$replaceId, $id]);
         if (!$old) { delete_upload($path); throw new RuntimeException('Image not found.'); }
@@ -465,7 +465,12 @@ function pe_ajax($do, $adminId) {
 // =====================================================================
 //  Screens
 // =====================================================================
-function pe_ai_notice_setup() {
+function pe_ai_notice_setup($productId = 0) {
+    if (setting('claude_token_hash', '') !== '' && (!ai_ready() || $productId)) {
+        return '<div class="alert alert-info pe-note pe-claude-note"><strong>Claude connector is on.</strong> ' . ($productId
+            ? 'In Claude, type: <code class="token-box">product #' . (int)$productId . ' complete karo</code> — Claude looks at the photos, fills every section and then asks you for price, sizes and stock.'
+            : 'Add the title and photos, click <strong>Create manually</strong>, then tell Claude: <em>"product #ID complete karo"</em> (the editor shows the ID).') . '</div>';
+    }
     if (ai_ready()) return '';
     return '<div class="alert alert-info pe-note">AI is not set up yet, so you can create this product manually. To use <strong>AI Generate</strong>, add an API key in <a href="admin.php?p=settings#ai">Settings → AI</a>.</div>';
 }
@@ -545,7 +550,7 @@ function pe_render_editor(array $p) {
           <a class="crumb" href="admin.php?p=products">← Products</a>
           <h1 class="pe-h1"><?= e($p['name']) ?></h1>
           <p class="pe-sub"><span class="badge <?= $p['is_published'] ? 'st-delivered' : 'st-muted' ?>" data-pub-badge><?= $p['is_published'] ? 'Published' : 'Draft' ?></span>
-            <span class="muted small"><span data-done-count><?= $done ?></span>/10 sections complete · SKU <?= e($p['sku']) ?></span></p>
+            <span class="muted small">Product #<?= $id ?> · <span data-done-count><?= $done ?></span>/10 sections complete · SKU <?= e($p['sku']) ?></span></p>
           <div class="pe-progress" aria-hidden="true"><span style="width:<?= $done * 10 ?>%" data-progress></span></div>
         </div>
         <div class="pe-actions">
@@ -556,7 +561,7 @@ function pe_render_editor(array $p) {
           <button type="button" class="btn btn-primary" data-publish="1"><?= $p['is_published'] ? 'Update live product' : 'Publish product' ?></button>
         </div>
       </div>
-      <?= pe_ai_notice_setup() ?>
+      <?= pe_ai_notice_setup($meta ? 0 : $id) ?>
       <?php if ($meta): ?>
       <div class="pe-ai-info<?= empty($meta['analyzed_images']) ? ' warn' : '' ?>">
         <p><strong>✦ AI draft</strong> — generated with <?= e($meta['model'] ?? '') ?><?= !empty($meta['at']) ? ' · ' . e(time_ago($meta['at'])) : '' ?>.
