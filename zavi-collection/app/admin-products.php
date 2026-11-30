@@ -448,6 +448,19 @@ function pe_ajax($do, $adminId) {
             case 'pe_check':
                 $p = pe_product($id); [$b, $w] = pe_publish_check($p);
                 json_out(['ok' => true, 'blocking' => $b, 'warnings' => $w]);
+            case 'cp_send':
+                $admin = q_one('SELECT id, name, email, role FROM admins WHERE id = ?', [$adminId]);
+                json_out(['ok' => true] + cp_step($admin, post('message'), post('context')));
+            case 'cp_continue':
+                $admin = q_one('SELECT id, name, email, role FROM admins WHERE id = ?', [$adminId]);
+                json_out(['ok' => true] + cp_step($admin, null));
+            case 'cp_history':
+                json_out(['ok' => true] + cp_history(['id' => $adminId]));
+            case 'cp_reset':
+                cp_reset($adminId);
+                json_out(['ok' => true]);
+            case 'pe_stamp':
+                json_out(['ok' => true, 'stamp' => (string)q_val("SELECT CONCAT(updated_at, '|', COALESCE(ai_generated_at, ''), '|', (SELECT COUNT(*) FROM product_images WHERE product_id = ?)) FROM products WHERE id = ?", [$id, $id])]);
             case 'ai_test':
                 json_out(['ok' => true, 'message' => ai_test_connection()]);
         }

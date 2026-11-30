@@ -45,6 +45,14 @@ Providers: **Anthropic Claude** (default model `claude-opus-5-5`; Sonnet 5.5 / H
 
 **API keys are not stored in the database or the web folder.** They go to `secrets.php` (mode 0600) in a private folder: `private_dir` in `config/config.php` if set, otherwise `~/zavi-private-<id>` in your hosting account's home directory (above `public_html` on cPanel). If neither is writable the store falls back to `storage/private` with `.htaccess` protection and shows a warning. Keys are never echoed back (only the last 4 characters).
 
+## 3a. Claude inside the admin (side panel)
+
+Every admin page has a **✦ Claude** button (top right). It opens a chat panel next to the page — Claude works right there: *"is product ko complete karo"*, *"improve the description"*, *"pending orders dikhao"*. On a product it looks at the stored photos, fills every section, then asks you for price, sizes, colours and stock; the editor refreshes itself when Claude saves. Quick-action buttons cover the common jobs. Prices, stock, publishing and order changes always need your OK (same rules as everywhere).
+
+It uses the Anthropic API key from **Settings → AI** (a website can only reach Claude through the API — claude.ai cannot be shown inside another website). Without a key the panel offers **Open Claude beside this page**: Claude opens in a window docked next to the admin with your request already written (uses your Claude subscription + the connector below), and the editor refreshes when Claude has changed the product.
+
+The chat is stored per admin in the private folder; **New chat** starts over. Each request runs one Claude step, so it works within shared-hosting time limits.
+
 ## 3b. Claude connector (MCP) — runs inside the website, nothing to install
 
 `mcp.php` is a Model Context Protocol server built into the store. Claude (claude.ai or Claude Desktop) connects to it with **one link** — no Python, no programs on your computer, and it uses your Claude plan instead of an API key.
@@ -94,6 +102,7 @@ node tests/mock-ai-server.js &          # port 9911
 ZAVI_AI_ENDPOINT_ANTHROPIC=http://127.0.0.1:9911 php -S 127.0.0.1:8080   # in the store folder
 BASE=http://127.0.0.1:8080 PRIVATE_DIR=<private dir> node tests/e2e.js
 ZAVI_CONNECTOR_URL='http://127.0.0.1:8080/mcp.php?key=…' python -m pytest tests/test_mcp_connector.py   # official MCP SDK client
+BASE=http://127.0.0.1:8080 MOCK_AI_LOG=… node tests/e2e-claude-panel.js     # admin Claude panel
 ```
 
 ## 10. Admin password reset

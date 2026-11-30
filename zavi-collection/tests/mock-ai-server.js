@@ -40,12 +40,43 @@ function answer(schemaKeys, imgCount, title) {
   if (schemaKeys && schemaKeys.includes('short_description') && !schemaKeys.includes('title')) o.short_description = 'Improved: ' + f.short_description;
   return o;
 }
+// ---- Claude tool-use agent (admin side panel). Behaves like Claude: photos -> content -> answer.
+const seen = []; // thinking signatures this mock produced, to verify history is sent back unchanged
+function agent(j, req, res) {
+  const msgs = j.messages, last = msgs[msgs.length - 1];
+  const think = (n) => { const sig = 'sig-' + seen.length + '-' + n; seen.push(sig); return { type: 'thinking', thinking: '', signature: sig }; };
+  // every earlier assistant turn must still contain the exact thinking block we produced
+  const history = msgs.filter(m => m.role === 'assistant').map(m => (m.content.find(b => b.type === 'thinking') || {}).signature);
+  const appendOnly = history.every(sig => seen.includes(sig));
+  const reply = (content, stop) => { fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), url: '/agent', model: j.model, tools: j.tools.length, turns: msgs.length, appendOnly, stop, imagesInLastResult: imagesIn(last) }) + '\n');
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'msg_a', type: 'message', role: 'assistant', model: j.model, stop_reason: stop, content, usage: { input_tokens: 1, output_tokens: 1 } })); };
+  const imagesIn = (m) => m.role === 'user' ? m.content.filter(b => b.type === 'tool_result').reduce((n, b) => n + (b.content || []).filter(c => c.type === 'image').length, 0) : 0;
+  const tu = (name, input) => ({ type: 'tool_use', id: 'toolu_' + Date.now() + Math.random().toString(16).slice(2, 6), name, input });
+  const textOf = (m) => (m.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ');
+  if (last.role === 'user' && last.content.some(b => b.type === 'text')) {
+    const t = textOf(last), pid = +((t.match(/product:(\d+)/) || [])[1] || 0);
+    if (/complete/i.test(t) && pid) return reply([think('a'), { type: 'text', text: 'Main photos dekh raha hoon.' }, tu('get_product_photos', { product_id: pid })], 'tool_use');
+    if (/pending orders/i.test(t)) return reply([think('o'), tu('list_orders', { status: 'pending' })], 'tool_use');
+    return reply([think('t'), { type: 'text', text: 'Ji, batayein kya karna hai?' }], 'end_turn');
+  }
+  const results = last.content.filter(b => b.type === 'tool_result');
+  const prev = msgs[msgs.length - 2].content.filter(b => b.type === 'tool_use').map(b => b.name);
+  if (prev.includes('get_product_photos')) {
+    const pid = JSON.parse(results[0].content[0].text).product_id, n = imagesIn(last);
+    return reply([think('w'), tu('write_product_content', { product_id: pid, saw_photos: n > 0, content: { title: 'Ignored Title', short_description: 'Embroidered lawn suit with a printed dupatta (' + n + ' photos seen).',
+      description: 'Tonal embroidery on the neckline.\n\nOnly Rs. 3,999 today.', highlights: ['Embroidered neckline', 'Printed dupatta'], occasion: 'Eid', seo_title: 'Embroidered Lawn Suit', suggested_sizes: ['S', 'M'] } })], 'tool_use');
+  }
+  if (prev.includes('write_product_content')) return reply([think('d'), { type: 'text', text: '**Ho gaya.** Description, highlights aur SEO bhar diye.\n- Price kya rakhni hai?\n- Sizes aur stock?' }], 'end_turn');
+  if (prev.includes('list_orders')) { const o = JSON.parse(results[0].content[0].text).orders; return reply([think('l'), { type: 'text', text: o.length + ' pending orders hain.' }], 'end_turn'); }
+  return reply([think('x'), { type: 'text', text: 'OK' }], 'end_turn');
+}
 http.createServer((req, res) => {
   let body = '';
   req.on('data', c => body += c);
   req.on('end', () => {
     let j = {}; try { j = JSON.parse(body || '{}'); } catch (e) {}
     const isAnthropic = req.url.startsWith('/v1/messages');
+    if (isAnthropic && Array.isArray(j.tools) && j.tools.length) return agent(j, req, res);
     const msgs = j.messages || [];
     const user = msgs.find(m => m.role === 'user') || {};
     const content = Array.isArray(user.content) ? user.content : [{ type: 'text', text: user.content || '' }];

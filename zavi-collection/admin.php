@@ -10,6 +10,7 @@ if (PHP_VERSION_ID < 70300) { http_response_code(500); exit('<h1 style="font-fam
 require __DIR__ . '/app/core.php';
 require __DIR__ . '/live-edit.php';
 require __DIR__ . '/app/admin-products.php';
+require __DIR__ . '/app/claude-panel.php';
 
 // ---------------------------------------------------------------- installer
 $install = cs_install_state();
@@ -146,7 +147,7 @@ function admin_url(array $params = []) { return 'admin.php' . ($params ? '?' . h
 // =====================================================================
 //  POST handlers
 // =====================================================================
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && (strpos(post('do'), 'pe_') === 0 || post('do') === 'ai_test')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (strpos(post('do'), 'pe_') === 0 || strpos(post('do'), 'cp_') === 0 || post('do') === 'ai_test')) {
     if (!$isOwner) json_out(['ok' => false, 'error' => 'Only the store owner can edit products.'], 403);
     pe_ajax(post('do'), $aid);
 }
@@ -590,15 +591,22 @@ function admin_shell_start($title, $bare = false) {
     <header class="topbar">
       <button class="icon-btn menu-btn" data-side-open aria-label="Open menu"><?= admin_icon('menu') ?></button>
       <form class="top-search" action="admin.php" method="get"><input type="hidden" name="p" value="orders"><?= admin_icon('search') ?><input name="q" placeholder="Search orders by number, name or phone" aria-label="Search orders"></form>
+      <?php if ($isOwner): ?><button type="button" class="btn btn-ai cp-toggle" data-cp-open aria-controls="claudePanel"><span aria-hidden="true">✦</span> Claude</button><?php endif; ?>
     </header>
     <div class="content">
       <?php foreach (flashes() as $f) echo '<div class="alert alert-' . e($f['type']) . '" role="status">' . e($f['msg']) . '</div>'; ?>
 <?php }
 function admin_shell_end($bare = false) {
-    if ($bare) { echo '</main></body></html>'; return; } ?>
+    global $page, $isOwner;
+    if ($bare) { echo '</main></body></html>'; return; }
+    $ctx = ''; $label = '';
+    if ($page === 'product' && (int)get('id')) { $ctx = 'product:' . (int)get('id'); $label = 'Product #' . (int)get('id'); }
+    elseif ($page === 'order' && (int)get('id')) { $on = (string)q_val('SELECT order_number FROM orders WHERE id = ?', [(int)get('id')]); $ctx = 'order:' . $on; $label = 'Order ' . $on; }
+    else { $ctx = 'page:' . $page; $label = ucfirst(str_replace('_', ' ', $page)); } ?>
     </div>
   </div>
 </div>
+<?php if ($isOwner): echo cp_panel_html($ctx, $label); ?><script src="<?= e(asset('assets/js/claude-panel.js')) ?>?v=<?= CS_VERSION ?>" defer></script><?php endif; ?>
 <script src="<?= e(asset('assets/js/admin.js')) ?>?v=<?= CS_VERSION ?>"></script>
 </body></html>
 <?php }
@@ -1234,7 +1242,7 @@ case 'settings':
       <p class="muted small">Connect Claude (claude.ai or Claude Desktop) to your store with one link — nothing to install. Claude looks at your product photos, writes every section and saves it here; it asks you for price, sizes, colours and stock, and publishes only when you say so. Uses your Claude plan, no API key.</p>
       <?php if (!empty($_SESSION['claude_token_once'])): $curl = absolute_url(base_path() . '/mcp.php?key=' . $_SESSION['claude_token_once']); ?>
         <div class="alert alert-info stack">
-          <div><strong>Your connector link</strong> (shown only once — copy it now):<br><code class="token-box" data-token id="connUrl"><?= e($curl) ?></code> <button type="button" class="btn btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('connUrl').textContent).then(()=>{this.textContent='Copied ✓'})">Copy</button></div>
+          <div><strong>Your connector link</strong> (shown only once — copy it now):<br><code class="token-box" data-token id="connUrl"><?= e($curl) ?></code> <button type="button" class="btn btn-sm" onclick="var b=this,t=document.getElementById('connUrl');navigator.clipboard.writeText(t.textContent).then(function(){b.textContent='Copied ✓'},function(){var r=document.createRange();r.selectNodeContents(t);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Press Ctrl+C'})">Copy</button></div>
           <ol class="small" style="margin:0;padding-left:18px">
             <li>Open Claude (claude.ai or Claude Desktop) → <strong>Settings → Connectors</strong>.</li>
             <li>Click <strong>Add custom connector</strong>. Name: <code>ZAVI COLLECTION</code>. URL: paste the link above. Click <strong>Add</strong> (leave OAuth fields empty).</li>

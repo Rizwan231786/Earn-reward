@@ -150,6 +150,7 @@
     f.addEventListener('input', function (e) { markDirty(f); var fld = e.target.closest('.pe-fld'); if (fld) { var b = fld.querySelector('.ai-badge'); if (b) b.classList.add('edited'); } });
     f.addEventListener('change', function () { markDirty(f); });
   });
+  window.peDirty = function () { return Object.keys(dirty).length > 0; };
   function markDirty(f) { var s = f.dataset.section; if (s === 'publishing') return; dirty[s] = true; var m = f.querySelector('[data-saved]'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('text-warn'); } }
   window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
 
