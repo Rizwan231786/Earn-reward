@@ -1,0 +1,4 @@
+mcp>=1.9,<3
+Pillow>=10.0
+anyio>=4.0
+pytest>=8.0

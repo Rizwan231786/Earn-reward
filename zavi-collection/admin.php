@@ -324,6 +324,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($prov !== '' && post('ai_key_remove')) secret_set('ai_key_' . $prov, null);
             flash('success', 'AI settings saved.' . ($prov && !ai_key($prov) ? ' Add an API key to start using AI.' : ''));
             redirect(admin_url(['p' => 'settings']) . '#ai');
+        case 'claude_token_create':
+            $tok = 'zvc_' . bin2hex(random_bytes(24));
+            setting_set('claude_token_hash', hash('sha256', $tok));
+            setting_set('claude_token_admin', (string)$aid);
+            setting_set('claude_token_created', date('Y-m-d H:i:s'));
+            setting_set('claude_token_last_used', '');
+            $_SESSION['claude_token_once'] = $tok;
+            flash('success', 'Connection token created. Copy it now — it will not be shown again.');
+            redirect(admin_url(['p' => 'settings']) . '#claude');
+        case 'claude_token_revoke':
+            setting_set('claude_token_hash', '');
+            flash('success', 'Claude Desktop is disconnected. The old token no longer works.');
+            redirect(admin_url(['p' => 'settings']) . '#claude');
         case 'mail_settings_save':
             setting_set('mail_transport', in_array(post('mail_transport'), ['mail', 'smtp', 'log'], true) ? post('mail_transport') : 'mail');
             $fe = strtolower(post('mail_from_email'));
@@ -1215,6 +1228,18 @@ case 'settings':
         <p class="muted small">Image understanding: <?= ai_provider() ? (ai_vision() ? '<strong>yes</strong> — the AI looks at your product photos.' : '<strong>no</strong> — the AI will work from the title only and will say so.') : '—' ?> The AI never sets prices, stock, sizes or colours and never publishes anything by itself.</p>
         <div class="btn-row"><button class="btn btn-primary">Save AI settings</button><button type="button" class="btn" data-ai-test<?= ai_ready() ? '' : ' disabled title="Save a provider and key first"' ?>>Test connection</button><span class="small" data-ai-test-result aria-live="polite"></span></div>
       </form>
+    </section>
+    <section class="card stack" id="claude">
+      <div class="card-head"><h2>Claude Desktop (MCP)</h2><span class="muted small"><?= setting('claude_token_hash') !== '' ? '<span class="text-ok">Connected</span>' . (setting('claude_token_last_used') ? ' · last used ' . e(time_ago(setting('claude_token_last_used'))) : ' · not used yet') : 'Not connected' ?></span></div>
+      <p class="muted small">Use your Claude subscription instead of an API key: Claude Desktop on your computer looks at the product photos, writes every section and creates the draft here. Prices, stock and publishing still need your confirmation. Setup: download the <code>claude-mcp</code> folder, run <code>install.bat</code>, then paste the store address and this token.</p>
+      <?php if (!empty($_SESSION['claude_token_once'])): ?>
+        <div class="alert alert-info"><strong>Your token (shown once):</strong><br><code class="token-box" data-token><?= e($_SESSION['claude_token_once']) ?></code><br><span class="small">Store address: <code><?= e(absolute_url(base_path() . '/')) ?></code></span></div>
+        <?php unset($_SESSION['claude_token_once']); endif; ?>
+      <?php if (!cs_is_https() && !in_array(strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '')), ['localhost', '127.0.0.1'], true)): ?><div class="alert alert-error small">Your store is not using https://. Turn on SSL in cPanel (AutoSSL / Let's Encrypt) — the Claude connection only works over HTTPS.</div><?php endif; ?>
+      <div class="btn-row">
+        <form method="post" class="inline" data-confirm="<?= setting('claude_token_hash') !== '' ? 'Create a new token? The current one stops working.' : 'Create a connection token for Claude Desktop?' ?>"><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_create"><button class="btn btn-primary"><?= setting('claude_token_hash') !== '' ? 'Create new token' : 'Create connection token' ?></button></form>
+        <?php if (setting('claude_token_hash') !== ''): ?><form method="post" class="inline" data-confirm="Disconnect Claude Desktop?"><?= csrf_field() ?><input type="hidden" name="do" value="claude_token_revoke"><button class="btn btn-danger-ghost">Disconnect</button></form><?php endif; ?>
+      </div>
     </section>
     <section class="card stack" id="email">
       <div class="card-head"><h2>Email</h2><span class="muted small">Order confirmations, status updates and password resets</span></div>

@@ -9,3 +9,7 @@ tests/mock-ai-requests.jsonl
 tests/e2e-results.json
 node_modules/
 dist/
+claude-mcp/.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/

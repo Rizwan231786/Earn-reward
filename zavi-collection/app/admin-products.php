@@ -314,28 +314,41 @@ function pe_ai_run($id, $scope) {
 function pe_ai_apply($id, $token, array $overwrite, $adminId) {
     $run = $_SESSION['pe_ai'][$id] ?? null;
     if (!$run || !hash_equals($run['token'], (string)$token)) throw new RuntimeException('This AI result has expired. Please generate again.');
+    $r = pe_ai_store_result($id, $run['scope'], $run['fields'], $run['meta'], $overwrite, $adminId);
+    unset($_SESSION['pe_ai'][$id]);
+    return [$r['applied'], $r['skipped']];
+}
+/**
+ * Applies sanitised AI fields to a product (used by the web editor and by Claude Desktop through api.php).
+ * Empty fields and earlier AI text are filled; admin-written fields only when listed in $overwrite.
+ * Returns ['applied' => keys, 'skipped' => keys kept as the admin wrote them, 'conflicts' => [key => current value]].
+ */
+function pe_ai_store_result($id, $scope, array $fields, array $meta, array $overwrite, $adminId) {
     $p = pe_product($id);
-    $conf = pe_ai_conflicts($p, $run['mapped']);
+    if (!$p) throw new RuntimeException('Product not found.');
+    $mapped = pe_ai_map($fields, $p);
+    $conf = pe_ai_conflicts($p, $mapped);
     $apply = []; $skipped = [];
-    foreach ($run['mapped'] as $k => $v) { if (isset($conf[$k]) && !in_array($k, $overwrite, true)) { $skipped[] = $k; continue; } $apply[$k] = $v; }
+    foreach ($mapped as $k => $v) { if (isset($conf[$k]) && !in_array($k, $overwrite, true)) { $skipped[] = $k; continue; } $apply[$k] = $v; }
     $snap = []; foreach ($apply as $k => $v) $snap[$k] = pe_value($p, $k);
     $db = db(); $db->beginTransaction();
     try {
         $changed = pe_write($id, $p, $apply);
         if ($changed) {
-            q('INSERT INTO product_ai_history (product_id, action, snapshot, admin_id) VALUES (?,?,?,?)', [$id, $run['scope'], json_encode(['values' => array_intersect_key($snap, array_flip($changed)), 'ai_fields' => $p['ai_owned'], 'ai_suggestions' => $p['ai']], JSON_UNESCAPED_UNICODE), $adminId]);
+            q('INSERT INTO product_ai_history (product_id, action, snapshot, admin_id) VALUES (?,?,?,?)', [$id, $scope, json_encode(['values' => array_intersect_key($snap, array_flip($changed)), 'ai_fields' => $p['ai_owned'], 'ai_suggestions' => $p['ai']], JSON_UNESCAPED_UNICODE), $adminId]);
             if (in_array('slug', $changed, true)) q('UPDATE products SET slug = ? WHERE id = ?', [unique_slug('products', $apply['slug'], $id), $id]);
         }
-        $sug = $p['ai']; $f = $run['fields'];
+        $sug = $p['ai']; $f = $fields;
         foreach (['suggested_sizes', 'suggested_colors', 'price_min', 'price_max', 'price_note', 'labels', 'image_observations', 'fabric_confidence'] as $k) if (array_key_exists($k, $f)) $sug[$k] = $f[$k];
-        $sug['needs_confirmation'] = $f['needs_confirmation'] ?? ($sug['needs_confirmation'] ?? []);
-        $sug['meta'] = $run['meta'] + ['at' => date('Y-m-d H:i:s')];
-        q('UPDATE products SET ai_suggestions = ?, ai_model = ?, ai_generated_at = NOW() WHERE id = ?', [json_encode($sug, JSON_UNESCAPED_UNICODE), mb_substr($run['meta']['model'], 0, 120), $id]);
+        if (array_key_exists('needs_confirmation', $f)) $sug['needs_confirmation'] = $f['needs_confirmation'];
+        $sug['meta'] = $meta + ['at' => date('Y-m-d H:i:s')];
+        q('UPDATE products SET ai_suggestions = ?, ai_model = ?, ai_generated_at = NOW() WHERE id = ?', [json_encode($sug, JSON_UNESCAPED_UNICODE), mb_substr((string)($meta['model'] ?? ''), 0, 120), $id]);
         pe_set_ai_owned($id, array_merge($p['ai_owned'], $changed));
         $db->commit();
     } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
-    unset($_SESSION['pe_ai'][$id]);
-    return [$changed, $skipped];
+    $cv = [];
+    foreach ($skipped as $k) $cv[$k] = is_array($conf[$k]) ? $conf[$k] : (string)$conf[$k];
+    return ['applied' => $changed, 'skipped' => $skipped, 'conflicts' => $cv];
 }
 function pe_ai_undo($id) {
     $h = q_one('SELECT * FROM product_ai_history WHERE product_id = ? AND undone = 0 ORDER BY id DESC LIMIT 1', [$id]);

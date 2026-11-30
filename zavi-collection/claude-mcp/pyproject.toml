@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zavi-collection-mcp"
+version = "1.0.0"
+description = "ZAVI COLLECTION store tools for Claude Desktop (MCP): Claude creates products from photos and manages orders."
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.9,<3", "Pillow>=10.0", "anyio>=4.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+zavi-collection-mcp = "zavi_mcp.server:main"
+
+[tool.setuptools]
+packages = ["zavi_mcp"]

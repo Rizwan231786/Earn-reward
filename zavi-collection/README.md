@@ -45,6 +45,12 @@ Providers: **Anthropic Claude** (default model `claude-opus-5-5`; Sonnet 5.5 / H
 
 **API keys are not stored in the database or the web folder.** They go to `secrets.php` (mode 0600) in a private folder: `private_dir` in `config/config.php` if set, otherwise `~/zavi-private-<id>` in your hosting account's home directory (above `public_html` on cPanel). If neither is writable the store falls back to `storage/private` with `.htaccess` protection and shows a warning. Keys are never echoed back (only the last 4 characters).
 
+## 3b. Claude Desktop (MCP) — use your Claude subscription instead of an API key
+
+`api.php` + the `claude-mcp/` folder let **Claude Desktop** create and manage products directly: put photos in `Documents\ZAVI_Store\inbox`, then tell Claude *"make a product from the lawn-suit photos: Premium Embroidered Lawn 3-Piece Suit"*. Claude looks at the photos, writes every section and saves a draft; it asks you for price, sizes, colours and stock, and publishes only when you say so. It can also list orders and update their status (with your OK).
+
+Setup: Admin → Settings → **Claude Desktop (MCP)** → *Create connection token*, then on your PC run `claude-mcp/install.bat` and paste the store address + token. Requires HTTPS. The token is stored only as a hash and can be revoked any time. Full guide (Roman Urdu + English): `claude-mcp/README.md`. The same safety rules as the web AI are enforced by `api.php`.
+
 ## 4. Customers, guest checkout and tracking
 
 - Accounts are **optional**. Register with name, mobile, email and password; sign in with **email or mobile number**. Passwords use `password_hash()`; accounts lock for 15 minutes after 6 wrong passwords; logins and resets are rate-limited.

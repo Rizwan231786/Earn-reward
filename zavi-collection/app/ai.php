@@ -255,7 +255,7 @@ function ai_generate($title, array $imagePaths, $scope = 'all', array $current =
 }
 
 /** Enforces the accuracy rules on whatever the model returned. */
-function ai_sanitize(array $r, $scope, $sawImages) {
+function ai_sanitize(array $r, $scope, $sawImages, $confirmedFabric = '') {
     $out = []; $notes = [];
     $str = function ($v, $max) { return is_string($v) ? mb_substr(trim(preg_replace('/[ \t]+/', ' ', str_replace("\r", '', $v))), 0, $max) : ''; };
     $list = function ($v, $n, $max) use ($str) { $o = []; foreach (is_array($v) ? $v : [] as $x) { $x = rtrim($str($x, $max), '.'); if ($x !== '' && !in_array($x, $o, true)) $o[] = $x; } return array_slice($o, 0, $n); };
@@ -290,7 +290,7 @@ function ai_sanitize(array $r, $scope, $sawImages) {
         $fab = $str($r['fabric'] ?? '', 200); $conf = $r['fabric_confidence'] ?? 'unknown';
         if ($fab !== '' && (preg_match('/\d/', $fab) || $conf !== 'stated_in_title')) { $notes['fabric'] = 'Fabric looks like "' . trim(preg_replace('/[\d%\/]+/', '', $fab)) . '" — please confirm the actual fabric.'; $fab = ''; }
         $out['fabric'] = $fab; $out['fabric_confidence'] = in_array($conf, ['stated_in_title', 'visual_guess', 'unknown'], true) ? $conf : 'unknown';
-        if ($fab === '') $out['care'] = ''; // care advice without a confirmed fabric would be a guess
+        if ($fab === '' && trim((string)$confirmedFabric) === '') $out['care'] = ''; // care advice without a confirmed fabric would be a guess
         if (!$sawImages) { foreach (['color_info', 'design_details', 'embroidery_print'] as $k) $out[$k] = ''; $notes['noimg'] = 'The AI did not see the photos, so colour, design and embroidery details were left empty.'; }
         $out['image_observations'] = $sawImages ? $str($r['image_observations'] ?? '', 400) : 'No photos were provided to the model.';
     }

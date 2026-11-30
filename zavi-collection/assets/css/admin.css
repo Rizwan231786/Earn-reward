@@ -468,3 +468,4 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 }
 
 .pn-thumb-tools .btn{font-size:11px;padding:0 7px;font-weight:600}
+.token-box{display:inline-block;margin:6px 0;padding:8px 10px;background:#fff;border:1px solid var(--line2);border-radius:6px;font-size:13px;word-break:break-all;user-select:all}

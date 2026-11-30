@@ -11,7 +11,9 @@ DirectoryIndex index.php
   <IfModule mod_env.c>
     SetEnv CS_REWRITE 1
   </IfModule>
-  RewriteRule ^(config|app|install)(/|$) - [F,L]
+  # pass the Authorization header to PHP (needed by api.php on CGI/FastCGI hosts)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  RewriteRule ^(config|app|install|claude-mcp|tests|docs)(/|$) - [F,L]
   RewriteRule ^product/([a-z0-9-]+)/?$      index.php?route=product&slug=$1 [QSA,L]
   RewriteRule ^collections/([a-z0-9-]+)/?$  index.php?route=category&slug=$1 [QSA,L]
   RewriteRule ^pages/([a-z0-9-]+)/?$        index.php?route=page&slug=$1 [QSA,L]
