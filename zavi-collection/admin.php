@@ -582,7 +582,7 @@ function admin_shell_start($title, $bare = false) {
       <a href="<?= e(route('home')) ?>" target="_blank" rel="noopener"><?= admin_icon('store') ?><span>View store</span></a>
     </nav>
     <div class="side-foot">
-      <a href="<?= e(admin_url(['p' => 'account'])) ?>" class="me"><span class="avatar"><?= e(mb_strtoupper(mb_substr($admin['name'], 0, 1))) ?></span><span><strong><?= e($admin['name']) ?></strong><small><?= $isOwner ? 'Owner' : 'Staff' ?></small></span></a>
+      <a href="<?= e(admin_url(['p' => 'account'])) ?>" class="me"><span class="avatar"><?= e(mb_strtoupper(mb_substr($admin['name'], 0, 1))) ?></span><span><strong><?= e($admin['name']) ?></strong><span class="role-badge"><?= $isOwner ? 'Main Admin' : 'Staff' ?></span></span></a>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="logout"><button class="icon-btn" title="Sign out" aria-label="Sign out"><?= admin_icon('logout') ?></button></form>
     </div>
   </aside>
