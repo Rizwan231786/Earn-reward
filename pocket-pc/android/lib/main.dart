@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/app_settings.dart';
 import 'core/api_client.dart';
 import 'core/config.dart';
 import 'core/token_store.dart';
@@ -11,6 +12,8 @@ Future<void> main() async {
   AppConfig.assertSecure();
   final api = ApiClient(baseUrl: AppConfig.apiBaseUrl, tokens: SecureTokenStore());
   final auth = AuthController(api);
-  runApp(PocketPcApp(auth: auth));
+  final settings = AppSettings();
+  runApp(PocketPcApp(auth: auth, settings: settings));
+  await settings.load();
   await auth.bootstrap();
 }

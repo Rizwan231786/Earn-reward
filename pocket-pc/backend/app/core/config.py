@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Number of reverse proxies (nginx) in front of the API whose X-Forwarded-For we trust
     trusted_proxy_count: int = 0
 
+    # Optional: serve the admin SPA from the API in development
+    admin_panel_dir: str = ""
+
     @model_validator(mode="after")
     def _validate(self) -> "Settings":
         if len(self.jwt_secret.encode()) < 32:

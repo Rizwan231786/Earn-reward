@@ -8,15 +8,17 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
 
-## Current status (Phase 1 complete)
+## Current status (Phases 1–2 complete)
 
 | Area | State |
 |---|---|
 | Backend auth (Argon2id, JWT, refresh rotation + reuse detection, lockout, rate limits, audit) | Working, 20 tests on real PostgreSQL + Redis |
 | PostgreSQL schema (19 tables) + Alembic migration | Working (upgrade/downgrade/`alembic check` verified) |
-| Flutter app: splash, onboarding, register, login, home with live plans | Working, 8 tests, `flutter analyze` clean |
+| Account, usage, PC-status, support and admin APIs (RBAC, audit) | Working, 38 backend tests total |
+| Admin panel (`admin-panel/`) | Working; Playwright E2E in `tests/e2e/` |
+| Flutter app: auth, dashboard, My PC, usage, plans, profile, settings, support, notifications | Working, 14 tests, `flutter analyze` clean |
 | Docker Compose (postgres, redis, api, worker, guacd, nginx) | Config validated; image build not verified in CI sandbox (Docker Hub rate limit) |
-| Cloud PC provisioning / remote desktop | **Not yet built** (Phases 3–4). The app shows no START PC button until it is real. |
+| Cloud PC provisioning / remote desktop | **Not yet built** (Phases 3–4). START PC is shown disabled with the server's reason until a real provider is registered. |
 
 ## Run the backend locally
 
@@ -77,4 +79,22 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | PUT/GET | `/api/v1/me/devices` | device capabilities → recommended stream mode |
 | GET | `/api/v1/plans` | public plan catalogue (configurable in DB) |
 
+| GET | `/api/v1/me/subscription`, `/me/usage`, `/me/usage/daily`, `/me/sessions` | plan, allowance, history |
+| GET/POST | `/api/v1/me/notifications`, `/me/notifications/{id}/read`, `/read-all` | |
+| GET/POST | `/api/v1/me/support` | support tickets |
+| GET | `/api/v1/pc/status` | dashboard state; never invents a machine |
+| * | `/api/v1/admin/*` | stats, users, instances, sessions, plans, settings, provider-credentials, reports/usage, support, audit (role-protected) |
+
 Interactive docs at `/docs` outside production.
+
+## Admin panel
+
+Served by Nginx at `/admin/`. In development the API can serve it too: set `ADMIN_PANEL_DIR=../admin-panel`
+and open `http://localhost:8000/admin/`. Roles: `support`, `finance`, `admin`, `superadmin`.
+
+E2E test (needs a running backend with an admin and a normal user):
+
+```bash
+ADMIN_URL=http://localhost:8000/admin/ ADMIN_EMAIL=… ADMIN_PASSWORD=… USER_EMAIL=… USER_PASSWORD=… \
+  node tests/e2e/admin_panel.e2e.js
+```

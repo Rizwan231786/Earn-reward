@@ -43,6 +43,10 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
 
 
 async def register(db: AsyncSession, *, email: str, password: str, display_name: str, request: Request | None) -> User:
+    from app.services import settings_service
+
+    if not await settings_service.get(db, "registration_enabled"):
+        raise Forbidden("New registrations are temporarily closed", code="registration_closed")
     if await get_user_by_email(db, email):
         raise Conflict("An account with this email already exists", code="email_taken")
     user = User(email=email.lower(), password_hash=hash_password(password))

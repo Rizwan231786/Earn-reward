@@ -53,3 +53,53 @@ Google Play Console service account (Phase 6), domain + TLS cert and upload keys
 
 ### Remaining work
 Phases 2–7 per `DEVELOPMENT_ROADMAP.md`.
+
+## Phase 2 — Product surfaces & admin panel (2026-12-01)
+
+### Files created
+* Backend: `app/api/v1/{account,pc,admin}.py`, `app/schemas/account.py`, `app/services/{usage,settings_service}.py`,
+  `app/cloud/registry.py`, `alembic/versions/20261201_0002_support_tickets.py`, `tests/{test_account,test_admin}.py`
+* Admin panel: `admin-panel/{index.html,app.css,app.js}`; `tests/e2e/admin_panel.e2e.js`
+* Android: `lib/core/{device_service,app_settings,async_view,format}.dart`,
+  `lib/features/{dashboard,mypc,usage,plans,profile,settings,support,shell}/…`,
+  `android/app/src/main/kotlin/com/pocketpc/app/DeviceCapabilities.kt`, `test/{fake_backend,dashboard_test}.dart`
+
+### Files modified
+`app/main.py`, `app/core/config.py` (`ADMIN_PANEL_DIR`), `app/models/{__init__,system}.py` (SupportTicket),
+`app/services/auth_service.py` (registration switch), `tests/conftest.py`; Android `app.dart`, `main.dart`,
+`auth_controller.dart`, `models.dart`, `MainActivity.kt`, `test/auth_flow_test.dart`; README, roadmap.
+`lib/features/home/home_screen.dart` was replaced by the dashboard shell.
+
+### Functionality implemented
+* Usage accounting from metered `usage_records` against plan daily/monthly caps; daily history; session history.
+* `/pc/status` returns only persisted state and an explicit reason when START is unavailable
+  (maintenance, provisioning switched off, licensing not acknowledged, no provider registered, no plan, quota used).
+* DB-backed system settings with validation (provisioning switch, maintenance, registration switch, capacity cap,
+  boot timeout, support email, budget alert).
+* Admin API with role hierarchy (support / finance / admin / superadmin), self-action protection, session
+  revocation on suspend and role change, plan assignment with user notification, plan CRUD with
+  "keep one active free plan" guard, Fernet-encrypted provider credentials whose values are never returned or audited,
+  usage & cost report, support replies delivered as in-app notifications, filterable audit log.
+* Admin panel: login (admin role required), dashboard, users (search, detail, suspend/reactivate, change plan,
+  grant role), cloud PCs, sessions, plans editor, usage & cost, support inbox, settings, provider credentials, audit.
+* Android: bottom-tab shell; dashboard with real status, startup progress, plan specs, minutes left, session timer
+  (server-clock corrected), connection quality from measured API latency; My PC with instance and phone details;
+  usage chart and session list; plans with current plan; profile edit, password change, sign out everywhere;
+  settings (stream mode saved to account, re-detect phone, theme); support FAQ and tickets; notifications.
+* Native capability detection: RAM, cores, ABI, SDK, screen, hardware video decoders, network type and bandwidth.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest (real PostgreSQL + Redis) | **38 passed, 0 failed** |
+| `alembic check` after migration 0002 | no drift |
+| Admin panel Playwright E2E against live API | **passed** (non-admin refused, all 10 pages render, search, settings save → audit, session restore) |
+| `flutter analyze` | no issues |
+| Flutter tests | **14 passed, 0 failed** (found and fixed a real overflow in the support form on phone-width screens) |
+| Kotlin `DeviceCapabilities.kt` compile | **not verified** — Android SDK unavailable in this sandbox |
+
+### External prerequisites
+None new. Google Play Billing (Phase 6) is required before upgrades can be purchased in the app.
+
+### Remaining work
+Phase 3: provider interface, labelled dev provider, Azure adapter, Celery orchestration for START/STOP/RESTART.

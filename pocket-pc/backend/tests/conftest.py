@@ -81,3 +81,40 @@ async def register(client, email="alice@example.com", password=STRONG_PASSWORD, 
 
 def auth(tokens: dict) -> dict:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+async def make_admin(client, role="superadmin", email="admin@example.com"):
+    """Register a user and grant an admin role directly in the database."""
+    from sqlalchemy import select
+
+    from app.models import AdminUser, User
+
+    data = await register(client, email=email, name=role.title())
+    async with get_sessionmaker()() as db:
+        uid = (await db.execute(select(User.id).where(User.email == email))).scalar_one()
+        db.add(AdminUser(user_id=uid, role=role))
+        await db.commit()
+    return data
+
+
+async def add_usage(user_email: str, seconds: int, days_ago: int = 0, cost: str | None = None):
+    """Insert a finished session with a metered usage record (what Phase 3/6 metering writes)."""
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from sqlalchemy import select
+
+    from app.models import PcSession, Subscription, UsageRecord, User
+
+    async with get_sessionmaker()() as db:
+        user = (await db.execute(select(User).where(User.email == user_email))).scalar_one()
+        sub = (await db.execute(select(Subscription).where(Subscription.user_id == user.id,
+                                                           Subscription.status == "active"))).scalar_one()
+        day = datetime.now(UTC) - timedelta(days=days_ago)
+        s = PcSession(user_id=user.id, plan_id=sub.plan_id, state="stopped", requested_at=day, ended_at=day,
+                      billable_seconds=seconds, stop_reason="user")
+        db.add(s)
+        await db.flush()
+        db.add(UsageRecord(user_id=user.id, session_id=s.id, usage_date=day.date(), seconds=seconds,
+                           cost_estimate=Decimal(cost) if cost else None))
+        await db.commit()

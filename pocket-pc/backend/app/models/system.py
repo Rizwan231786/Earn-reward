@@ -51,3 +51,19 @@ class SystemSetting(Timestamps, Base):
     value: Mapped[dict | list | str | int | float | bool | None] = mapped_column(JSONB)
     description: Mapped[str | None] = mapped_column(String(255))
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class SupportTicket(UUIDPk, Timestamps, Base):
+    __tablename__ = "support_tickets"
+    __table_args__ = (
+        Index("ix_support_tickets_status", "status", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    subject: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(String(4000), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open", server_default="open")
+    device_info: Mapped[dict | None] = mapped_column(JSONB)
+    admin_reply: Mapped[str | None] = mapped_column(String(4000))
+    replied_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))

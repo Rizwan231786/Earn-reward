@@ -17,7 +17,16 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Backend test suite against real PostgreSQL + Redis | ✅ |
 
 ## Phase 2 — Product surfaces
-Dashboard (START PC, status, progress, specs, remaining minutes, session timer, connection quality, stop/restart), My PC, Plans, Usage History, Profile, Settings, Support; admin API + admin panel (analytics, users, PCs, sessions, plans, settings, audit). ⬜
+| Item | Status |
+|---|---|
+| Account APIs: subscription, usage summary & daily history, session history, notifications, support tickets | ✅ |
+| `/pc/status`: honest availability (maintenance, provisioning switch, licensing gate, provider registry, quota) | ✅ |
+| Runtime system settings (DB-backed, validated, audited) | ✅ |
+| Admin API with RBAC: stats, users (search/detail/suspend/plan/role), PCs, sessions, plans CRUD, settings, encrypted provider credentials, usage & cost report, support replies, audit log | ✅ |
+| Admin panel SPA (no build step, CSP-safe) + Playwright E2E | ✅ |
+| Android: tab shell, Dashboard (status, progress, specs, remaining minutes, session timer, measured connection quality), My PC, Usage History, Plans, Profile, Settings (stream mode, theme), Support, Notifications | ✅ |
+| Android native device capability detection (Kotlin MethodChannel) | ✅ written, 🔒 not compiled here (no Android SDK in sandbox) |
+| START / STOP / RESTART actions | ⬜ Phase 3 — the button is shown disabled with the server's reason until a real provider exists |
 
 ## Phase 3 — Cloud provisioning
 Provider interface, labelled dev provider, Azure adapter (ARM REST via `azure-mgmt-compute`), Celery orchestration (create/start/boot-wait/readiness/stop/deallocate), retries, timeouts, cleanup; licensing gate. ⬜ / 🔒 Azure subscription + service principal + SPLA RDS SALs

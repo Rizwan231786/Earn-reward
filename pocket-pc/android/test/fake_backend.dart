@@ -1,0 +1,94 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// In-memory stand-in for the Pocket PC API, following the backend's JSON contract
+/// (verified separately by the backend pytest suite). Records requests for assertions.
+class FakeBackend {
+  final requests = <http.Request>[];
+  Map<String, dynamic>? activeSession;
+  bool provisioningAvailable = false;
+  String? unavailableReason = 'provisioning_disabled';
+  int todaySeconds = 0;
+  String performanceMode = 'auto';
+  final tickets = <Map<String, dynamic>>[];
+
+  static final plan = {
+    'id': 'p1', 'code': 'free', 'name': 'Free', 'description': 'Try it', 'is_free': true, 'price_amount': '0.00',
+    'currency': 'USD', 'billing_period': 'none', 'google_play_product_id': null, 'vcpus': 2, 'ram_mb': 4096,
+    'storage_gb': 5, 'daily_minutes': 30, 'monthly_minutes': 600, 'max_session_minutes': 30,
+    'idle_timeout_minutes': 5, 'queue_priority': 0, 'features': ['Standard queue'],
+  };
+
+  Map<String, dynamic> get user => {
+        'id': '00000000-0000-0000-0000-000000000001',
+        'email': 'alice@example.com',
+        'status': 'active',
+        'email_verified': false,
+        'created_at': '2026-12-01T00:00:00Z',
+        'profile': {'display_name': 'Alice', 'country': null, 'avatar_url': null, 'performance_mode': performanceMode, 'marketing_opt_in': false},
+        'admin_role': null,
+      };
+
+  Map<String, dynamic> get usage => {
+        'today_seconds': todaySeconds, 'month_seconds': todaySeconds, 'daily_limit_minutes': 30,
+        'monthly_limit_minutes': 600, 'remaining_today_minutes': 30 - todaySeconds ~/ 60,
+        'remaining_month_minutes': 600 - todaySeconds ~/ 60, 'remaining_minutes': 30 - todaySeconds ~/ 60,
+        'resets_at': '2026-12-02T00:00:00Z',
+      };
+
+  http.Response _json(int code, Object? body) =>
+      http.Response(jsonEncode(body), code, headers: {'content-type': 'application/json'});
+
+  bool called(String method, String path) => requests.any((r) => r.method == method && r.url.path == path);
+
+  late final client = MockClient((req) async {
+    requests.add(req);
+    final p = req.url.path;
+    final body = req.body.isEmpty ? null : jsonDecode(req.body);
+    switch ((req.method, p)) {
+      case ('POST', '/api/v1/auth/login'):
+        if (body['password'] != 'Correct-Horse-9') {
+          return _json(401, {'error': {'code': 'invalid_credentials', 'message': 'Incorrect email or password'}});
+        }
+        return _json(200, {'user': user, 'tokens': {'access_token': 'a', 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 900}});
+      case ('GET', '/api/v1/me'):
+        return _json(200, user);
+      case ('PATCH', '/api/v1/me/profile'):
+        performanceMode = (body['performance_mode'] ?? performanceMode) as String;
+        return _json(200, user);
+      case ('PUT', '/api/v1/me/devices'):
+        return _json(200, {...body, 'id': 'd1', 'recommended_mode': 'balanced', 'last_seen_at': null});
+      case ('GET', '/health'):
+        return _json(200, {'status': 'ok'});
+      case ('GET', '/api/v1/plans'):
+        return _json(200, [plan]);
+      case ('GET', '/api/v1/me/subscription'):
+        return _json(200, {'id': 's1', 'status': 'active', 'source': 'system', 'current_period_start': '2026-12-01T00:00:00Z',
+          'current_period_end': null, 'cancel_at_period_end': false, 'plan': plan});
+      case ('GET', '/api/v1/me/usage'):
+        return _json(200, usage);
+      case ('GET', '/api/v1/me/usage/daily'):
+        return _json(200, List.generate(14, (i) => {'date': '2026-11-${(18 + i).toString().padLeft(2, '0')}', 'seconds': i == 13 ? todaySeconds : 0}));
+      case ('GET', '/api/v1/me/sessions'):
+        return _json(200, {'items': [], 'total': 0, 'limit': 50, 'offset': 0});
+      case ('GET', '/api/v1/pc/status'):
+        return _json(200, {
+          'provisioning_available': provisioningAvailable, 'unavailable_reason': unavailableReason,
+          'maintenance_message': null, 'instance': null, 'active_session': activeSession, 'plan': plan,
+          'usage': usage, 'server_time': DateTime.now().toUtc().toIso8601String(),
+        });
+      case ('GET', '/api/v1/me/notifications'):
+        return _json(200, []);
+      case ('GET', '/api/v1/me/support'):
+        return _json(200, tickets);
+      case ('POST', '/api/v1/me/support'):
+        final t = {...body as Map<String, dynamic>, 'id': 't${tickets.length}', 'created_at': '2026-12-01T10:00:00Z',
+          'status': 'open', 'admin_reply': null};
+        tickets.add(t);
+        return _json(201, t);
+    }
+    return _json(404, {'error': {'code': 'not_found', 'message': 'No route $p'}});
+  });
+}
