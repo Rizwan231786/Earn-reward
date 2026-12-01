@@ -172,6 +172,7 @@ async def get_user(user_id: uuid.UUID, _: User = Depends(support_up), db: AsyncS
         "instance": InstanceOut.model_validate(inst) if inst else None,
         "recent_sessions": [SessionOut.model_validate(s) for s in sessions],
         "usage": summary.__dict__,
+        "files_used_bytes": __import__("app.services.files", fromlist=["usage_bytes"]).usage_bytes(u.id),
     }
 
 

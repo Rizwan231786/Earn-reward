@@ -204,3 +204,39 @@ the meter).
 ### Remaining work
 Phase 5: file manager — upload/download between phone and the PC's persistent `P:` drive (Guacamole RDP drive
 redirection + REST), quotas.
+
+## Phase 5 — File manager & persistent storage (2026-12-01)
+
+### Design
+Each user has an isolated folder `FILES_ROOT/<user_id>` ("Pocket PC Files"). The phone uses it over REST at any time,
+even when the PC is off. While the remote desktop is open, guacd redirects the same folder into Windows as the
+**"Pocket PC"** drive, so files move between phone and PC without the VM needing its own internet access. Its size
+counts against the plan's `storage_gb` (or the subscription's override). The VM's own disks (C: and the persistent `P:`
+data disk) are separate and survive every stop.
+
+### Files created
+`backend/app/services/files.py`, `backend/app/api/v1/files.py`, `backend/tests/test_files.py`,
+`android/lib/features/files/{files_controller,files_screen}.dart`, `android/test/files_test.dart`, `tests/e2e/files_drive.e2e.js`
+
+### Files modified
+`app/api/v1/desktop.py` (drive redirection; guacd in-stream transfers disabled), `app/core/config.py` (`FILES_ROOT`),
+`app/services/settings_service.py` (`max_upload_mb`), `app/api/v1/admin.py` + admin panel (storage usage),
+`app/main.py`; Android `api_client.dart` (streamed upload/download), `home_shell.dart` (Files tab), `pubspec.yaml`
+(file_picker, path_provider, share_plus), `test/fake_backend.dart`; `docker-compose.yml` (shared `userfiles` volume,
+guacd user/HOME), `backend/Dockerfile` (volume ownership).
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest | **96 passed, 0 failed** (path-attack cases, user isolation, symlink refusal, quota and size limits during streaming, partial-upload cleanup, Range, index reconciliation, drive params) |
+| Real E2E: REST upload → read inside the remote session from the redirected drive → write a file in the session → appears in the REST listing and downloads intact | **passed** with Ubuntu guacd 1.3 and with the **production `guacamole/guacd:1.5.5` image** running as uid 10001 |
+| Streaming E2E re-run on guacd 1.5.5 | **passed** |
+| Admin panel E2E | **passed** |
+| `flutter analyze` / `flutter test` | no issues / **27 passed** |
+
+Found by testing the production guacd image: run as a non-default uid, FreeRDP has no writable home and RDP security
+negotiation fails. Fixed in compose with `HOME=/tmp`. The shared volume is pre-owned by uid 10001 in the API image.
+
+### Remaining work
+Phase 6: Google Play Billing verification and subscription lifecycle, cost monitoring and budget alerts, resource-metric
+views, automatic cleanup of long-unused machines.

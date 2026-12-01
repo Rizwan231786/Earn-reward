@@ -42,6 +42,7 @@ DEFINITIONS: dict[str, SettingDef] = {
     "max_concurrent_instances": SettingDef(20, "Global cap on simultaneously running cloud PCs.", _int_range(0, 100000)),
     "boot_timeout_minutes": SettingDef(15, "Fail a start if Windows is not ready within this time.", _int_range(3, 60)),
     "support_email": SettingDef("", "Support email shown in the app.", _str(200)),
+    "max_upload_mb": SettingDef(2048, "Largest single file a user may upload (MB).", _int_range(1, 51200)),
     "monthly_budget_usd": SettingDef(0, "Alert threshold for estimated monthly cloud spend (0 = off).", _int_range(0, 10_000_000)),
 }
 

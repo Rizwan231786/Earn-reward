@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import account, admin, agent, auth, desktop, health, me, pc, plans
+from app.api.v1 import account, admin, agent, auth, desktop, files, health, me, pc, plans
 from app.core.config import get_settings
 from app.core.errors import install_handlers
 from app.core.rate_limit import close_redis
@@ -67,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix=api)
     app.include_router(agent.router, prefix=api)
     app.include_router(desktop.router, prefix=api)
+    app.include_router(files.router, prefix=api)
 
     # Development convenience: serve the admin SPA from the API (nginx serves it in production).
     if s.admin_panel_dir and s.environment != "production":

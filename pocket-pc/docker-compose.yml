@@ -17,6 +17,7 @@ x-api-env: &api-env
   GUACD_PORT: "4822"
   AGENT_API_BASE_URL: ${AGENT_API_BASE_URL:-}
   GATEWAY_CIDR: ${GATEWAY_CIDR:-10.20.1.0/24}
+  FILES_ROOT: /data/files
 
 services:
   postgres:
@@ -50,6 +51,7 @@ services:
     environment:
       <<: *api-env
       RUN_MIGRATIONS: "1"
+    volumes: [userfiles:/data/files]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -73,6 +75,12 @@ services:
   guacd:
     image: guacamole/guacd:1.5.5
     restart: unless-stopped
+    # Same uid as the API so both can read/write users' "Pocket PC Files" (RDP drive redirection).
+    # FreeRDP needs a writable HOME or RDP security negotiation fails.
+    user: "10001:10001"
+    environment:
+      HOME: /tmp
+    volumes: [userfiles:/data/files]
     networks: [backend]
 
   nginx:
@@ -89,6 +97,7 @@ services:
 volumes:
   pgdata:
   redisdata:
+  userfiles:   # per-user file storage; back up like the database
 
 networks:
   backend:

@@ -109,9 +109,16 @@ async def _load_target(claims: dict) -> tuple[RdpParams, str] | None:
             return None
         creds = crypto.decrypt_json(inst.rdp_credentials_enc)
         depth = PROFILES[claims["mode"]].color_depth
+        from app.services.files import user_root
+
+        # The user's Pocket PC Files folder appears inside Windows as a drive named "Pocket PC".
+        # Transfers go through the file manager API (quota-checked, recorded); guacd's own in-stream
+        # upload/download is disabled.
+        drive = {"enable-drive": "true", "drive-name": "Pocket PC", "drive-path": str(user_root(session.user_id)),
+                 "create-drive-path": "true", "disable-download": "true", "disable-upload": "true"}
         return RdpParams(hostname=inst.private_ip, port=s.rdp_port, username=creds["username"], password=creds["password"],
                          width=claims["width"], height=claims["height"], dpi=claims["dpi"], color_depth=depth,
-                         security=s.rdp_security), claims["session_id"]
+                         security=s.rdp_security, extra=drive), claims["session_id"]
 
 
 TUNNEL_KEY_TTL = 30  # seconds; refreshed by the watchdog, so a crashed server's tunnels expire quickly

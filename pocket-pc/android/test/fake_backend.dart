@@ -14,6 +14,21 @@ class FakeBackend {
   String performanceMode = 'auto';
   final tickets = <Map<String, dynamic>>[];
   final tokenRequests = <Map<String, dynamic>>[];
+  /// In-memory "Pocket PC Files": path -> bytes (null = folder).
+  final files = <String, List<int>?>{};
+  int quotaBytes = 5 * 1024 * 1024 * 1024;
+
+  List<Map<String, dynamic>> _listing(String dir) {
+    final prefix = dir == '/' ? '/' : '$dir/';
+    return [
+      for (final e in files.entries)
+        if (e.key.startsWith(prefix) && !e.key.substring(prefix.length).contains('/'))
+          {'name': e.key.substring(prefix.length), 'path': e.key, 'is_dir': e.value == null, 'size': e.value?.length ?? 0,
+            'modified': '2026-12-01T10:00:00Z', 'content_type': e.value == null ? null : 'text/plain'}
+    ];
+  }
+
+  int get usedBytes => files.values.fold(0, (a, v) => a + (v?.length ?? 0));
   String? desktopTokenError;
 
   static final plan = {
@@ -51,9 +66,44 @@ class FakeBackend {
 
   bool called(String method, String path) => requests.any((r) => r.method == method && r.url.path == path);
 
-  late final client = MockClient((req) async {
+  late final client = MockClient.streaming((req, bodyStream) async {
+    final bytes = await bodyStream.expand((c) => c).toList();
+    final r = http.Request(req.method, req.url)..headers.addAll(req.headers)..bodyBytes = bytes;
+    final res = await _handle(r);
+    return http.StreamedResponse(Stream.value(res.bodyBytes), res.statusCode, headers: res.headers,
+        contentLength: res.bodyBytes.length);
+  });
+
+  Future<http.Response> _handle(http.Request req) async {
     requests.add(req);
     final p = req.url.path;
+    final q = req.url.queryParameters;
+    switch ((req.method, p)) {
+      case ('GET', '/api/v1/files'):
+        return _json(200, {'path': q['path'] ?? '/', 'entries': _listing(q['path'] ?? '/'),
+          'usage': {'used_bytes': usedBytes, 'quota_bytes': quotaBytes}});
+      case ('PUT', '/api/v1/files/content'):
+        if (files.containsKey(q['path'])) return _json(409, {'error': {'code': 'exists', 'message': 'exists'}});
+        files[q['path']!] = req.bodyBytes;
+        return _json(201, {'name': q['path']!.split('/').last, 'path': q['path'], 'is_dir': false, 'size': req.bodyBytes.length,
+          'modified': '2026-12-01T10:00:00Z', 'content_type': 'text/plain'});
+      case ('GET', '/api/v1/files/content'):
+        final data = files[q['path']];
+        if (data == null) return _json(404, {'error': {'code': 'not_found', 'message': 'File not found'}});
+        return http.Response.bytes(data, 200);
+      case ('POST', '/api/v1/files/folder'):
+        final path = (jsonDecode(req.body) as Map)['path'] as String;
+        files[path] = null;
+        return _json(201, {'name': path.split('/').last, 'path': path, 'is_dir': true, 'size': 0, 'modified': '2026-12-01T10:00:00Z', 'content_type': null});
+      case ('POST', '/api/v1/files/move'):
+        final b = jsonDecode(req.body) as Map;
+        final moved = files.remove(b['from_path']);
+        files[b['to_path'] as String] = moved;
+        return _json(200, {'name': (b['to_path'] as String).split('/').last, 'path': b['to_path'], 'is_dir': moved == null, 'size': moved?.length ?? 0, 'modified': '2026-12-01T10:00:00Z', 'content_type': null});
+      case ('DELETE', '/api/v1/files'):
+        files.removeWhere((k, _) => k == q['path'] || k.startsWith('${q['path']}/'));
+        return http.Response('', 204);
+    }
     final body = req.body.isEmpty ? null : jsonDecode(req.body);
     switch ((req.method, p)) {
       case ('POST', '/api/v1/auth/login'):
@@ -118,5 +168,5 @@ class FakeBackend {
         return _json(201, t);
     }
     return _json(404, {'error': {'code': 'not_found', 'message': 'No route $p'}});
-  });
+  }
 }

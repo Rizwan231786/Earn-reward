@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -110,6 +111,72 @@ class ApiClient {
       (err['message'] ?? 'Unexpected server error (${res.statusCode})').toString(),
       (err['details'] as List?) ?? const [],
     );
+  }
+
+  Future<Map<String, String>> _authHeaders() async {
+    final t = await tokens.read();
+    return {if (t != null) 'Authorization': 'Bearer ${t.accessToken}'};
+  }
+
+  /// Streams [data] as the raw request body (no buffering of the whole file in memory).
+  /// The caller should make an authenticated call first so the access token is fresh,
+  /// because a consumed stream cannot be replayed after a 401.
+  Future<dynamic> uploadStream(String path, Stream<List<int>> data, int length,
+      {void Function(int sent, int total)? onProgress}) async {
+    final req = http.StreamedRequest('PUT', _uri(path))
+      ..headers.addAll(await _authHeaders())
+      ..headers['Content-Type'] = 'application/octet-stream'
+      ..contentLength = length;
+    var sent = 0;
+    data.listen((chunk) {
+      sent += chunk.length;
+      req.sink.add(chunk);
+      onProgress?.call(sent, length);
+    }, onDone: req.sink.close, onError: (Object e) {
+      req.sink.addError(e);
+      req.sink.close();
+    }, cancelOnError: true);
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req));
+    } catch (_) {
+      throw ApiException(0, 'network', 'Upload interrupted. Check your connection and try again.');
+    }
+    return _decode(res);
+  }
+
+  /// Downloads to [dest] via a temporary file; refreshes the token once if needed.
+  Future<File> downloadToFile(String path, File dest, {void Function(int received, int? total)? onProgress, bool retried = false}) async {
+    final req = http.Request('GET', _uri(path))..headers.addAll(await _authHeaders());
+    http.StreamedResponse res;
+    try {
+      res = await _http.send(req);
+    } catch (_) {
+      throw ApiException(0, 'network', 'Download interrupted. Check your connection and try again.');
+    }
+    if (res.statusCode == 401 && !retried && await refresh()) {
+      return downloadToFile(path, dest, onProgress: onProgress, retried: true);
+    }
+    if (res.statusCode != 200) {
+      _decode(await http.Response.fromStream(res));
+    }
+    final tmp = File('${dest.path}.part');
+    await tmp.parent.create(recursive: true);
+    final sink = tmp.openWrite();
+    var received = 0;
+    try {
+      await for (final chunk in res.stream) {
+        received += chunk.length;
+        sink.add(chunk);
+        onProgress?.call(received, res.contentLength);
+      }
+      await sink.close();
+    } catch (_) {
+      await sink.close();
+      if (await tmp.exists()) await tmp.delete();
+      throw ApiException(0, 'network', 'Download interrupted. Check your connection and try again.');
+    }
+    return tmp.rename(dest.path);
   }
 
   /// Rotate the refresh token. Concurrent callers share one in-flight refresh.

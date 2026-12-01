@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     guacd_port: int = 4822
     rdp_security: str = "nla"  # Windows: nla. ("any" for non-Windows test hosts)
     desktop_token_ttl_seconds: int = 60
+    # Per-user "Pocket PC Files" storage, shared with guacd for RDP drive redirection
+    files_root: str = "./data/files"
     # Orchestration
     rdp_port: int = 3389
     # Probe RDP over TCP from the worker (worker must sit on the gateway network / VNet)

@@ -8,7 +8,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
 
-## Current status (Phases 1–4 complete)
+## Current status (Phases 1–5 complete)
 
 | Area | State |
 |---|---|
@@ -19,6 +19,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 | Flutter app: auth, dashboard, My PC, usage, plans, profile, settings, support, notifications | Working, 14 tests, `flutter analyze` clean |
 | Docker Compose (postgres, redis, api, worker, guacd, nginx) | Config validated; image build not verified in CI sandbox (Docker Hub rate limit) |
 | Cloud PC provisioning (START / STOP / RESTART, queue, metering, quotas) | Working with the labelled dev provider (67 backend tests + real Celery E2E). Azure adapter tested against a fake ARM; needs your Azure subscription — see [`docs/AZURE_SETUP.md`](docs/AZURE_SETUP.md) |
+| File manager + "Pocket PC" drive inside Windows (RDP drive redirection) | Working: 23 backend file tests; real E2E phone→PC→phone through guacd 1.5.5 |
 | Remote desktop streaming (guacd + WebSocket tunnel + Android desktop view) | Working: real-browser E2E streams a real RDP session (keyboard, clipboard both ways) — see `docs/e2e-desktop-stream.png` |
 
 ## Run the backend locally
@@ -110,6 +111,7 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | GET | `/api/v1/pc/status` | dashboard state; never invents a machine |
 | POST | `/api/v1/pc/start`, `/pc/stop`, `/pc/restart` | queue / stop / restart the user's cloud PC (202, async) |
 | POST | `/api/v1/agent/heartbeat` | Windows guest agent (per-VM token) |
+| GET/PUT/DELETE | `/api/v1/files`, `/files/content`, `/files/folder`, `/files/move`, `/files/transfers` | user's Pocket PC Files (quota-enforced, Range downloads) |
 | POST | `/api/v1/desktop/token` | one-time (60 s) remote desktop token for the user's ready PC |
 | WS | `/api/v1/desktop/tunnel?token=` | Guacamole tunnel (subprotocol `guacamole`) to guacd → RDP |
 | * | `/api/v1/admin/*` | stats, users, instances, sessions, plans, settings, provider-credentials, reports/usage, support, audit (role-protected) |

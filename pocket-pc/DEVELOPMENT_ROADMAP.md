@@ -52,7 +52,14 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | WebView on a real Android device | 🔒 needs Android SDK / device |
 
 ## Phase 5 — Files
-Per-user storage, upload/download via Guacamole drive redirection + REST, file manager screen, quotas. ⬜
+| Item | Status |
+|---|---|
+| Per-user "Pocket PC Files" storage with strict path rules (Windows-valid names, no traversal, no symlinks) | ✅ |
+| REST: list, streaming upload (quota + max-size enforced while streaming, atomic rename), Range-capable download, folders, move/rename, delete, transfer history | ✅ |
+| `stored_files` index reconciled with disk (files saved from Windows show up), `file_transfers` records | ✅ |
+| RDP drive redirection: storage appears in Windows as the "Pocket PC" drive while connected | ✅ E2E with production guacd 1.5.5 image |
+| Android file manager tab: browse, upload (streamed, progress), download + open/share, new folder, rename, delete, usage bar | ✅ |
+| Admin: per-user storage usage | ✅ |
 
 ## Phase 6 — Billing & operations
 Google Play Billing verification, subscription lifecycle, usage enforcement, idle shutdown, cost monitoring, metrics ingestion from Windows agent. ⬜ / 🔒 Google Play Console + service account

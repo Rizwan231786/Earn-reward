@@ -257,7 +257,8 @@ async function showUser(id, container) {
     h('h2', {}, u.email),
     h('p', {}, chip(u.status, stateKind(u.status)), ' ', d.subscription ? `Plan: ${d.subscription.plan.name}` : 'No subscription',
       ' · Used today: ', Math.floor(d.usage.today_seconds / 60), ' min · Remaining: ',
-      d.usage.remaining_minutes === null ? 'no cap' : d.usage.remaining_minutes + ' min'),
+      d.usage.remaining_minutes === null ? 'no cap' : d.usage.remaining_minutes + ' min',
+      ' · Files: ', (d.files_used_bytes / 1048576).toFixed(1), ' MB'),
     h('p', {}, 'Cloud PC: ', d.instance ? `${d.instance.state} · ${d.instance.instance_size} · ${d.instance.region}` +
       (d.instance.is_simulated ? ' · DEV (not a real Windows PC)' : '') : 'none provisioned'),
     h('h2', {}, 'Recent sessions'),
