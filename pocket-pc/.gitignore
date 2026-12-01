@@ -1,0 +1,5 @@
+.env
+infrastructure/nginx/certs/*.pem
+*.jks
+*.keystore
+key.properties

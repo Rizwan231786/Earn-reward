@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Pocket PC Desktop</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+                 -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #display { position: relative; }
+    #display canvas { image-rendering: auto; }
+    /* Off-screen input that receives the Android soft keyboard. */
+    #ime { position: absolute; left: -1000px; top: 0; width: 10px; height: 10px; opacity: 0;
+           font-size: 16px; border: 0; padding: 0; caret-color: transparent; }
+  </style>
+  <script src="guacamole-common-1.5.0.min.js"></script>
+  <script src="desktop.js" defer></script>
+</head>
+<body>
+  <div id="stage"><div id="display"></div></div>
+  <textarea id="ime" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+</body>
+</html>

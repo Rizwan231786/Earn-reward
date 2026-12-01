@@ -1,0 +1,5 @@
+guacamole-common-1.5.0.min.js is Apache Guacamole's guacamole-common-js 1.5.0
+(https://www.npmjs.com/package/guacamole-common-js, integrity sha512-zxztif3G...rRgJg==),
+licensed under the Apache License 2.0 (GUACAMOLE-LICENSE.txt).
+Modification: the trailing CommonJS `module.exports=Guacamole;` was replaced with
+`window.Guacamole=Guacamole;` so the file can be loaded with a plain <script> tag.

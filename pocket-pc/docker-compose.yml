@@ -1,0 +1,111 @@
+# Pocket PC — local / single-host deployment.
+#   cp .env.example .env   # then fill in secrets
+#   docker compose up -d --build
+name: pocketpc
+
+x-api-env: &api-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pocketpc}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pocketpc}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+  CREDENTIALS_ENCRYPTION_KEYS: ${CREDENTIALS_ENCRYPTION_KEYS:?set CREDENTIALS_ENCRYPTION_KEYS}
+  CLOUD_PROVIDER: ${CLOUD_PROVIDER:-dev}
+  LICENSING_ACKNOWLEDGED: ${LICENSING_ACKNOWLEDGED:-false}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+  TRUSTED_PROXY_COUNT: "1"
+  GUACD_HOST: guacd
+  GUACD_PORT: "4822"
+  AGENT_API_BASE_URL: ${AGENT_API_BASE_URL:-}
+  GATEWAY_CIDR: ${GATEWAY_CIDR:-10.20.1.0/24}
+  FILES_ROOT: /data/files
+  PLAY_RTDN_SECRET: ${PLAY_RTDN_SECRET:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-Pocket PC <no-reply@example.com>}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pocketpc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-pocketpc}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pocketpc}"]
+      interval: 5s
+      retries: 10
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    networks: [backend]
+
+  api:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      RUN_MIGRATIONS: "1"
+    volumes: [userfiles:/data/files]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 10s
+      retries: 6
+    networks: [backend, frontend]
+
+  worker:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "--loglevel=INFO"]
+    environment: *api-env
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [backend]
+
+  # Apache Guacamole daemon (FreeRDP inside). Only reachable on the private backend network;
+  # it in turn must reach the Windows VMs over the provider VNet / VPN — never public RDP.
+  guacd:
+    image: guacamole/guacd:1.5.5
+    restart: unless-stopped
+    # Same uid as the API so both can read/write users' "Pocket PC Files" (RDP drive redirection).
+    # FreeRDP needs a writable HOME or RDP security negotiation fails.
+    user: "10001:10001"
+    environment:
+      HOME: /tmp
+    volumes: [userfiles:/data/files]
+    networks: [backend]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx/certs:/etc/nginx/certs:ro
+      - ./admin-panel:/usr/share/nginx/admin:ro
+    depends_on: [api]
+    networks: [frontend]
+
+volumes:
+  pgdata:
+  redisdata:
+  userfiles:   # per-user file storage; back up like the database
+
+networks:
+  backend:
+    internal: false
+  frontend:
