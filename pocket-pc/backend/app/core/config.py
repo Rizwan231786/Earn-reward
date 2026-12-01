@@ -1,0 +1,64 @@
+"""Application settings loaded from environment variables (never from source)."""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "Pocket PC API"
+    environment: Literal["development", "test", "staging", "production"] = "development"
+    debug: bool = False
+
+    database_url: str = "postgresql+asyncpg://pocketpc:pocketpc@localhost:5432/pocketpc"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # JWT
+    jwt_secret: str = Field(default="", description="HS256 signing secret, >= 32 bytes")
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = "pocket-pc"
+    access_token_ttl_seconds: int = 15 * 60
+    refresh_token_ttl_seconds: int = 30 * 24 * 3600
+
+    # Fernet key(s) for encrypting provider credentials; comma separated, first is primary.
+    credentials_encryption_keys: str = ""
+
+    # Rate limits ("<count>/<seconds>")
+    rate_limit_auth: str = "10/60"
+    rate_limit_default: str = "120/60"
+
+    cors_origins: str = ""
+
+    # Cloud
+    cloud_provider: Literal["dev", "azure"] = "dev"
+    licensing_acknowledged: bool = False
+
+    # Number of reverse proxies (nginx) in front of the API whose X-Forwarded-For we trust
+    trusted_proxy_count: int = 0
+
+    @model_validator(mode="after")
+    def _validate(self) -> "Settings":
+        if len(self.jwt_secret.encode()) < 32:
+            raise ValueError("JWT_SECRET must be set and at least 32 bytes long")
+        if not self.credentials_encryption_keys:
+            raise ValueError("CREDENTIALS_ENCRYPTION_KEYS must be set (Fernet key)")
+        if self.environment == "production":
+            if self.cloud_provider == "dev":
+                raise ValueError("The development cloud provider is forbidden in production")
+            if self.debug:
+                raise ValueError("DEBUG must be false in production")
+        return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,89 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/api_client.dart';
+import '../../core/models.dart';
+import '../../core/token_store.dart';
+
+enum AuthStatus { unknown, signedOut, signedIn }
+
+/// Owns the signed-in user and talks to the auth endpoints.
+class AuthController extends ChangeNotifier {
+  final ApiClient api;
+  AuthStatus status = AuthStatus.unknown;
+  User? user;
+  bool onboardingSeen = false;
+
+  AuthController(this.api) {
+    api.onSessionExpired = _expired;
+  }
+
+  void _expired() {
+    user = null;
+    status = AuthStatus.signedOut;
+    notifyListeners();
+  }
+
+  /// Restore a session at app start. Only marks signed-in if the backend confirms the token.
+  Future<void> bootstrap() async {
+    final prefs = await SharedPreferences.getInstance();
+    onboardingSeen = prefs.getBool('onboarding_seen') ?? false;
+    final t = await api.tokens.read();
+    if (t == null) {
+      status = AuthStatus.signedOut;
+    } else {
+      try {
+        user = User.fromJson(await api.get('/api/v1/me') as Map<String, dynamic>);
+        status = AuthStatus.signedIn;
+      } on ApiException catch (e) {
+        if (e.isNetwork) {
+          // Offline: keep the tokens but we cannot confirm the session yet.
+          status = AuthStatus.signedOut;
+        } else {
+          await api.tokens.clear();
+          status = AuthStatus.signedOut;
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> markOnboardingSeen() async {
+    onboardingSeen = true;
+    (await SharedPreferences.getInstance()).setBool('onboarding_seen', true);
+    notifyListeners();
+  }
+
+  Future<void> _storeAuth(Map<String, dynamic> data) async {
+    final t = data['tokens'] as Map<String, dynamic>;
+    await api.tokens.write(Tokens(t['access_token'] as String, t['refresh_token'] as String));
+    user = User.fromJson(data['user'] as Map<String, dynamic>);
+    status = AuthStatus.signedIn;
+    notifyListeners();
+  }
+
+  Future<void> login(String email, String password, {String? installationId}) async {
+    final data = await api.post('/api/v1/auth/login',
+        {'email': email.trim(), 'password': password, 'installation_id': installationId}, false);
+    await _storeAuth(data as Map<String, dynamic>);
+  }
+
+  Future<void> register(String name, String email, String password) async {
+    final data = await api.post('/api/v1/auth/register',
+        {'display_name': name.trim(), 'email': email.trim(), 'password': password, 'accept_terms': true}, false);
+    await _storeAuth(data as Map<String, dynamic>);
+  }
+
+  Future<void> logout() async {
+    final t = await api.tokens.read();
+    if (t != null) {
+      try {
+        await api.post('/api/v1/auth/logout', {'refresh_token': t.refreshToken});
+      } on ApiException {
+        // Server unreachable: still sign out locally.
+      }
+    }
+    await api.tokens.clear();
+    _expired();
+  }
+}
