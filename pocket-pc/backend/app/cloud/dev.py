@@ -78,6 +78,13 @@ class DevProvider(CloudProvider):
             await self._put(ref.resource_id, d)
         return PowerState(d["state"])
 
+    def fixed_credentials(self) -> tuple[str, str] | None:
+        """When pointed at a real RDP host you own, use its configured account instead of rotating a password."""
+        s = get_settings()
+        if self.rdp_host and s.dev_rdp_username and s.dev_rdp_password:
+            return s.dev_rdp_username, s.dev_rdp_password
+        return None
+
     async def get_private_ip(self, ref: InstanceRef) -> str | None:
         return self.rdp_host
 

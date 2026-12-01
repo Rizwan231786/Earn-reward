@@ -184,14 +184,20 @@ class _StartCard extends StatelessWidget {
           Text(status.unavailableText, key: const Key('unavailable_text'), style: const TextStyle(color: Colors.white)),
         ],
         if (session != null && (session.state == 'ready' || session.state == 'connected')) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(12)),
-            child: const Text(
-              'Your PC is running. Opening the desktop on your phone arrives in the next app update.',
-              key: Key('ready_note'),
-              style: TextStyle(color: Colors.white),
+          FilledButton.icon(
+            key: const Key('open_desktop'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: PocketColors.brandDeep,
+              minimumSize: const Size.fromHeight(60),
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
+            onPressed: () async {
+              await context.push('/desktop');
+              await controller.refresh();
+            },
+            icon: const Icon(Icons.desktop_windows_rounded, size: 26),
+            label: Text(session.state == 'connected' ? 'RETURN TO DESKTOP' : 'OPEN DESKTOP'),
           ),
           const SizedBox(height: 12),
         ],

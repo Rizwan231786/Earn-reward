@@ -13,6 +13,8 @@ class FakeBackend {
   int todaySeconds = 0;
   String performanceMode = 'auto';
   final tickets = <Map<String, dynamic>>[];
+  final tokenRequests = <Map<String, dynamic>>[];
+  String? desktopTokenError;
 
   static final plan = {
     'id': 'p1', 'code': 'free', 'name': 'Free', 'description': 'Try it', 'is_free': true, 'price_amount': '0.00',
@@ -98,6 +100,13 @@ class FakeBackend {
       case ('POST', '/api/v1/pc/restart'):
         activeSession = session('booting', progress: 60, message: 'Restarting Windows');
         return _json(202, activeSession);
+      case ('POST', '/api/v1/desktop/token'):
+        tokenRequests.add(body as Map<String, dynamic>);
+        if (desktopTokenError != null) {
+          return _json(409, {'error': {'code': desktopTokenError, 'message': 'Your PC is not ready yet'}});
+        }
+        return _json(200, {'token': 'tok${tokenRequests.length}', 'expires_in': 60, 'tunnel_path': '/api/v1/desktop/tunnel',
+          'session_id': 's1', 'width': 1600, 'height': 720, 'dpi': body['dpi'], 'mode': 'balanced'});
       case ('GET', '/api/v1/me/notifications'):
         return _json(200, []);
       case ('GET', '/api/v1/me/support'):

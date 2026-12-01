@@ -158,3 +158,49 @@ command output lacked success markers.
 
 ### Remaining work
 Phase 4: guacd WebSocket tunnel with one-time tokens and the Android remote desktop view.
+
+## Phase 4 — Remote desktop streaming (2026-12-01)
+
+### Files created
+* Backend: `app/services/guac.py`, `app/api/v1/desktop.py`, `tests/test_desktop.py`
+* Android: `assets/desktop/{index.html,desktop.js,guacamole-common-1.5.0.min.js,GUACAMOLE-LICENSE.txt,NOTICE.txt}`,
+  `lib/features/desktop/{desktop_bridge,desktop_controller,desktop_screen}.dart`, `test/desktop_test.dart`
+* `tests/e2e/desktop_stream.e2e.js`, `docs/e2e-desktop-stream.png`
+
+### Files modified
+`app/main.py`, `app/core/config.py` (guacd, RDP security, desktop token TTL, dev RDP test account), `app/cloud/dev.py`
+(optional fixed test-host credentials), `app/services/orchestrator.py` (fixed credentials; repair stale `connected`);
+Android `pubspec.yaml` (webview_flutter, assets), `app.dart` (`/desktop` route), dashboard (OPEN DESKTOP button),
+`core/device_service.dart` (stream mode choice), tests.
+
+### Functionality implemented
+* `POST /desktop/token`: only for the owner's `ready`/`connected` session with a reachable machine; picks resolution from
+  the phone's real pixels capped by Basic (720p) / Balanced (900p) / High (1080p); stores a random single-use token
+  (60 s) in Redis. RDP credentials stay server-side (Fernet-encrypted in the DB).
+* `WS /desktop/tunnel`: consumes the token, re-validates the session, connects to guacd, performs the RDP handshake
+  (NLA for Windows, ignore self-signed cert on the private network, display-update resize, clipboard normalisation),
+  relays complete Guacamole instructions both ways, answers tunnel pings locally, and closes the stream when the PC
+  session stops (user, quota, idle, max-session, admin). Session becomes `connected` while any tunnel is open.
+* Desktop page: Guacamole display scaled to fit, desktop mouse, touchpad gestures (drag/tap/two-finger tap & scroll) or
+  direct touch, hardware keyboard, Android soft keyboard via an IME text field, chords (Ctrl+Alt+Del, Win, Alt+Tab…),
+  clipboard both directions, remote resize.
+* Flutter: OPEN DESKTOP on the dashboard; full-screen landscape desktop with toolbar (keyboard, Windows key, special keys,
+  touch/touchpad switch, paste phone clipboard, hide, leave). Auto-reconnect with a fresh token and backoff (max 5);
+  stops when the server says the session ended. "Automatic" quality uses the phone's recommended mode and measured latency.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest | **73 passed, 0 failed** (protocol codec, split UTF-8 stream, fake-guacd handshake, token rules) |
+| **Real streaming E2E** — Chromium running the app's desktop page → FastAPI tunnel → guacd 1.3 (FreeRDP) → xrdp | **passed**: connected, real pixels, soft-keyboard typing, phone→PC and PC→phone clipboard, chords, token reuse refused, `connected → ready` on disconnect |
+| `flutter analyze` / `flutter test` | no issues / **23 passed** |
+| Android WebView on a device | **not run** (no Android SDK/device here) |
+| Against a Windows VM | **not run** (needs Azure); the RDP host in the E2E is Linux xrdp, used only to exercise the pipeline |
+
+Bugs found and fixed by the E2E: a row lock combined with a joined eager-load failed in PostgreSQL; a tunnel crash could
+leak the open-tunnel counter and leave a session stuck in `connected` (replaced by expiring per-tunnel keys + repair in
+the meter).
+
+### Remaining work
+Phase 5: file manager — upload/download between phone and the PC's persistent `P:` drive (Guacamole RDP drive
+redirection + REST), quotas.

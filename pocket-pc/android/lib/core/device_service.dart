@@ -104,3 +104,18 @@ ConnectionQuality qualityFromLatency(int? ms) {
   if (ms < 250) return ConnectionQuality.fair;
   return ConnectionQuality.poor;
 }
+
+/// Picks the stream mode for a connection: the user's explicit choice wins; in "auto" use the phone's
+/// recommended mode, then step down for slow links (mirrors backend `adapt_for_network`).
+String chooseStreamMode({required String profileMode, String? recommended, int? latencyMs}) {
+  if (profileMode != 'auto') return profileMode;
+  const order = ['basic', 'balanced', 'high'];
+  var idx = order.indexOf(recommended ?? 'balanced');
+  if (idx < 0) idx = 1;
+  if (latencyMs == null || latencyMs > 300) {
+    idx = 0;
+  } else if (latencyMs > 150) {
+    idx = idx > 1 ? 1 : idx;
+  }
+  return order[idx];
+}

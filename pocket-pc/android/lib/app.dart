@@ -7,6 +7,7 @@ import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
+import 'features/desktop/desktop_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/plans/plans_screen.dart';
 import 'features/profile/notifications_screen.dart';
@@ -29,7 +30,7 @@ GoRouter buildRouter(AuthController auth) {
           if (auth.onboardingSeen && !(loc == '/login' || loc == '/register')) return '/login';
           return null;
         case AuthStatus.signedIn:
-          const signedInRoutes = {'/home', '/plans', '/settings', '/support', '/notifications'};
+          const signedInRoutes = {'/home', '/plans', '/settings', '/support', '/notifications', '/desktop'};
           return signedInRoutes.contains(loc) ? null : '/home';
       }
     },
@@ -40,6 +41,7 @@ GoRouter buildRouter(AuthController auth) {
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/home', builder: (_, _) => const HomeShell()),
       GoRoute(path: '/plans', builder: (_, _) => const PlansScreen()),
+      GoRoute(path: '/desktop', builder: (_, _) => const DesktopScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/support', builder: (_, _) => const SupportScreen()),
       GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),

@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # Development provider (never in production)
     dev_provider_delay_seconds: float = 8.0
     dev_rdp_host: str = ""
+    # Only for the dev provider pointed at an RDP host you own (e.g. a local test VM)
+    dev_rdp_username: str = ""
+    dev_rdp_password: str = ""
+    # Remote desktop gateway
+    guacd_host: str = "localhost"
+    guacd_port: int = 4822
+    rdp_security: str = "nla"  # Windows: nla. ("any" for non-Windows test hosts)
+    desktop_token_ttl_seconds: int = 60
     # Orchestration
     rdp_port: int = 3389
     # Probe RDP over TCP from the worker (worker must sit on the gateway network / VNet)

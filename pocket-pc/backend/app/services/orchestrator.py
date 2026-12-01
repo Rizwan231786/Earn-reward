@@ -342,12 +342,16 @@ async def _wait_windows_ready(provider: CloudProvider, inst_id: uuid.UUID, ref: 
 
 async def _rotate_credentials(provider: CloudProvider, inst_id: uuid.UUID, ref: InstanceRef, session_id: str) -> None:
     await _check_cancel(session_id, progress=94, status_message="Securing your session")
-    username = get_settings().windows_admin_username
-    password = generate_password()
-    res = await provider.run_command(ref, guest_scripts.load("rotate_password.ps1"), timeout_s=120,
-                                     protected_params={"Username": username, "Password": password})
-    if not res.ok or "POCKETPC_PASSWORD_OK" not in res.stdout:
-        raise ProviderError("Could not set session credentials on the machine")
+    fixed = getattr(provider, "fixed_credentials", lambda: None)()
+    if fixed:  # dev provider pointed at a test RDP host
+        username, password = fixed
+    else:
+        username = get_settings().windows_admin_username
+        password = generate_password()
+        res = await provider.run_command(ref, guest_scripts.load("rotate_password.ps1"), timeout_s=120,
+                                         protected_params={"Username": username, "Password": password})
+        if not res.ok or "POCKETPC_PASSWORD_OK" not in res.stdout:
+            raise ProviderError("Could not set session credentials on the machine")
 
     async def _store(db: AsyncSession) -> None:
         inst = await db.get(CloudInstance, inst_id)
@@ -695,8 +699,12 @@ async def meter_sessions() -> dict[str, int]:
         stops: list[tuple[str, str]] = []
         rows = (await db.execute(select(PcSession).where(PcSession.state.in_(METERED_STATES))
                                  .with_for_update(of=PcSession, skip_locked=True))).unique().scalars().all()
+        from app.api.v1.desktop import live_tunnels
+
         for s in rows:
             await _meter_one(db, s)
+            if s.state == "connected" and await live_tunnels(str(s.id)) == 0:
+                s.state, s.status_message = "ready", "Your PC is ready"  # repair after a gateway crash
             plan = await db.get(Plan, s.plan_id) if s.plan_id else None
             if plan is None:
                 continue

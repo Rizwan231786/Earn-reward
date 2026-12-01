@@ -97,7 +97,7 @@ void main() {
     fb.activeSession = FakeBackend.session('ready', progress: 100, message: 'Your PC is ready');
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 300)); // pull to refresh
     await settle(tester);
-    expect(find.byKey(const Key('ready_note')), findsOneWidget);
+    expect(find.text('OPEN DESKTOP'), findsOneWidget);
     expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('restart_pc'))).onPressed, isNotNull);
 
     await tester.tap(find.byKey(const Key('stop_pc')));

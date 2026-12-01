@@ -41,7 +41,15 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Android START / STOP (with confirmation) / RESTART, live progress | ✅ |
 
 ## Phase 4 — Remote desktop
-guacd in Compose, FastAPI WS tunnel with one-time tokens, Android desktop view (guacamole-common-js in WebView), keyboard, mouse, touch gestures, clipboard, reconnect, quality modes. ⬜
+| Item | Status |
+|---|---|
+| Guacamole protocol codec + guacd RDP handshake (`app/services/guac.py`) | ✅ |
+| One-time desktop tokens (60 s, Redis GETDEL, credentials never in token) + authenticated WebSocket tunnel with session watchdog | ✅ |
+| Session `ready ⇄ connected` tracking with crash-safe per-tunnel keys | ✅ |
+| Desktop page (official guacamole-common-js 1.5.0): display scaling, mouse, touchpad & direct-touch gestures, hardware + Android soft keyboard, special-key chords, clipboard both ways | ✅ |
+| Flutter desktop screen: landscape/immersive, toolbar, auto-reconnect with fresh tokens, quality mode from phone + measured latency | ✅ |
+| Real E2E: Chromium → tunnel → guacd (FreeRDP) → RDP host, pixels + keyboard + clipboard both ways | ✅ against an xrdp test host; 🔒 Windows host needs Azure |
+| WebView on a real Android device | 🔒 needs Android SDK / device |
 
 ## Phase 5 — Files
 Per-user storage, upload/download via Guacamole drive redirection + REST, file manager screen, quotas. ⬜

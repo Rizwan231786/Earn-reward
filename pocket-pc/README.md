@@ -8,7 +8,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
 
-## Current status (Phases 1–3 complete)
+## Current status (Phases 1–4 complete)
 
 | Area | State |
 |---|---|
@@ -19,7 +19,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 | Flutter app: auth, dashboard, My PC, usage, plans, profile, settings, support, notifications | Working, 14 tests, `flutter analyze` clean |
 | Docker Compose (postgres, redis, api, worker, guacd, nginx) | Config validated; image build not verified in CI sandbox (Docker Hub rate limit) |
 | Cloud PC provisioning (START / STOP / RESTART, queue, metering, quotas) | Working with the labelled dev provider (67 backend tests + real Celery E2E). Azure adapter tested against a fake ARM; needs your Azure subscription — see [`docs/AZURE_SETUP.md`](docs/AZURE_SETUP.md) |
-| Remote desktop streaming | **Not yet built** (Phase 4). A ready PC shows "desktop arrives in the next update" — no fake desktop. |
+| Remote desktop streaming (guacd + WebSocket tunnel + Android desktop view) | Working: real-browser E2E streams a real RDP session (keyboard, clipboard both ways) — see `docs/e2e-desktop-stream.png` |
 
 ## Run the backend locally
 
@@ -49,6 +49,20 @@ Run the worker (needed for START/STOP) in another terminal:
 With `CLOUD_PROVIDER=dev` (default outside production) START PC runs the full state machine against the
 **development provider**, which never pretends to be Windows: instances are flagged `is_simulated` and the app
 shows a red "not a real Windows PC" banner.
+
+### Testing the desktop stream locally without Azure
+
+Point the development provider at an RDP host you own and run guacd:
+
+```bash
+guacd -b 127.0.0.1 -l 4822 -f &          # apt install guacd (or the guacamole/guacd image)
+export DEV_RDP_HOST=<rdp host> DEV_RDP_USERNAME=<user> DEV_RDP_PASSWORD=<pass> RDP_SECURITY=any GUACD_HOST=127.0.0.1
+# start API + worker, START PC for a user, then:
+API=http://localhost:8000 USER_TOKEN=<access token> node tests/e2e/desktop_stream.e2e.js
+```
+
+The E2E in this repo was run against **xrdp** (a Linux RDP server) purely to exercise the real streaming path;
+production machines are Windows Server VMs on Azure.
 
 ## Run everything with Docker
 
@@ -96,6 +110,8 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | GET | `/api/v1/pc/status` | dashboard state; never invents a machine |
 | POST | `/api/v1/pc/start`, `/pc/stop`, `/pc/restart` | queue / stop / restart the user's cloud PC (202, async) |
 | POST | `/api/v1/agent/heartbeat` | Windows guest agent (per-VM token) |
+| POST | `/api/v1/desktop/token` | one-time (60 s) remote desktop token for the user's ready PC |
+| WS | `/api/v1/desktop/tunnel?token=` | Guacamole tunnel (subprotocol `guacamole`) to guacd → RDP |
 | * | `/api/v1/admin/*` | stats, users, instances, sessions, plans, settings, provider-credentials, reports/usage, support, audit (role-protected) |
 
 Interactive docs at `/docs` outside production.
