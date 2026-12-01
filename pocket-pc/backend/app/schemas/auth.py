@@ -112,3 +112,27 @@ class DeviceOut(DeviceIn):
     id: uuid.UUID
     recommended_mode: str | None
     last_seen_at: datetime | None
+
+
+class ResetRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetConfirm(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=10, max_length=128)
+
+    _strong = field_validator("new_password")(RegisterRequest.strong.__func__)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirm: bool
+
+    @field_validator("confirm")
+    @classmethod
+    def must_confirm(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Please confirm account deletion")
+        return v

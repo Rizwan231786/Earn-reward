@@ -30,6 +30,7 @@ class FakeBackend {
 
   int get usedBytes => files.values.fold(0, (a, v) => a + (v?.length ?? 0));
   String? desktopTokenError;
+  bool accountDeleted = false;
 
   static final plan = {
     'id': 'p1', 'code': 'free', 'name': 'Free', 'description': 'Try it', 'is_free': true, 'price_amount': '0.00',
@@ -157,6 +158,11 @@ class FakeBackend {
         }
         return _json(200, {'token': 'tok${tokenRequests.length}', 'expires_in': 60, 'tunnel_path': '/api/v1/desktop/tunnel',
           'session_id': 's1', 'width': 1600, 'height': 720, 'dpi': body['dpi'], 'mode': 'balanced'});
+      case ('POST', '/api/v1/me/delete'):
+        final b = jsonDecode(req.body) as Map;
+        if (b['password'] != 'my-password') return _json(401, {'error': {'code': 'invalid_credentials', 'message': 'Password is incorrect'}});
+        accountDeleted = true;
+        return http.Response('', 204);
       case ('GET', '/api/v1/pc/metrics'):
         return _json(200, {'latest': null});
       case ('GET', '/api/v1/me/notifications'):

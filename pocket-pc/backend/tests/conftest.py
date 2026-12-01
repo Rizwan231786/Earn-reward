@@ -51,6 +51,9 @@ async def clean_state():
         await seed_default_plans(db)
         await db.commit()
     await get_redis().flushdb()
+    from app.services import settings_service
+
+    settings_service.invalidate_cache()
     yield
     await close_redis()
     await dispose_engine()
@@ -132,7 +135,10 @@ class JobQueue:
     async def drain(self, limit: int = 50) -> list[tuple[str, object]]:
         from app.services import orchestrator as o
 
+        from app.services import accounts
+
         fns = {
+            "pocketpc.erase_instance": accounts.erase_instance,
             "pocketpc.dispatch_queue": o.dispatch_queue, "pocketpc.provision_session": o.provision_session,
             "pocketpc.stop_session": o.stop_session, "pocketpc.ensure_stopped": o.ensure_stopped,
             "pocketpc.restart_session": o.restart_session, "pocketpc.meter_sessions": o.meter_sessions,

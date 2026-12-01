@@ -7,8 +7,9 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Roadmap & status: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
+* Production deployment: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · Security: [`docs/SECURITY.md`](docs/SECURITY.md)
 
-## Current status (Phases 1–6 complete)
+## Current status (Phases 1–7 complete)
 
 | Area | State |
 |---|---|
@@ -100,6 +101,8 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | POST | `/api/v1/auth/login` | returns access + refresh token |
 | POST | `/api/v1/auth/refresh` | rotates refresh token; reuse revokes the family |
 | POST | `/api/v1/auth/logout`, `/logout-all` | |
+| POST | `/api/v1/auth/password-reset/request`, `/confirm` | emailed 6-digit code |
+| POST | `/api/v1/me/delete` | permanent account deletion (password required) |
 | GET | `/api/v1/me` | |
 | PATCH | `/api/v1/me/profile` | |
 | POST | `/api/v1/me/password` | revokes all sessions |

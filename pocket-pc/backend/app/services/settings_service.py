@@ -5,6 +5,7 @@ Each known key has a default and a validator; unknown keys are rejected.
 from __future__ import annotations
 
 import uuid
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -54,14 +55,30 @@ DEFINITIONS: dict[str, SettingDef] = {
 }
 
 
-async def get_all(db: AsyncSession) -> dict[str, Any]:
+# Settings are read on hot paths (every dashboard poll). Cache them per process for a few seconds;
+# an admin update clears this process's cache immediately, other workers pick it up within CACHE_TTL.
+CACHE_TTL = 5.0
+_cache: tuple[float, dict[str, Any]] | None = None
+
+
+def invalidate_cache() -> None:
+    global _cache
+    _cache = None
+
+
+async def get_all(db: AsyncSession, *, fresh: bool = False) -> dict[str, Any]:
+    global _cache
+    now = time.monotonic()
+    if not fresh and _cache is not None and now - _cache[0] < CACHE_TTL:
+        return dict(_cache[1])
     rows = {r.key: r.value for r in (await db.execute(select(SystemSetting))).scalars().all()}
-    return {k: rows.get(k, d.default) for k, d in DEFINITIONS.items()}
+    values = {k: rows.get(k, d.default) for k, d in DEFINITIONS.items()}
+    _cache = (now, values)
+    return dict(values)
 
 
 async def get(db: AsyncSession, key: str) -> Any:
-    row = await db.get(SystemSetting, key)
-    return row.value if row is not None else DEFINITIONS[key].default
+    return (await get_all(db))[key]
 
 
 async def update(db: AsyncSession, changes: dict[str, Any], actor_id: uuid.UUID | None) -> dict[str, Any]:
@@ -77,4 +94,6 @@ async def update(db: AsyncSession, changes: dict[str, Any], actor_id: uuid.UUID 
         else:
             row.value, row.updated_by_id = value, actor_id
     await db.flush()
-    return await get_all(db)
+    values = await get_all(db, fresh=True)
+    invalidate_cache()  # don't keep values from a transaction that might still roll back
+    return values

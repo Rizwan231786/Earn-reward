@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     files_root: str = "./data/files"
     # Shared secret in the Pub/Sub push URL for Google Play real-time developer notifications (>= 24 chars)
     play_rtdn_secret: str = ""
+    # Outgoing email (password reset). Without SMTP, non-production logs the email instead of sending it.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Pocket PC <no-reply@example.com>"
+    smtp_starttls: bool = True
     # Orchestration
     rdp_port: int = 3389
     # Probe RDP over TCP from the worker (worker must sit on the gateway network / VNet)

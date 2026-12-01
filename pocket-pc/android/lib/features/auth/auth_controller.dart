@@ -92,6 +92,13 @@ class AuthController extends ChangeNotifier {
     _expired();
   }
 
+  /// Permanently deletes the account on the server (stops and erases the cloud PC, deletes files).
+  Future<void> deleteAccount(String password) async {
+    await api.post('/api/v1/me/delete', {'password': password, 'confirm': true});
+    await api.tokens.clear();
+    _expired();
+  }
+
   Future<void> logoutAll() async {
     try {
       await api.post('/api/v1/auth/logout-all');

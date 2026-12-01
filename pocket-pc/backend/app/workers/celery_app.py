@@ -143,3 +143,11 @@ def purge_old_data() -> dict:
     from app.services.operations import purge_old_data as fn
 
     return run_async(fn)
+
+
+@celery_app.task(name="pocketpc.erase_instance", soft_time_limit=1800, autoretry_for=(Exception,), retry_backoff=60,
+                 retry_backoff_max=900, max_retries=10)
+def erase_instance(user_id: str) -> str:
+    from app.services.accounts import erase_instance as fn
+
+    return run_async(lambda: fn(user_id))

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pocket_pc/app.dart';
 import 'package:pocket_pc/core/api_client.dart';
@@ -8,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_backend.dart';
 
-Future<(FakeBackend, AuthController)> signedIn(WidgetTester tester, {FakeBackend? backend}) async {
+Future<(FakeBackend, AuthController)> signedIn(WidgetTester tester, {FakeBackend? backend, http.Client? client}) async {
   tester.view.physicalSize = const Size(1080, 2400); // typical phone
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
@@ -16,7 +17,7 @@ Future<(FakeBackend, AuthController)> signedIn(WidgetTester tester, {FakeBackend
   final fb = backend ?? FakeBackend();
   final store = MemoryTokenStore();
   await store.write(const Tokens('a', 'r'));
-  final auth = AuthController(ApiClient(baseUrl: 'http://x', tokens: store, client: fb.client));
+  final auth = AuthController(ApiClient(baseUrl: 'http://x', tokens: store, client: client ?? fb.client));
   await tester.pumpWidget(PocketPcApp(auth: auth));
   await tester.runAsync(auth.bootstrap);
   await tester.pump();

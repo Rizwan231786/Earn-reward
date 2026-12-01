@@ -73,7 +73,17 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Usage enforcement & idle shutdown | ✅ (Phase 3) |
 
 ## Phase 7 — Hardening & release
-Security tests, load tests, integration tests, production Nginx/TLS, signed APK + AAB, deployment docs. ⬜ / 🔒 upload keystore, domain + TLS certificate
+| Item | Status |
+|---|---|
+| Dependency audit (pip-audit) — vulnerable Starlette, python-multipart, PyJWT, cryptography, pytest upgraded; now clean | ✅ |
+| Static analysis (bandit) — no high/medium findings | ✅ |
+| Security regression suite: route-wide auth & admin sweeps, token forgery, cross-user access, secret leakage | ✅ |
+| Password reset (emailed 6-digit code, no enumeration, 5 attempts, single use) and in-app account deletion | ✅ backend + Android |
+| Load test + optimisation: Argon2 off the event loop, cached settings (`/pc/status` p50 32 → 15 ms) | ✅ |
+| CI workflow: backend tests + audit, Flutter analyze/test, debug APK, signed release APK/AAB when configured | ✅ written; 🔒 runs on GitHub |
+| Deployment guide, backup script, security doc | ✅ |
+| Signed APK/AAB artifacts | 🔒 built by CI once the upload keystore secrets and API URL are set |
+| Third-party penetration test | 🔒 recommended before launch |
 
 ## External prerequisites (owner must supply)
 | Need | Why | Minimum permissions |

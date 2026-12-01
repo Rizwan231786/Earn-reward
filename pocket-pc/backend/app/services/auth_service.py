@@ -14,11 +14,11 @@ from app.core.errors import Conflict, Forbidden, Unauthorized
 from app.core.rate_limit import client_ip
 from app.core.security import (
     create_access_token,
-    hash_password,
+    hash_password_async,
     hash_token,
     needs_rehash,
     new_opaque_token,
-    verify_password,
+    verify_password_async,
 )
 from app.models import Device, Profile, RefreshToken, User
 from app.schemas.auth import TokenPair
@@ -49,7 +49,7 @@ async def register(db: AsyncSession, *, email: str, password: str, display_name:
         raise Forbidden("New registrations are temporarily closed", code="registration_closed")
     if await get_user_by_email(db, email):
         raise Conflict("An account with this email already exists", code="email_taken")
-    user = User(email=email.lower(), password_hash=hash_password(password))
+    user = User(email=email.lower(), password_hash=await hash_password_async(password))
     user.profile = Profile(display_name=display_name)
     db.add(user)
     try:
@@ -69,7 +69,7 @@ async def authenticate(db: AsyncSession, *, email: str, password: str, request: 
         await audit(db, "auth.login", actor_user_id=user.id, request=request, success=False, details={"reason": "locked"})
         raise Forbidden("Account temporarily locked after too many failed attempts. Try again later.", code="account_locked")
 
-    ok = verify_password(user.password_hash if user else None, password)
+    ok = await verify_password_async(user.password_hash if user else None, password)
     if not user or not ok:
         if user:
             user.failed_login_count += 1
@@ -84,7 +84,7 @@ async def authenticate(db: AsyncSession, *, email: str, password: str, request: 
         raise Forbidden("This account is not active", code="account_inactive")
 
     if needs_rehash(user.password_hash):
-        user.password_hash = hash_password(password)
+        user.password_hash = await hash_password_async(password)
     user.failed_login_count = 0
     user.locked_until = None
     user.last_login_at = now

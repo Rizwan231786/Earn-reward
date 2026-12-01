@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.api.v1.auth import user_out
 from app.core.errors import Unauthorized
-from app.core.security import hash_password, verify_password
+from app.core.rate_limit import limiter
+from app.core.security import hash_password_async, verify_password_async
 from app.db.session import get_db
 from app.models import Device, User
-from app.schemas.auth import ChangePasswordRequest, DeviceIn, DeviceOut, ProfileUpdate, UserOut
+from app.schemas.auth import ChangePasswordRequest, DeleteAccountRequest, DeviceIn, DeviceOut, ProfileUpdate, UserOut
 from app.services import auth_service
 from app.services.audit import audit
 from app.services.devices import recommend_mode
@@ -38,11 +39,11 @@ async def update_profile(body: ProfileUpdate, user: User = Depends(get_current_u
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT, response_class=Response, response_model=None)
 async def change_password(body: ChangePasswordRequest, request: Request, user: User = Depends(get_current_user),
                           db: AsyncSession = Depends(get_db)) -> None:
-    if not verify_password(user.password_hash, body.current_password):
+    if not await verify_password_async(user.password_hash, body.current_password):
         await audit(db, "auth.change_password", actor_user_id=user.id, request=request, success=False)
         await db.commit()
         raise Unauthorized("Current password is incorrect", code="invalid_credentials")
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     await auth_service.logout_all(db, user.id)
     await audit(db, "auth.change_password", actor_user_id=user.id, request=request)
 
@@ -70,3 +71,18 @@ async def upsert_device(body: DeviceIn, user: User = Depends(get_current_user), 
 async def list_devices(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> list[Device]:
     res = await db.execute(select(Device).where(Device.user_id == user.id).order_by(Device.last_seen_at.desc().nullslast()))
     return list(res.scalars().all())
+
+
+@router.post("/delete", status_code=204, response_class=Response, response_model=None,
+             dependencies=[Depends(limiter("me:delete", "rate_limit_auth"))])
+async def delete_account(body: DeleteAccountRequest, request: Request, user: User = Depends(get_current_user),
+                         db: AsyncSession = Depends(get_db)) -> None:
+    """Permanently delete the account (Google Play requires in-app deletion). Stops and erases the cloud PC."""
+    from app.services import orchestrator
+    from app.services.accounts import delete_account as do_delete
+
+    stop_id = await do_delete(db, user, body.password, request)
+    await db.commit()
+    if stop_id:
+        orchestrator.enqueue("pocketpc.stop_session", str(stop_id))
+    orchestrator.enqueue("pocketpc.erase_instance", str(user.id), countdown=30 if stop_id else None)

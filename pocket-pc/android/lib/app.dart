@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/app_settings.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
+import 'features/auth/forgot_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/desktop/desktop_screen.dart';
@@ -29,7 +30,7 @@ GoRouter buildRouter(AuthController auth) {
           return loc == '/splash' ? null : '/splash';
         case AuthStatus.signedOut:
           if (!auth.onboardingSeen && loc != '/onboarding') return '/onboarding';
-          if (auth.onboardingSeen && !(loc == '/login' || loc == '/register')) return '/login';
+          if (auth.onboardingSeen && !(loc == '/login' || loc == '/register' || loc == '/forgot')) return '/login';
           return null;
         case AuthStatus.signedIn:
           const signedInRoutes = {'/home', '/plans', '/settings', '/support', '/notifications', '/desktop'};
@@ -41,6 +42,7 @@ GoRouter buildRouter(AuthController auth) {
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(path: '/forgot', builder: (_, _) => const ForgotPasswordScreen()),
       GoRoute(path: '/home', builder: (_, _) => const HomeShell()),
       GoRoute(path: '/plans', builder: (_, _) => const PlansScreen()),
       GoRoute(path: '/desktop', builder: (_, _) => const DesktopScreen()),

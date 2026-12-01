@@ -272,3 +272,43 @@ account with Play permissions, and a Pub/Sub topic for real-time notifications (
 
 ### Remaining work
 Phase 7: security review and hardening, load testing, production deployment guide, signed APK/AAB.
+
+## Phase 7 — Security, performance, release engineering (2026-12-01)
+
+### Files created
+`backend/app/services/{accounts,email}.py`, `backend/alembic/versions/20261201_0004_password_resets.py`,
+`backend/tests/test_security.py`, `android/lib/features/auth/forgot_password_screen.dart`, `android/test/account_test.dart`,
+`tests/load/load_test.py`, `.github/workflows/pocket-pc.yml` (repo root), `infrastructure/scripts/backup.sh`,
+`docs/{DEPLOYMENT,SECURITY}.md`
+
+### Files modified
+`backend/requirements*.txt` (security upgrades), `app/core/security.py` (Argon2 in worker threads),
+`app/services/{auth_service,settings_service}.py`, `app/api/v1/{auth,me,pc}.py`, `app/models/{user,__init__}.py`,
+`app/core/config.py` (SMTP), `app/workers/celery_app.py` (`erase_instance`), `tests/conftest.py`; Android login, profile,
+auth controller, router, tests; `docker-compose.yml`, `.env.example`, README, roadmap.
+
+### Security results
+* pip-audit: 5 packages with advisories → upgraded → **0 known vulnerabilities**.
+* bandit: **0 high/medium**, 3 low false positives.
+* New `test_security.py` (9 tests): every non-public HTTP route returns 401 without a token; every admin route returns 403
+  to a normal user; `alg=none`, wrong type/issuer and role-claim forgery rejected; no cross-user access to PCs, sessions,
+  desktop tokens; RDP passwords, user passwords and refresh tokens never appear in responses, audit rows or logs;
+  password reset (no enumeration, single use, attempt limit) and account deletion end to end.
+
+### Performance (4-vCPU sandbox, 2 API workers, load generator on the same machine, 40 users)
+| Scenario | Before | After |
+|---|---|---|
+| `/pc/status` alone — p50 / p95 / rps | 31.8 ms / 186 ms / 151 | **15.1 ms / 57.1 ms / 168** |
+| `/pc/status` during a login burst — p50 / p95 | 312 ms / 738 ms | **103 ms / 600 ms** |
+| `/pc/status` throughput during logins | 70 rps | **109 rps** |
+Fixes: Argon2 hashing moved off the event loop (bounded thread pool) — it previously stalled every request during
+logins; system settings cached per process (5 s, invalidated on update) instead of several DB reads per poll.
+Logins remain CPU-bound by design (Argon2id); scale API workers with CPU count.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest | **121 passed, 0 failed** |
+| `flutter analyze` / `flutter test` | no issues / **32 passed** |
+| CI workflow YAML | parsed; first real run happens on GitHub after push |
+| APK / AAB | **not built here** (Android SDK host blocked); built by the CI workflow |

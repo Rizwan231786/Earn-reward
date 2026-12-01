@@ -18,6 +18,12 @@ x-api-env: &api-env
   AGENT_API_BASE_URL: ${AGENT_API_BASE_URL:-}
   GATEWAY_CIDR: ${GATEWAY_CIDR:-10.20.1.0/24}
   FILES_ROOT: /data/files
+  PLAY_RTDN_SECRET: ${PLAY_RTDN_SECRET:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-Pocket PC <no-reply@example.com>}
 
 services:
   postgres:

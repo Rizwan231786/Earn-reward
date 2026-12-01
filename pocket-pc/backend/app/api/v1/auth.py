@@ -7,7 +7,8 @@ from app.api.deps import get_current_user
 from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.models import User
-from app.schemas.auth import AuthResponse, LoginRequest, RefreshRequest, RegisterRequest, TokenPair, UserOut
+from app.schemas.auth import (AuthResponse, LoginRequest, RefreshRequest, RegisterRequest, ResetConfirm, ResetRequest,
+                              TokenPair, UserOut)
 from app.services import auth_service
 from app.services.audit import audit
 
@@ -59,3 +60,20 @@ async def logout(body: RefreshRequest, request: Request, user: User = Depends(ge
 async def logout_all(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> None:
     await auth_service.logout_all(db, user.id)
     await audit(db, "auth.logout_all", actor_user_id=user.id, request=request)
+
+
+@router.post("/password-reset/request", status_code=202, response_model=dict,
+             dependencies=[Depends(limiter("auth:reset", "rate_limit_auth"))])
+async def password_reset_request(body: ResetRequest, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    from app.services.accounts import request_reset
+
+    await request_reset(db, body.email, request)
+    return {"message": "If an account exists for that email, we've sent a 6-digit code."}
+
+
+@router.post("/password-reset/confirm", status_code=204, response_class=Response, response_model=None,
+             dependencies=[Depends(limiter("auth:reset-confirm", "rate_limit_auth"))])
+async def password_reset_confirm(body: ResetConfirm, request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    from app.services.accounts import confirm_reset
+
+    await confirm_reset(db, body.email, body.code, body.new_password, request)

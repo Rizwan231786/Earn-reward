@@ -63,8 +63,51 @@ class ProfileScreen extends StatelessWidget {
             ),
           ]),
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            key: const Key('delete_account'),
+            leading: const Icon(Icons.delete_forever, color: Colors.red),
+            title: const Text('Delete account', style: TextStyle(color: Colors.red)),
+            subtitle: const Text('Permanently erase your account, cloud PC and files'),
+            onTap: () => _deleteAccount(context),
+          ),
+        ),
       ]),
     );
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final auth = context.read<AuthController>();
+    final pw = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('This permanently deletes your account, your cloud PC with everything installed on it, and your '
+              'Pocket PC Files. It cannot be undone.\n\nGoogle Play subscriptions must be cancelled in Google Play.'),
+          const SizedBox(height: 12),
+          TextField(key: const Key('delete_password'), controller: pw, obscureText: true,
+              decoration: const InputDecoration(labelText: 'Your password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+          FilledButton(
+            key: const Key('confirm_delete_account'),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete forever'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await auth.deleteAccount(pw.text);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.userMessage);
+    }
   }
 
   Future<void> _editProfile(BuildContext context) async {

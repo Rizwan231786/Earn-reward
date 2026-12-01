@@ -88,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : const Text('Sign in'),
             ),
             const SizedBox(height: 12),
+            TextButton(key: const Key('forgot'), onPressed: () => context.go('/forgot'), child: const Text('Forgot password?')),
             TextButton(onPressed: () => context.go('/register'), child: const Text("New here? Create an account")),
           ]),
         ),

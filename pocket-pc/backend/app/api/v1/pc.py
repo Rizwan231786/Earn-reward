@@ -26,9 +26,10 @@ async def provisioning_availability(db: AsyncSession) -> tuple[bool, str | None]
     from app.core.config import get_settings
 
     s = get_settings()
-    if await settings_service.get(db, "maintenance_mode"):
+    cfg = await settings_service.get_all(db)
+    if cfg["maintenance_mode"]:
         return False, "maintenance"
-    if not await settings_service.get(db, "provisioning_enabled"):
+    if not cfg["provisioning_enabled"]:
         return False, "provisioning_disabled"
     if s.cloud_provider != "dev" and not s.licensing_acknowledged:
         return False, "licensing_not_acknowledged"
