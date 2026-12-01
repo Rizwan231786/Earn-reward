@@ -26,10 +26,19 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Admin panel SPA (no build step, CSP-safe) + Playwright E2E | ✅ |
 | Android: tab shell, Dashboard (status, progress, specs, remaining minutes, session timer, measured connection quality), My PC, Usage History, Plans, Profile, Settings (stream mode, theme), Support, Notifications | ✅ |
 | Android native device capability detection (Kotlin MethodChannel) | ✅ written, 🔒 not compiled here (no Android SDK in sandbox) |
-| START / STOP / RESTART actions | ⬜ Phase 3 — the button is shown disabled with the server's reason until a real provider exists |
+| START / STOP / RESTART actions | ✅ (Phase 3) |
 
 ## Phase 3 — Cloud provisioning
-Provider interface, labelled dev provider, Azure adapter (ARM REST via `azure-mgmt-compute`), Celery orchestration (create/start/boot-wait/readiness/stop/deallocate), retries, timeouts, cleanup; licensing gate. ⬜ / 🔒 Azure subscription + service principal + SPLA RDS SALs
+| Item | Status |
+|---|---|
+| Provider-independent interface (`app/cloud/base.py`) and factory (dev / azure, encrypted DB credentials) | ✅ |
+| Labelled development provider (refused in production, `is_simulated` everywhere) | ✅ |
+| Azure adapter over ARM REST: private NIC, Windows Server license-included VM, persistent data disk, start/deallocate/restart/delete, instanceView, managed Run Command with protected parameters, retail price lookup, credential validation | ✅ tested against a fake ARM; 🔒 not yet run against a real subscription |
+| Orchestrator: validation, priority queue with capacity cap, create/start, genuine readiness (guest probe + gateway TCP probe), one-time bootstrap, per-session password rotation, cancel, retries, failure cleanup, metering split at UTC midnight, quota / max-session / idle enforcement, stuck-session reaper | ✅ |
+| Celery tasks + beat schedule; verified with real worker processes | ✅ |
+| Windows guest scripts (bootstrap, readiness, password rotation, agent) + agent heartbeat API | ✅ written; 🔒 not executed on a real Windows VM yet |
+| Azure network Bicep, least-privilege custom role, setup guide | ✅ written; 🔒 not deployed |
+| Android START / STOP (with confirmation) / RESTART, live progress | ✅ |
 
 ## Phase 4 — Remote desktop
 guacd in Compose, FastAPI WS tunnel with one-time tokens, Android desktop view (guacamole-common-js in WebView), keyboard, mouse, touch gestures, clipboard, reconnect, quality modes. ⬜

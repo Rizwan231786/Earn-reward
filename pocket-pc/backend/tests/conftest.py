@@ -118,3 +118,51 @@ async def add_usage(user_email: str, seconds: int, days_ago: int = 0, cost: str 
         db.add(UsageRecord(user_id=user.id, session_id=s.id, usage_date=day.date(), seconds=seconds,
                            cost_estimate=Decimal(cost) if cost else None))
         await db.commit()
+
+
+class JobQueue:
+    """Captures jobs the API/orchestrator enqueue and runs them in-process (instead of Celery)."""
+
+    def __init__(self):
+        self.jobs: list[tuple[str, tuple]] = []
+
+    def __call__(self, task: str, *args, countdown=None):
+        self.jobs.append((task, args))
+
+    async def drain(self, limit: int = 50) -> list[tuple[str, object]]:
+        from app.services import orchestrator as o
+
+        fns = {
+            "pocketpc.dispatch_queue": o.dispatch_queue, "pocketpc.provision_session": o.provision_session,
+            "pocketpc.stop_session": o.stop_session, "pocketpc.ensure_stopped": o.ensure_stopped,
+            "pocketpc.restart_session": o.restart_session, "pocketpc.meter_sessions": o.meter_sessions,
+            "pocketpc.reap_stuck": o.reap_stuck,
+        }
+        results = []
+        for _ in range(limit):
+            if not self.jobs:
+                return results
+            task, args = self.jobs.pop(0)
+            results.append((task, await fns[task](*args)))
+        raise AssertionError("job queue did not drain")
+
+
+@pytest.fixture(autouse=True)
+def jobs(monkeypatch):
+    from app.cloud import factory
+    from app.services import orchestrator
+
+    s = get_settings()
+    monkeypatch.setattr(s, "dev_provider_delay_seconds", 0.0)
+    monkeypatch.setattr(s, "power_poll_seconds", 0.0)
+    q = JobQueue()
+    orchestrator.set_enqueue(q)
+    yield q
+    orchestrator.set_enqueue(None)
+    factory.set_override(None)
+
+
+async def enable_provisioning(client, admin_tokens, **extra):
+    r = await client.patch("/api/v1/admin/settings", json={"provisioning_enabled": True, **extra},
+                           headers=auth(admin_tokens))
+    assert r.status_code == 200, r.text

@@ -296,7 +296,13 @@ function viewSessions() {
   return listPage('Sessions', (o) => api('GET', `/admin/sessions?limit=50&offset=${o}&active=${active.checked}`),
     [['Requested', (s) => fmtDate(s.requested_at)], ['User', (s) => s.user_id], ['State', (s) => chip(s.state, stateKind(s.state))],
       ['Status', (s) => s.status_message], ['Connected', (s) => fmtDate(s.connected_at)], ['Ended', (s) => fmtDate(s.ended_at)],
-      ['Minutes', (s) => Math.floor(s.billable_seconds / 60), 'num'], ['Reason', (s) => s.stop_reason || s.failure_reason]],
+      ['Minutes', (s) => Math.floor(s.billable_seconds / 60), 'num'], ['Reason', (s) => s.stop_reason || s.failure_reason],
+      ['', (s) => allowed(['admin']) && !['stopped', 'failed', 'stopping'].includes(s.state)
+        ? h('button', { class: 'danger', onclick: async (e) => {
+          e.target.disabled = true;
+          try { await api('POST', `/admin/sessions/${s.id}/stop`); e.target.textContent = 'Stopping…'; }
+          catch (err) { e.target.disabled = false; alert(err.message); }
+        } }, 'Stop') : null]],
     (reload) => h('div', { class: 'toolbar' }, h('label', {}, active, ' Active only'), h('button', { onclick: reload }, 'Refresh')));
 }
 
@@ -436,9 +442,18 @@ async function viewCredentials() {
     table([['Provider', (c) => c.provider], ['Label', (c) => c.label], ['Config', (c) => h('pre', {}, JSON.stringify(c.config))],
       ['Secret fields', (c) => c.secret_keys.join(', ')], ['Active', (c) => chip(c.is_active ? 'active' : 'inactive', c.is_active ? 'ok' : '')],
       ['Validated', (c) => c.last_validation_error ? chip('error', 'bad') : fmtDate(c.last_validated_at)],
-      ['', (c) => c.is_active && allowed(['superadmin']) ? h('button', { class: 'danger', onclick: async () => {
-        try { await api('POST', `/admin/provider-credentials/${c.id}/deactivate`); render(); } catch (e) { msg.replaceChildren(h('div', { class: 'err' }, e.message)); }
-      } }, 'Deactivate') : null]], creds), form);
+      ['', (c) => c.is_active && allowed(['superadmin']) ? h('div', { class: 'toolbar' },
+        h('button', { onclick: async (e) => {
+          e.target.disabled = true; e.target.textContent = 'Checking…';
+          try { await api('POST', `/admin/provider-credentials/${c.id}/validate`); render(); }
+          catch (err) { msg.replaceChildren(h('div', { class: 'err' }, err.message)); e.target.disabled = false; }
+        } }, 'Validate'),
+        h('button', { class: 'danger', onclick: async () => {
+          try { await api('POST', `/admin/provider-credentials/${c.id}/deactivate`); render(); } catch (e) { msg.replaceChildren(h('div', { class: 'err' }, e.message)); }
+        } }, 'Deactivate')) : null]], creds),
+    creds.some((c) => c.last_validation_error) ? h('div', { class: 'err' }, 'Last validation error: ',
+      creds.find((c) => c.last_validation_error).last_validation_error) : null,
+    form);
 }
 
 function viewAudit() {

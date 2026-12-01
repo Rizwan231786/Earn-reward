@@ -37,6 +37,30 @@ class Settings(BaseSettings):
     # Cloud
     cloud_provider: Literal["dev", "azure"] = "dev"
     licensing_acknowledged: bool = False
+    # Development provider (never in production)
+    dev_provider_delay_seconds: float = 8.0
+    dev_rdp_host: str = ""
+    # Orchestration
+    rdp_port: int = 3389
+    # Probe RDP over TCP from the worker (worker must sit on the gateway network / VNet)
+    rdp_probe_enabled: bool = True
+    power_poll_seconds: float = 5.0
+    windows_admin_username: str = "pocketpc"
+    # CIDR of the RDP gateway (guacd) subnet; the only source allowed to reach 3389 on user VMs
+    gateway_cidr: str = "10.20.1.0/24"
+    # Directory containing the Windows guest scripts (windows-agent/)
+    guest_scripts_dir: str = ""
+    # Public base URL the Windows agent uses to reach the API (must be reachable from the VNet)
+    agent_api_base_url: str = ""
+    # Azure fallback configuration (preferred: encrypted credential via admin panel)
+    azure_tenant_id: str = ""
+    azure_client_id: str = ""
+    azure_client_secret: str = ""
+    azure_subscription_id: str = ""
+    azure_resource_group: str = ""
+    azure_region: str = ""
+    azure_subnet_id: str = ""
+    azure_image: str = "MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest"
 
     # Number of reverse proxies (nginx) in front of the API whose X-Forwarded-For we trust
     trusted_proxy_count: int = 0

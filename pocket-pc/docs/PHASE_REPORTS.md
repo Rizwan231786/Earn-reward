@@ -103,3 +103,58 @@ None new. Google Play Billing (Phase 6) is required before upgrades can be purch
 
 ### Remaining work
 Phase 3: provider interface, labelled dev provider, Azure adapter, Celery orchestration for START/STOP/RESTART.
+
+## Phase 3 — Cloud provider adapter & provisioning (2026-12-01)
+
+### Files created
+* Backend: `app/cloud/{base,dev,azure,factory}.py`, `app/services/{orchestrator,guest_scripts}.py`, `app/api/v1/agent.py`,
+  `alembic/versions/20261201_0003_orchestration_columns.py`, `tests/{test_orchestrator,test_azure}.py`
+* Windows: `windows-agent/{bootstrap,readiness,rotate_password,agent}.ps1`, `windows-agent/README.md`
+* Infra/docs: `infrastructure/azure/{network.bicep,pocketpc-provisioner-role.json}`, `docs/AZURE_SETUP.md`,
+  `.dockerignore`, `tests/e2e/orchestration_e2e.py`
+
+### Files modified
+`app/api/v1/{pc,admin}.py`, `app/workers/celery_app.py`, `app/core/config.py`, `app/models/compute.py`, `app/main.py`,
+`requirements.txt` (redis 6.2.0, kombu pinned), `backend/Dockerfile` + `docker-compose.yml` (repo-root build context so the
+image contains the guest scripts), `tests/{conftest,test_account}.py`; admin panel (`app.js`: stop session, validate credentials);
+Android dashboard controller/screen and tests. `app/cloud/registry.py` was replaced by `factory.py`.
+
+### Functionality implemented
+* START: lock user → availability (maintenance, switch, licensing, provider) → plan → allowance → one active session
+  (unique index) → queued. Dispatcher honours the global capacity cap and plan `queue_priority` (premium first).
+* Worker: create VM on first use or start the deallocated one; wait for running; genuine readiness via guest script
+  (TermService running + 3389 listening) and TCP probe from the gateway; one-time bootstrap; per-session password
+  rotation via protected parameters; ready → metering starts.
+* STOP: final metering, deallocate (disks kept), wipe stored session credentials, mark stopped. Cancel while queued or
+  provisioning is handled; `ensure_stopped` guarantees no VM keeps billing after a failure or cancellation.
+* RESTART: reboot, readiness, new password.
+* Failures: permanent → failed + notification (no charge if never ready); transient/capacity → requeue up to 3 attempts;
+  stuck sessions reaped; stalled stops retried.
+* Metering every minute, split at UTC midnight, with cost estimates from the Azure Retail Prices API; enforcement of daily/
+  monthly quota, plan max session length and agent-reported idle time.
+* Admin: stop any session; validate Azure credentials against ARM.
+* Android: START enabled only when the server says it can work; live progress; Stop (with confirmation) / Cancel / Restart.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest (real PostgreSQL + Redis) | **67 passed, 0 failed** |
+| Azure adapter vs. fake ARM (payloads, LRO polling, retries, capacity errors, protected params, secret hygiene, pricing) | included above (12 tests) |
+| Real-process E2E: uvicorn + Celery worker/beat, dev provider | **passed** (`queued → starting → ready → stopped`) |
+| Admin panel Playwright E2E | **passed** |
+| `flutter analyze` / `flutter test` | no issues / **16 passed** |
+| Docker image build | **passed** using a sandbox-only CA workaround (Docker Hub was rate-limited, so the base image came from Google's Docker Hub mirror); the image imports the app and contains the guest scripts |
+| Real Azure VM provisioning | **not run** — needs the operator's Azure subscription and service principal |
+| Guest PowerShell scripts | **not executed** on Windows yet (first real Azure run) |
+
+Bugs found and fixed by these tests: httpx dropped `api-version` from ARM polling URLs (would have broken every
+long-running Azure operation); `kombu` required redis-py ≥ 6.1 (Celery worker could not start); the dev provider's run
+command output lacked success markers.
+
+### External credentials needed (to run real Windows VMs)
+* **Azure subscription** + service principal with the custom role in `infrastructure/azure/pocketpc-provisioner-role.json`,
+  scoped to one resource group (+ subnet join). Entered in the admin panel, never in the app.
+* **Windows Server RDS SALs via SPLA** before offering desktops to the public (`docs/LICENSING.md`).
+
+### Remaining work
+Phase 4: guacd WebSocket tunnel with one-time tokens and the Android remote desktop view.

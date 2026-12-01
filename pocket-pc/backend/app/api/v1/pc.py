@@ -2,16 +2,19 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.models import CloudInstance, PcSession, User
 from app.models.compute import ACTIVE_SESSION_STATES
-from app.schemas.account import PcStatusOut
-from app.services import settings_service, usage
+from app.schemas.account import PcStatusOut, SessionOut
+from app.services import orchestrator, settings_service, usage
+from app.services.auth_service import device_for_installation
 from app.services.plans import current_subscription
 
 router = APIRouter(prefix="/pc", tags=["pc"])
@@ -29,9 +32,9 @@ async def provisioning_availability(db: AsyncSession) -> tuple[bool, str | None]
         return False, "provisioning_disabled"
     if s.cloud_provider != "dev" and not s.licensing_acknowledged:
         return False, "licensing_not_acknowledged"
-    from app.cloud.registry import get_provider
+    from app.cloud.factory import provider_configured
 
-    if get_provider(s.cloud_provider) is None:
+    if not await provider_configured(db):
         return False, "provider_not_configured"
     return True, None
 
@@ -63,3 +66,40 @@ async def pc_status(user: User = Depends(get_current_user), db: AsyncSession = D
         "usage": summary.__dict__,
         "server_time": datetime.now(UTC),
     }
+
+
+class StartRequest(BaseModel):
+    performance_mode: str | None = Field(default=None, pattern=r"^(auto|basic|balanced|high)$")
+    installation_id: str | None = Field(default=None, max_length=64)
+
+
+@router.post("/start", response_model=SessionOut, status_code=202,
+             dependencies=[Depends(limiter("pc:start", "rate_limit_auth"))])
+async def start_pc(body: StartRequest, request: Request, user: User = Depends(get_current_user),
+                   db: AsyncSession = Depends(get_db)):
+    device_id = await device_for_installation(db, user.id, body.installation_id)
+    session = await orchestrator.request_start(db, user, performance_mode=body.performance_mode,
+                                               device_id=device_id, request=request)
+    await db.commit()  # the worker must see the queued session
+    orchestrator.enqueue("pocketpc.dispatch_queue")
+    return session
+
+
+@router.post("/stop", response_model=SessionOut, status_code=202,
+             dependencies=[Depends(limiter("pc:stop", "rate_limit_auth"))])
+async def stop_pc(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = await orchestrator.request_stop(db, user, reason="user", request=request)
+    await db.commit()
+    if session.state == "stopping":
+        orchestrator.enqueue("pocketpc.stop_session", str(session.id))
+    orchestrator.enqueue("pocketpc.dispatch_queue")  # a slot may have freed up
+    return session
+
+
+@router.post("/restart", response_model=SessionOut, status_code=202,
+             dependencies=[Depends(limiter("pc:restart", "rate_limit_auth"))])
+async def restart_pc(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = await orchestrator.request_restart(db, user, request=request)
+    await db.commit()
+    orchestrator.enqueue("pocketpc.restart_session", str(session.id))
+    return session

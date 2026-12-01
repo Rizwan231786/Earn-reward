@@ -48,7 +48,7 @@ class _DashboardView extends StatelessWidget {
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           if (st.instance?.isSimulated == true) const _DevBanner(),
-          _StartCard(status: st),
+          _StartCard(status: st, controller: c),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: _MinutesCard(usage: st.usage)),
@@ -108,7 +108,10 @@ class _DevBanner extends StatelessWidget {
 
 class _StartCard extends StatelessWidget {
   final PcStatus status;
-  const _StartCard({required this.status});
+  final DashboardController controller;
+  const _StartCard({required this.status, required this.controller});
+
+  Future<void> _confirmStop(BuildContext context) => _confirmStopImpl(context, controller);
 
   @override
   Widget build(BuildContext context) {
@@ -169,18 +172,77 @@ class _StartCard extends StatelessWidget {
               minimumSize: const Size.fromHeight(64),
               textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 1.5),
             ),
-            // Enabled only when the backend confirms a real provider can start a PC (Phase 3).
-            onPressed: null,
-            icon: const Icon(Icons.power_settings_new_rounded, size: 28),
+            // Enabled only when the backend confirms START can really provision a machine.
+            onPressed: status.provisioningAvailable && !controller.acting ? controller.startPc : null,
+            icon: controller.acting
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
+                : const Icon(Icons.power_settings_new_rounded, size: 28),
             label: const Text('START PC'),
           ),
         if (session == null && !status.provisioningAvailable) ...[
           const SizedBox(height: 10),
           Text(status.unavailableText, key: const Key('unavailable_text'), style: const TextStyle(color: Colors.white)),
         ],
+        if (session != null && (session.state == 'ready' || session.state == 'connected')) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(12)),
+            child: const Text(
+              'Your PC is running. Opening the desktop on your phone arrives in the next app update.',
+              key: Key('ready_note'),
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (session != null && session.state != 'stopping')
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('stop_pc'),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                onPressed: controller.acting ? null : () => _confirmStop(context),
+                icon: const Icon(Icons.stop_circle_outlined),
+                label: Text(session.state == 'queued' ? 'Cancel' : 'Stop PC'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('restart_pc'),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                // Restart is only possible once Windows is running.
+                onPressed: !controller.acting && (session.state == 'ready' || session.state == 'connected')
+                    ? controller.restartPc
+                    : null,
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Restart'),
+              ),
+            ),
+          ]),
+        if (controller.actionError != null) ...[
+          const SizedBox(height: 10),
+          Text(controller.actionError!, key: const Key('action_error'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        ],
       ]),
     );
   }
+}
+
+Future<void> _confirmStopImpl(BuildContext context, DashboardController c) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: const Text('Stop your PC?'),
+      content: const Text('Windows will shut down. Your files and installed apps are kept for next time.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep running')),
+        FilledButton(key: const Key('confirm_stop'), onPressed: () => Navigator.pop(d, true), child: const Text('Stop PC')),
+      ],
+    ),
+  );
+  if (ok == true) await c.stopPc();
 }
 
 class _SessionTimer extends StatefulWidget {

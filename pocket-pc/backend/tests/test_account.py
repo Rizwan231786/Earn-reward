@@ -35,7 +35,9 @@ async def test_pc_status_is_honest_when_provisioning_disabled(client):
     assert st["plan"]["code"] == "free"
 
 
-async def test_pc_status_unavailable_without_provider(client):
+async def test_pc_status_unavailable_without_provider(client, settings, monkeypatch):
+    monkeypatch.setattr(settings, "cloud_provider", "azure")  # azure selected but no credentials stored
+    monkeypatch.setattr(settings, "licensing_acknowledged", True)
     admin = await make_admin(client)
     data = await register(client)
     await client.patch("/api/v1/admin/settings", json={"provisioning_enabled": True}, headers=auth(admin["tokens"]))
@@ -44,9 +46,6 @@ async def test_pc_status_unavailable_without_provider(client):
 
 
 async def test_pc_status_reflects_settings_and_quota(client):
-    from app.cloud import registry
-
-    registry.register("dev", object())  # stand-in; real providers arrive in Phase 3
     admin = await make_admin(client)
     ah = auth(admin["tokens"])
     data = await register(client)
@@ -63,7 +62,6 @@ async def test_pc_status_reflects_settings_and_quota(client):
     await client.patch("/api/v1/admin/settings", json={"maintenance_mode": True, "maintenance_message": "Back at 5pm"}, headers=ah)
     st = (await client.get("/api/v1/pc/status", headers=h)).json()
     assert st["unavailable_reason"] == "maintenance" and st["maintenance_message"] == "Back at 5pm"
-    registry.unregister("dev")
 
 
 async def test_registration_can_be_closed(client):

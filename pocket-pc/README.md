@@ -8,7 +8,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
 
-## Current status (Phases 1–2 complete)
+## Current status (Phases 1–3 complete)
 
 | Area | State |
 |---|---|
@@ -18,7 +18,8 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 | Admin panel (`admin-panel/`) | Working; Playwright E2E in `tests/e2e/` |
 | Flutter app: auth, dashboard, My PC, usage, plans, profile, settings, support, notifications | Working, 14 tests, `flutter analyze` clean |
 | Docker Compose (postgres, redis, api, worker, guacd, nginx) | Config validated; image build not verified in CI sandbox (Docker Hub rate limit) |
-| Cloud PC provisioning / remote desktop | **Not yet built** (Phases 3–4). START PC is shown disabled with the server's reason until a real provider is registered. |
+| Cloud PC provisioning (START / STOP / RESTART, queue, metering, quotas) | Working with the labelled dev provider (67 backend tests + real Celery E2E). Azure adapter tested against a fake ARM; needs your Azure subscription — see [`docs/AZURE_SETUP.md`](docs/AZURE_SETUP.md) |
+| Remote desktop streaming | **Not yet built** (Phase 4). A ready PC shows "desktop arrives in the next update" — no fake desktop. |
 
 ## Run the backend locally
 
@@ -38,6 +39,16 @@ Create the first administrator (password read from a prompt, never from argv):
 ```bash
 .venv/bin/python -m app.cli create-admin --email you@yourdomain.com --role superadmin
 ```
+
+Run the worker (needed for START/STOP) in another terminal:
+
+```bash
+.venv/bin/celery -A app.workers.celery_app worker -B --loglevel=INFO
+```
+
+With `CLOUD_PROVIDER=dev` (default outside production) START PC runs the full state machine against the
+**development provider**, which never pretends to be Windows: instances are flagged `is_simulated` and the app
+shows a red "not a real Windows PC" banner.
 
 ## Run everything with Docker
 
@@ -83,6 +94,8 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | GET/POST | `/api/v1/me/notifications`, `/me/notifications/{id}/read`, `/read-all` | |
 | GET/POST | `/api/v1/me/support` | support tickets |
 | GET | `/api/v1/pc/status` | dashboard state; never invents a machine |
+| POST | `/api/v1/pc/start`, `/pc/stop`, `/pc/restart` | queue / stop / restart the user's cloud PC (202, async) |
+| POST | `/api/v1/agent/heartbeat` | Windows guest agent (per-VM token) |
 | * | `/api/v1/admin/*` | stats, users, instances, sessions, plans, settings, provider-credentials, reports/usage, support, audit (role-protected) |
 
 Interactive docs at `/docs` outside production.

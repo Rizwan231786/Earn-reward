@@ -263,6 +263,24 @@ async def set_role(user_id: uuid.UUID, body: RoleChange, request: Request,
 # --------------------------------------------------------------------------- PCs & sessions
 
 
+@router.post("/sessions/{session_id}/stop", response_model=SessionOut)
+async def admin_stop_session(session_id: uuid.UUID, request: Request, actor: User = Depends(admin_only),
+                             db: AsyncSession = Depends(get_db)):
+    from app.services import orchestrator
+
+    s = await db.get(PcSession, session_id)
+    if s is None:
+        raise NotFound("Session not found")
+    owner = await db.get(User, s.user_id)
+    s = await orchestrator.request_stop(db, owner, reason="admin", request=request)
+    await audit(db, "admin.session.stop", actor_user_id=actor.id, actor_type="admin", target_type="session",
+                target_id=s.id, request=request)
+    await db.commit()
+    if s.state == "stopping":
+        orchestrator.enqueue("pocketpc.stop_session", str(s.id))
+    return s
+
+
 class AdminInstanceRow(InstanceOut):
     user_id: uuid.UUID
     provider_resource_id: str | None
@@ -479,6 +497,40 @@ async def create_credential(body: CredentialIn, request: Request, actor: User = 
     await audit(db, "admin.credentials.create", actor_user_id=actor.id, actor_type="admin", target_type="credential",
                 target_id=cred.id, request=request, details={"provider": body.provider, "label": body.label})
     return _cred_out(cred)
+
+
+@router.post("/provider-credentials/{cred_id}/validate", response_model=CredentialOut)
+async def validate_credential(cred_id: uuid.UUID, request: Request, actor: User = Depends(superadmin_only),
+                              db: AsyncSession = Depends(get_db)):
+    """Calls the provider API with the stored credential (resource group + subnet read)."""
+    from app.cloud.azure import AzureConfig, AzureProvider
+    from app.cloud.base import ProviderError
+
+    c = await db.get(ProviderCredential, cred_id)
+    if c is None:
+        raise NotFound("Credential not found")
+    if c.provider != "azure":
+        raise AppError("Validation is implemented for Azure only", code="unsupported_provider")
+    sec = crypto.decrypt_json(c.encrypted_payload)
+    error = None
+    try:
+        cfg = AzureConfig(tenant_id=sec.get("tenant_id", ""), client_id=sec.get("client_id", ""),
+                          client_secret=sec.get("client_secret", ""), subscription_id=sec.get("subscription_id", ""),
+                          resource_group=c.config.get("resource_group", ""), region=c.config.get("region", ""),
+                          subnet_id=c.config.get("subnet_id", ""))
+        provider = AzureProvider(cfg, max_retries=1)
+        try:
+            await provider.validate()
+        finally:
+            await provider.close()
+    except ProviderError as e:
+        error = str(e)[:500]
+    c.last_validated_at = _now()
+    c.last_validation_error = error
+    await db.flush()
+    await audit(db, "admin.credentials.validate", actor_user_id=actor.id, actor_type="admin", target_type="credential",
+                target_id=c.id, request=request, success=error is None)
+    return _cred_out(c)
 
 
 @router.post("/provider-credentials/{cred_id}/deactivate", response_model=CredentialOut)

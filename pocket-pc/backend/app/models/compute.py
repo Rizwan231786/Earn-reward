@@ -81,6 +81,10 @@ class CloudInstance(UUIDPk, Timestamps, Base):
     last_state_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     agent_version: Mapped[str | None] = mapped_column(String(32))
+    agent_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    admin_username: Mapped[str | None] = mapped_column(String(32))
+    bootstrap_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_idle_seconds: Mapped[int | None] = mapped_column(Integer)
     # Encrypted (Fernet) local Windows account credentials, rotated per session. Never returned by the API.
     rdp_credentials_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     hourly_cost_estimate: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
@@ -113,6 +117,9 @@ class PcSession(UUIDPk, Timestamps, Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     billable_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     performance_mode: Mapped[str | None] = mapped_column(String(16))
+    metered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    restart_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     instance: Mapped[CloudInstance | None] = relationship(lazy="joined")
 

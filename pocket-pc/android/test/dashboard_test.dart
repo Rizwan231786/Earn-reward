@@ -80,6 +80,45 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('START PC provisions via the API; Stop asks for confirmation', (tester) async {
+    final fb = FakeBackend()
+      ..provisioningAvailable = true
+      ..unavailableReason = null;
+    await signedIn(tester, backend: fb);
+    expect(find.byKey(const Key('unavailable_text')), findsNothing);
+    await tester.tap(find.byKey(const Key('start_pc')));
+    await settle(tester);
+    expect(fb.called('POST', '/api/v1/pc/start'), isTrue);
+    expect(find.text('START PC'), findsNothing);
+    expect(find.text('Waiting for a free machine slot'), findsOneWidget);
+    // Restart is disabled until Windows is ready.
+    expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('restart_pc'))).onPressed, isNull);
+
+    fb.activeSession = FakeBackend.session('ready', progress: 100, message: 'Your PC is ready');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300)); // pull to refresh
+    await settle(tester);
+    expect(find.byKey(const Key('ready_note')), findsOneWidget);
+    expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('restart_pc'))).onPressed, isNotNull);
+
+    await tester.tap(find.byKey(const Key('stop_pc')));
+    await settle(tester);
+    expect(find.text('Stop your PC?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm_stop')));
+    await settle(tester);
+    expect(fb.called('POST', '/api/v1/pc/stop'), isTrue);
+    expect(find.text('Saving your session and shutting down'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('connected session shows a running timer', (tester) async {
+    final fb = FakeBackend()
+      ..activeSession = FakeBackend.session('connected', progress: 100,
+          connectedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)).toIso8601String());
+    await signedIn(tester, backend: fb);
+    expect(find.textContaining('Session time 05:0'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('tabs: My PC, Usage and Profile load from the API', (tester) async {
     final (fb, _) = await signedIn(tester);
     await tester.tap(find.text('My PC'));

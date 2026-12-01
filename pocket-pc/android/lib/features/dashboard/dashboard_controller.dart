@@ -22,6 +22,51 @@ class DashboardController extends ChangeNotifier {
   DashboardController(this.api, this.device);
 
   bool get hasActiveSession => status?.activeSession != null;
+  bool acting = false;
+  String? actionError;
+
+  Future<void> _act(Future<void> Function() fn) async {
+    if (acting) return;
+    acting = true;
+    actionError = null;
+    _notify();
+    try {
+      await fn();
+    } on ApiException catch (e) {
+      actionError = _friendly(e);
+    } finally {
+      acting = false;
+      await refresh();
+    }
+  }
+
+  String _friendly(ApiException e) {
+    switch (e.code) {
+      case 'quota_exhausted':
+        return "You've used your minutes for now.";
+      case 'session_active':
+        return 'Your PC is already starting.';
+      case 'no_active_session':
+        return 'Your PC is not running.';
+      case 'not_running':
+        return 'Wait until your PC is ready before restarting.';
+      default:
+        return e.userMessage;
+    }
+  }
+
+  /// START PC: the backend validates plan, allowance and capacity, then provisions for real.
+  Future<void> startPc() => _act(() async {
+        String? installationId;
+        try {
+          installationId = await device.getInstallationId();
+        } catch (_) {}
+        await api.post('/api/v1/pc/start', {'installation_id': installationId});
+      });
+
+  Future<void> stopPc() => _act(() async => api.post('/api/v1/pc/stop'));
+
+  Future<void> restartPc() => _act(() async => api.post('/api/v1/pc/restart'));
 
   Future<void> start() async {
     await refresh();

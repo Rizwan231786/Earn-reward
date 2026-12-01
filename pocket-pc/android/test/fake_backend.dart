@@ -38,6 +38,12 @@ class FakeBackend {
         'resets_at': '2026-12-02T00:00:00Z',
       };
 
+  static Map<String, dynamic> session(String state, {int progress = 0, String? message, String? connectedAt}) => {
+        'id': 's1', 'state': state, 'requested_at': '2026-12-01T10:00:00Z', 'ready_at': null,
+        'connected_at': connectedAt, 'ended_at': null, 'billable_seconds': 0, 'stop_reason': null,
+        'failure_reason': null, 'performance_mode': 'auto', 'progress': progress, 'status_message': message,
+      };
+
   http.Response _json(int code, Object? body) =>
       http.Response(jsonEncode(body), code, headers: {'content-type': 'application/json'});
 
@@ -79,6 +85,19 @@ class FakeBackend {
           'maintenance_message': null, 'instance': null, 'active_session': activeSession, 'plan': plan,
           'usage': usage, 'server_time': DateTime.now().toUtc().toIso8601String(),
         });
+      case ('POST', '/api/v1/pc/start'):
+        if (!provisioningAvailable) {
+          return _json(503, {'error': {'code': unavailableReason, 'message': 'START PC is unavailable right now'}});
+        }
+        activeSession = session('queued', progress: 2, message: 'Waiting for a free machine slot');
+        return _json(202, activeSession);
+      case ('POST', '/api/v1/pc/stop'):
+        if (activeSession == null) return _json(404, {'error': {'code': 'no_active_session', 'message': 'Your PC is not running'}});
+        activeSession = session('stopping', progress: 100, message: 'Saving your session and shutting down');
+        return _json(202, activeSession);
+      case ('POST', '/api/v1/pc/restart'):
+        activeSession = session('booting', progress: 60, message: 'Restarting Windows');
+        return _json(202, activeSession);
       case ('GET', '/api/v1/me/notifications'):
         return _json(200, []);
       case ('GET', '/api/v1/me/support'):
