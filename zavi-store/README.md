@@ -32,6 +32,15 @@ Two parts, two different looks:
 4. In **Clothing Details** choose sizes (stock per size optional, 0 = sold out), colours, SKU, *New In* / *Trending*.
 5. Set the price in **Pricing**, then **Create Post**. The product appears on index.php immediately.
 
+## Everything from New Post shows on the website
+The product page on index.php uses the same data you enter in admin.php (JJ-style look):
+WhatsApp order link (button), discount badge, **variants** (own price + photo, chosen option goes in the bag),
+**quantity discount tiers** (applied in bag/checkout), **promo codes** (deal strip with countdown + discount code at checkout),
+offer text, description + rich detail (safe HTML) + detail images (top / inline / bottom), **Key Features**,
+**Specifications**, **Product Highlights**, legal notice, related products, and **reviews**: the reviews you write or
+approve in admin.php > Reviews (with your replies) show with stars and average rating; customers can write a review
+from the product page and it waits in admin.php > Reviews for your approval.
+
 ## How the data flows
 - Products are saved by admin.php exactly as before (`data/posts.json`) and copied into `clothing_store_db`
   automatically whenever that file changes (`store/lib.php` > `zv_sync_products`). The website reads the database.
@@ -63,5 +72,6 @@ node tests/e2e-storefront.js       # 28 checks: menu, search, wishlist, bag, gue
 node tests/e2e-admin.js            # 28 checks: Germanyshop New Post + AI Fill with photo -> clothing fields -> website
 node tests/e2e-admin-store.js      # 12 checks: Homepage > ZAVI Website editor -> index.php
 node tests/e2e-install.js URL DIR  # 16 checks: Setup page on a fresh copy (needs MySQL user zvtest)
+node tests/e2e-product-options.js  # 35 checks: variants, qty discount, promo code, WhatsApp, specs, features, highlights, reviews
 ```
 Demo photos in `assets/demo/` are from Unsplash (Unsplash License) — replace them with your own photography.

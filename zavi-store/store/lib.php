@@ -13,7 +13,7 @@
 // ============================================================
 if (defined('ZV_LIB')) return;
 define('ZV_LIB', 1);
-define('ZV_SCHEMA', 1);
+define('ZV_SCHEMA', 2);
 if (!defined('GS_DATA_DIR')) define('GS_DATA_DIR', dirname(__DIR__) . '/data');
 define('ZV_ROOT', dirname(__DIR__));
 
@@ -134,7 +134,20 @@ function zv_schema(PDO $db) {
     $db->exec('CREATE TABLE IF NOT EXISTS zv_content (
         k VARCHAR(64) PRIMARY KEY, v MEDIUMTEXT NOT NULL, updated_at DATETIME NOT NULL
     )' . $T);
+    // v2: everything else the admin sets on a post (WhatsApp, variants, quantity discounts, promo codes,
+    // offer, rich detail, legal notice, related), plus discounts/coupons/variants on orders
+    zv_add_col($db, 'zv_products', 'extra', 'MEDIUMTEXT NULL');
+    zv_add_col($db, 'zv_orders', 'discount', 'INT NOT NULL DEFAULT 0');
+    zv_add_col($db, 'zv_orders', 'coupon', 'VARCHAR(40) NOT NULL DEFAULT ""');
+    zv_add_col($db, 'zv_order_items', 'variant', 'VARCHAR(120) NOT NULL DEFAULT ""');
     $db->prepare("INSERT INTO zv_meta (k,v) VALUES ('schema',?) ON DUPLICATE KEY UPDATE v=VALUES(v)")->execute(array(ZV_SCHEMA));
+    $db->exec("DELETE FROM zv_meta WHERE k='posts_sig'");      // re-sync products into the new columns
+}
+// ADD COLUMN only when missing (works on MySQL and MariaDB)
+function zv_add_col(PDO $db, $table, $col, $def) {
+    $s = $db->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $s->execute(array($table, $col));
+    if (!(int)$s->fetchColumn()) $db->exec("ALTER TABLE `$table` ADD COLUMN `$col` $def");
 }
 
 // ---------------------------------------------------------------- small helpers
@@ -214,17 +227,17 @@ function zv_sync_products($force = false) {
         $seen = array();
         $up = $db->prepare('INSERT INTO zv_products (slug,title,category,subcategory,gender,price,compare_price,currency,short_desc,description,
             fabric,design,embroidery,care,colors,sizes,size_stock,stock,sku,tags,is_new,is_trending,in_stock,specs,features,highlights,
-            meta_title,meta_desc,img_dir,sort_order,active,created_at,updated_at)
+            meta_title,meta_desc,img_dir,sort_order,active,created_at,updated_at,extra)
             VALUES (:slug,:title,:category,:subcategory,:gender,:price,:compare_price,:currency,:short_desc,:description,
             :fabric,:design,:embroidery,:care,:colors,:sizes,:size_stock,:stock,:sku,:tags,:is_new,:is_trending,:in_stock,:specs,:features,:highlights,
-            :meta_title,:meta_desc,:img_dir,:sort_order,:active,:created_at,:updated_at)
+            :meta_title,:meta_desc,:img_dir,:sort_order,:active,:created_at,:updated_at,:extra)
             ON DUPLICATE KEY UPDATE title=VALUES(title),category=VALUES(category),subcategory=VALUES(subcategory),gender=VALUES(gender),
             price=VALUES(price),compare_price=VALUES(compare_price),currency=VALUES(currency),short_desc=VALUES(short_desc),description=VALUES(description),
             fabric=VALUES(fabric),design=VALUES(design),embroidery=VALUES(embroidery),care=VALUES(care),colors=VALUES(colors),sizes=VALUES(sizes),
             size_stock=VALUES(size_stock),stock=VALUES(stock),sku=VALUES(sku),tags=VALUES(tags),is_new=VALUES(is_new),is_trending=VALUES(is_trending),
             in_stock=VALUES(in_stock),specs=VALUES(specs),features=VALUES(features),highlights=VALUES(highlights),meta_title=VALUES(meta_title),
             meta_desc=VALUES(meta_desc),img_dir=VALUES(img_dir),sort_order=VALUES(sort_order),active=VALUES(active),created_at=VALUES(created_at),
-            updated_at=VALUES(updated_at)');
+            updated_at=VALUES(updated_at),extra=VALUES(extra)');
         $getId = $db->prepare('SELECT id FROM zv_products WHERE slug=?');
         $delImg = $db->prepare('DELETE FROM zv_product_images WHERE product_id=?');
         $insImg = $db->prepare('INSERT INTO zv_product_images (product_id,path,sort_order) VALUES (?,?,?)');
@@ -238,6 +251,9 @@ function zv_sync_products($force = false) {
             $seen[] = $slug;
             $price = !empty($p['base_price']) ? (int)round((float)$p['base_price']) : zv_num(isset($p['price']) ? $p['price'] : 0);
             $cmp = zv_num(isset($p['orig_price']) ? $p['orig_price'] : 0);
+            $web = zv_post_web($slug);
+            $extra = zv_build_extra($p, $web, $set);
+            if ($price <= 0 && $extra['variants']) { $vp = array(); foreach ($extra['variants'] as $vv) if ($vv['price'] > 0) $vp[] = $vv['price']; if ($vp) $price = min($vp); }
             $sizes = array();
             if (!empty($p['sizes']) && is_array($p['sizes'])) foreach ($p['sizes'] as $sz) { $sz = trim((string)$sz); if ($sz !== '') $sizes[] = $sz; }
             usort($sizes, function ($a, $b) { return zv_size_order($a) - zv_size_order($b); });
@@ -261,7 +277,6 @@ function zv_sync_products($force = false) {
             if (!empty($p['specs']) && is_array($p['specs'])) foreach ($p['specs'] as $s) { if (!is_array($s)) continue; $k = trim(isset($s['key']) ? $s['key'] : ''); $v = trim(isset($s['value']) ? $s['value'] : ''); if ($k !== '' && $v !== '') $specs[] = array('key' => $k, 'value' => $v); }
             $created = !empty($p['created_at']) ? strtotime((string)$p['created_at']) : false;
             $created = $created ? date('Y-m-d H:i:s', $created) : null;
-            $web = zv_post_web($slug);
             $cat = trim(isset($p['category']) ? (string)$p['category'] : '');
             $row = array(
                 'slug' => $slug, 'title' => trim((string)$p['title']), 'category' => $cat,
@@ -285,7 +300,7 @@ function zv_sync_products($force = false) {
                 'img_dir' => $web,
                 'sort_order' => isset($order[$slug]) ? (int)$order[$slug] : 100000 + (int)$i,
                 'active' => (isset($hidden[$slug]) || $price <= 0) ? 0 : 1,
-                'created_at' => $created, 'updated_at' => zv_now(),
+                'created_at' => $created, 'updated_at' => zv_now(), 'extra' => zv_json($extra),
             );
             $up->execute($row);
             $getId->execute(array($slug)); $pid = (int)$getId->fetchColumn();
@@ -327,11 +342,147 @@ function zv_sync_products($force = false) {
     return true;
 }
 
+// Everything else the admin sets on a post, in storefront-ready form (stored in zv_products.extra)
+function zv_build_extra(array $p, $web, array $set) {
+    $img = function ($fn) use ($web) { $fn = basename(trim((string)$fn)); return $fn === '' ? '' : $web . '/img/' . $fn; };
+    $variants = array();
+    if (!empty($p['variants']) && is_array($p['variants'])) foreach ($p['variants'] as $v) {
+        if (!is_array($v) || trim(isset($v['name']) ? $v['name'] : '') === '') continue;
+        $variants[] = array('name' => mb_substr(trim($v['name']), 0, 120), 'price' => (int)round((float)(isset($v['price']) ? $v['price'] : 0)),
+            'old_price' => (int)round((float)(isset($v['old_price']) ? $v['old_price'] : 0)),
+            'image' => $img(isset($v['image']) ? $v['image'] : ''), 'preview' => $img(isset($v['preview']) ? $v['preview'] : ''));
+    }
+    $tiers = array();
+    $mode = isset($p['qty_mode']) ? $p['qty_mode'] : '';
+    if ($mode !== 'simple' && !empty($p['qty_opts']) && is_array($p['qty_opts'])) foreach ($p['qty_opts'] as $q) {
+        $c = (int)(isset($q['count']) ? $q['count'] : 0); $d = (float)(isset($q['discount']) ? $q['discount'] : 0);
+        if ($c >= 2 && $d > 0 && $d < 90) $tiers[] = array('count' => $c, 'discount' => $d);
+    }
+    usort($tiers, function ($a, $b) { return $a['count'] - $b['count']; });
+    $promos = array();
+    if (!empty($p['promo_codes']) && is_array($p['promo_codes'])) foreach ($p['promo_codes'] as $pr) {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', isset($pr['code']) ? $pr['code'] : ''));
+        $pct = (int)(isset($pr['percent']) ? $pr['percent'] : 0);
+        if ($code !== '' && $pct > 0 && $pct < 90) $promos[] = array('code' => $code, 'percent' => $pct, 'expires' => (int)(isset($pr['expires']) ? $pr['expires'] : 0));
+    }
+    $offer = null;
+    if (!empty($p['offer_id']) && !empty($set['offers']) && is_array($set['offers'])) foreach ($set['offers'] as $o) {
+        if (isset($o['id']) && (string)$o['id'] === (string)$p['offer_id'] && trim(isset($o['text']) ? $o['text'] : '') !== '') $offer = array('text' => trim($o['text']), 'code' => trim(isset($o['code']) ? $o['code'] : ''));
+    }
+    $dimgs = array();
+    if (!empty($p['detail_images']) && is_array($p['detail_images'])) foreach ($p['detail_images'] as $fn) { $u = $img($fn); if ($u !== '') $dimgs[] = $u; }
+    $related = array();
+    if (!empty($p['related_slugs']) && is_array($p['related_slugs'])) foreach ($p['related_slugs'] as $rs) if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', (string)$rs)) $related[] = (string)$rs;
+    return array(
+        'whatsapp' => trim(isset($p['whatsapp']) ? (string)$p['whatsapp'] : ''),
+        'badge' => mb_substr(trim(isset($p['discount']) ? (string)$p['discount'] : ''), 0, 30),
+        'variants' => $variants, 'tiers' => $tiers, 'promos' => $promos, 'offer' => $offer,
+        'detail_html' => zv_detail_html(isset($p['detail']) ? (string)$p['detail'] : '', $web),
+        'detail_images' => $dimgs, 'detail_img_pos' => in_array(isset($p['detail_img_pos']) ? $p['detail_img_pos'] : '', array('top', 'inline', 'bottom'), true) ? $p['detail_img_pos'] : 'bottom',
+        'legal' => isset($p['legal_type']) ? (string)$p['legal_type'] : 'ecommerce',
+        'related' => array_slice($related, 0, 12),
+    );
+}
+
+// Product detail from the admin editor: plain text -> paragraphs; HTML -> allow-list sanitiser (DOM based)
+function zv_detail_html($detail, $web) {
+    $detail = trim((string)$detail);
+    if ($detail === '') return '';
+    if (!preg_match('/<\s*[a-zA-Z][^>]*>/', $detail)) {
+        $out = '';
+        foreach (preg_split('/\r?\n/', $detail) as $line) { $line = trim($line); if ($line !== '') $out .= '<p>' . zv_h($line) . '</p>'; }
+        return $out;
+    }
+    if (!class_exists('DOMDocument')) return '<p>' . nl2br(zv_h(strip_tags($detail))) . '</p>';
+    $allowed = array('p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'h2', 'h3', 'h4', 'h5', 'ul', 'ol', 'li', 'blockquote', 'span', 'div', 'a', 'img',
+        'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'small', 'sub', 'sup');
+    $cssOk = array('text-align', 'color', 'background-color', 'font-weight', 'font-style', 'text-decoration', 'width', 'max-width', 'height',
+        'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'border-radius', 'float', 'display', 'font-size', 'line-height');
+    $doc = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8"?><div id="zvroot">' . $detail . '</div>', LIBXML_NONET);
+    libxml_clear_errors(); libxml_use_internal_errors($prev);
+    $root = $doc->getElementById('zvroot');
+    if (!$root) return '';
+    $walk = function ($node) use (&$walk, $allowed, $cssOk, $web, $doc) {
+        for ($i = $node->childNodes->length - 1; $i >= 0; $i--) {
+            $c = $node->childNodes->item($i);
+            if ($c->nodeType === XML_COMMENT_NODE) { $node->removeChild($c); continue; }
+            if ($c->nodeType !== XML_ELEMENT_NODE) continue;
+            $tag = strtolower($c->nodeName);
+            if (in_array($tag, array('script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'link', 'meta', 'base', 'svg', 'math', 'video', 'audio', 'frame', 'frameset'), true)) { $node->removeChild($c); continue; }
+            $walk($c);
+            if (!in_array($tag, $allowed, true)) {                       // unknown tag: keep its children
+                while ($c->firstChild) $node->insertBefore($c->firstChild, $c);
+                $node->removeChild($c); continue;
+            }
+            $keep = array();
+            foreach (iterator_to_array($c->attributes) as $a) {
+                $n = strtolower($a->name); $v = trim($a->value);
+                if ($n === 'style') {
+                    $css = array();
+                    foreach (explode(';', $v) as $decl) {
+                        $kv = explode(':', $decl, 2); if (count($kv) < 2) continue;
+                        $k = strtolower(trim($kv[0])); $val = trim($kv[1]);
+                        if (in_array($k, $cssOk, true) && !preg_match('/url\s*\(|expression|javascript|[<>"\\\\]/i', $val)) $css[] = $k . ':' . $val;
+                    }
+                    if ($css) $keep['style'] = implode(';', $css);
+                } elseif ($tag === 'a' && $n === 'href') {
+                    if (preg_match('~^(https?://|mailto:|tel:|#|\?)~i', $v)) $keep['href'] = $v;
+                } elseif ($tag === 'img' && $n === 'src') {
+                    if (preg_match('~^https?://~i', $v) || preg_match('~^data:image/(png|jpe?g|gif|webp);base64,~i', $v)) $keep['src'] = $v;
+                    elseif (strpos($v, '..') === false && preg_match('~^[a-z0-9_./-]+$~i', $v)) $keep['src'] = $web . '/img/' . basename($v);
+                } elseif (in_array($n, array('alt', 'title', 'colspan', 'rowspan'), true) || ($tag === 'img' && in_array($n, array('width', 'height'), true))) {
+                    $keep[$n] = mb_substr($v, 0, 200);
+                }
+            }
+            while ($c->attributes->length) $c->removeAttribute($c->attributes->item(0)->name);
+            foreach ($keep as $n => $v) $c->setAttribute($n, $v);
+            if ($tag === 'a') { $c->setAttribute('rel', 'nofollow noopener'); $c->setAttribute('target', '_blank'); }
+            if ($tag === 'img') $c->setAttribute('loading', 'lazy');
+        }
+    };
+    $walk($root);
+    $html = '';
+    foreach ($root->childNodes as $ch) $html .= $doc->saveHTML($ch);
+    return $html;
+}
+
+// Reviews written in admin.php (Reviews panel) and approved customer reviews - data/posts/<slug>/reviews.json
+function zv_reviews($slug) {
+    $web = zv_post_web($slug);
+    $all = json_decode((string)@file_get_contents(ZV_ROOT . '/' . $web . '/reviews.json'), true);
+    $out = array('list' => array(), 'count' => 0, 'avg' => 0, 'dist' => array(5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0));
+    if (!is_array($all)) return $out;
+    $map = array(); $order = array();
+    foreach ($all as $r) {
+        if (!is_array($r) || !empty($r['parent_id']) || (isset($r['approved']) && $r['approved'] === false)) continue;
+        $id = isset($r['id']) ? (string)$r['id'] : uniqid();
+        $imgs = array(); foreach ((isset($r['images']) && is_array($r['images']) ? $r['images'] : array()) as $fn) { $fn = basename((string)$fn); if ($fn !== '') $imgs[] = $web . '/img/' . $fn; }
+        $map[$id] = array('name' => trim(isset($r['name']) ? (string)$r['name'] : '') ?: 'Customer', 'rating' => max(1, min(5, (int)(isset($r['rating']) ? $r['rating'] : 5))),
+            'text' => trim(isset($r['text']) ? (string)$r['text'] : ''), 'date' => isset($r['date']) ? (string)$r['date'] : '', 'images' => $imgs, 'replies' => array());
+        $order[] = $id;
+    }
+    foreach ($all as $r) {
+        if (!is_array($r) || empty($r['parent_id']) || !isset($map[$r['parent_id']])) continue;
+        if (isset($r['approved']) && $r['approved'] === false) continue;
+        $map[$r['parent_id']]['replies'][] = array('admin' => !empty($r['is_admin']), 'name' => !empty($r['is_admin']) ? 'ZAVI COLLECTION' : (string)(isset($r['name']) ? $r['name'] : ''), 'text' => trim(isset($r['text']) ? (string)$r['text'] : ''), 'date' => isset($r['date']) ? (string)$r['date'] : '');
+    }
+    $sum = 0;
+    foreach ($order as $id) { $out['list'][] = $map[$id]; $sum += $map[$id]['rating']; $out['dist'][$map[$id]['rating']]++; }
+    $out['count'] = count($out['list']);
+    $out['avg'] = $out['count'] ? round($sum / $out['count'], 1) : 0;
+    return $out;
+}
+
 // ---------------------------------------------------------------- product queries
 function zv_hydrate(array $r) {
     $r['colors'] = zv_arr($r['colors']); $r['sizes'] = zv_arr($r['sizes']); $r['size_stock'] = zv_arr($r['size_stock']);
     $r['specs'] = zv_arr($r['specs']); $r['features'] = zv_arr($r['features']); $r['highlights'] = zv_arr($r['highlights']);
     $r['images'] = array();
+    $x = zv_arr(isset($r['extra']) ? $r['extra'] : '');
+    $r['extra'] = $x + array('whatsapp' => '', 'badge' => '', 'variants' => array(), 'tiers' => array(), 'promos' => array(), 'offer' => null,
+        'detail_html' => '', 'detail_images' => array(), 'detail_img_pos' => 'bottom', 'legal' => 'ecommerce', 'related' => array());
     return $r;
 }
 function zv_attach_images(array &$rows, $all = false) {
@@ -642,25 +793,46 @@ function zv_avail(array $p, $size) {
     if ($p['stock'] !== null && $p['stock'] !== '') return (int)$p['stock'];
     return null;
 }
-function zv_validate_choice(array $p, $size, $color) {
+function zv_validate_choice(array $p, $size, $color, $variant = '') {
     if ($p['sizes'] && !in_array($size, $p['sizes'], true)) return 'Please select a size.';
-    if (!$p['sizes']) $size = '';
     $names = array(); foreach ($p['colors'] as $c) $names[] = $c['name'];
     if (count($names) > 1 && !in_array($color, $names, true)) return 'Please select a colour.';
+    if ($p['extra']['variants'] && !zv_variant($p, $variant)) return 'Please select an option.';
     return true;
 }
-function zv_cart_add($pid, $size, $color, $qty) {
+function zv_variant(array $p, $name) {
+    foreach ($p['extra']['variants'] as $v) if ($v['name'] === $name) return $v;
+    return null;
+}
+// price of one piece (variant price when the admin set one)
+function zv_unit_price(array $p, $variant) {
+    $v = $variant !== '' ? zv_variant($p, $variant) : null;
+    return ($v && $v['price'] > 0) ? $v['price'] : (int)$p['price'];
+}
+// quantity discount % from the admin's "qty_opts" tiers (e.g. 2 pcs = 13%, 3 pcs = 18%)
+function zv_tier_pct(array $p, $qty) {
+    $pct = 0; foreach ($p['extra']['tiers'] as $t) if ($qty >= $t['count']) $pct = $t['discount'];
+    return $pct;
+}
+function zv_live_promos(array $p) {
+    $out = array(); foreach ($p['extra']['promos'] as $pr) if (!$pr['expires'] || $pr['expires'] > time()) $out[] = $pr;
+    usort($out, function ($a, $b) { return $b['percent'] - $a['percent']; });
+    return $out;
+}
+function zv_cart_add($pid, $size, $color, $qty, $variant = '') {
     $p = zv_product_by_id($pid); if (!$p) return 'This product is no longer available.';
-    $size = trim((string)$size); $color = trim((string)$color);
+    $size = trim((string)$size); $color = trim((string)$color); $variant = trim((string)$variant);
     if (count($p['colors']) === 1 && $color === '') $color = $p['colors'][0]['name'];
+    if (count($p['extra']['variants']) === 1 && $variant === '') $variant = $p['extra']['variants'][0]['name'];
     if (!$p['sizes']) $size = '';
-    $ok = zv_validate_choice($p, $size, $color); if ($ok !== true) return $ok;
+    if (!$p['extra']['variants']) $variant = '';
+    $ok = zv_validate_choice($p, $size, $color, $variant); if ($ok !== true) return $ok;
     $qty = max(1, min(10, (int)$qty));
-    $cart = zv_cart(); $key = $p['id'] . '|' . $size . '|' . $color;
+    $cart = zv_cart(); $key = $p['id'] . '|' . $size . '|' . $color . '|' . $variant;
     $have = isset($cart[$key]) ? $cart[$key]['qty'] : 0;
     $av = zv_avail($p, $size);
     if ($av !== null && $have + $qty > $av) return $av <= 0 ? 'Sorry, this ' . ($size !== '' ? 'size' : 'item') . ' is sold out.' : 'Only ' . $av . ' left in stock.';
-    $cart[$key] = array('pid' => (int)$p['id'], 'size' => $size, 'color' => $color, 'qty' => min(10, $have + $qty));
+    $cart[$key] = array('pid' => (int)$p['id'], 'size' => $size, 'color' => $color, 'variant' => $variant, 'qty' => min(10, $have + $qty));
     zv_cart_save($cart);
     return true;
 }
@@ -673,21 +845,50 @@ function zv_cart_set($key, $qty) {
     if ($av !== null && $qty > $av) return 'Only ' . max(0, $av) . ' left in stock.';
     $cart[$key]['qty'] = min(10, $qty); zv_cart_save($cart); return true;
 }
+// coupon = one of the admin's per-product promo codes; applies to the products that have it
+function zv_coupon_set($code) {
+    zv_session();
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$code));
+    if ($code === '') { unset($_SESSION['zv_coupon']); return true; }
+    foreach (zv_cart() as $it) {
+        $p = zv_product_by_id($it['pid']); if (!$p) continue;
+        foreach (zv_live_promos($p) as $pr) if ($pr['code'] === $code) { $_SESSION['zv_coupon'] = $code; return true; }
+    }
+    return 'This code is not valid for the items in your bag (or it has expired).';
+}
 function zv_cart_lines() {
-    $lines = array(); $sub = 0; $count = 0; $cart = zv_cart(); $changed = false;
+    zv_session();
+    $lines = array(); $sub = 0; $disc = 0; $count = 0; $cart = zv_cart(); $changed = false;
+    $coupon = isset($_SESSION['zv_coupon']) ? $_SESSION['zv_coupon'] : ''; $couponUsed = false;
+    $prods = array(); $perProductQty = array();
     foreach ($cart as $key => $it) {
         $p = zv_product_by_id($it['pid']);
         if (!$p) { unset($cart[$key]); $changed = true; continue; }
+        $prods[$key] = $p; $perProductQty[$p['id']] = (isset($perProductQty[$p['id']]) ? $perProductQty[$p['id']] : 0) + $it['qty'];
+    }
+    foreach ($prods as $key => $p) {
+        $it = $cart[$key]; $variant = isset($it['variant']) ? $it['variant'] : '';
         $av = zv_avail($p, $it['size']);
-        $lt = $p['price'] * $it['qty'];
-        $lines[] = array('key' => $key, 'p' => $p, 'size' => $it['size'], 'color' => $it['color'], 'qty' => $it['qty'],
-            'line' => $lt, 'avail' => $av, 'problem' => ($av !== null && $it['qty'] > $av) ? ($av <= 0 ? 'Sold out' : 'Only ' . $av . ' left') : '');
-        $sub += $lt; $count += $it['qty'];
+        $unit = zv_unit_price($p, $variant);
+        $base = $unit * $it['qty'];
+        $tierPct = zv_tier_pct($p, $perProductQty[$p['id']]);
+        $tierDisc = (int)round($base * $tierPct / 100);
+        $cPct = 0;
+        if ($coupon !== '') foreach (zv_live_promos($p) as $pr) if ($pr['code'] === $coupon) { $cPct = $pr['percent']; break; }
+        if ($cPct) $couponUsed = true;
+        $cDisc = (int)round(($base - $tierDisc) * $cPct / 100);
+        $line = $base - $tierDisc - $cDisc;
+        $lines[] = array('key' => $key, 'p' => $p, 'size' => $it['size'], 'color' => $it['color'], 'variant' => $variant, 'qty' => $it['qty'],
+            'unit' => $unit, 'base' => $base, 'tier_pct' => $tierPct, 'coupon_pct' => $cPct, 'disc' => $tierDisc + $cDisc, 'line' => $line,
+            'avail' => $av, 'problem' => ($av !== null && $it['qty'] > $av) ? ($av <= 0 ? 'Sold out' : 'Only ' . $av . ' left') : '');
+        $sub += $base; $disc += $tierDisc + $cDisc; $count += $it['qty'];
     }
     if ($changed) zv_cart_save($cart);
+    if ($coupon !== '' && !$couponUsed) { unset($_SESSION['zv_coupon']); $coupon = ''; }
     $d = zv_content(); $fee = (int)$d['delivery']['fee']; $free = (int)$d['delivery']['free_over'];
-    $delivery = ($count === 0 || ($free > 0 && $sub >= $free)) ? 0 : $fee;
-    return array('lines' => $lines, 'subtotal' => $sub, 'delivery' => $delivery, 'total' => $sub + $delivery, 'count' => $count);
+    $after = $sub - $disc;
+    $delivery = ($count === 0 || ($free > 0 && $after >= $free)) ? 0 : $fee;
+    return array('lines' => $lines, 'subtotal' => $sub, 'discount' => $disc, 'coupon' => $coupon, 'delivery' => $delivery, 'total' => $after + $delivery, 'count' => $count);
 }
 function zv_cart_count() { $n = 0; foreach (zv_cart() as $it) $n += (int)$it['qty']; return $n; }
 
@@ -735,10 +936,12 @@ function zv_admin_order_records(array $order, array $lines) {
         $variant = array();
         if ($l['size'] !== '') $variant[] = 'Size: ' . $l['size'];
         if ($l['color'] !== '') $variant[] = 'Colour: ' . $l['color'];
+        if ($l['variant'] !== '') $variant[] = 'Option: ' . $l['variant'];
+        if ($l['tier_pct']) $variant[] = 'Qty discount ' . $l['tier_pct'] . '%';
         $id = uniqid(); $ids[$i] = $id;
         $recs[] = array(
             'id' => $id, 'slug' => $l['p']['slug'], 'product_title' => $l['p']['title'], 'variant' => implode(' | ', $variant),
-            'coupon' => '', 'coupon_percent' => 0, 'name' => $order['name'], 'city' => $order['city'], 'phone' => $order['phone'],
+            'coupon' => $l['coupon_pct'] ? $order['coupon'] : '', 'coupon_percent' => (int)$l['coupon_pct'], 'name' => $order['name'], 'city' => $order['city'], 'phone' => $order['phone'],
             'whatsapp' => '', 'address' => $order['address'] . ($order['notes'] !== '' ? ' (Note: ' . $order['notes'] . ')' : ''),
             'product_type' => $l['p']['slug'], 'quantity' => $l['qty'],
             'total_amount' => $l['line'] + ($i === 0 ? $order['delivery_fee'] : 0),
@@ -787,18 +990,18 @@ function zv_place_order(array $in) {
     $no = 'ZV' . date('ymd') . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
     $order = array('order_no' => $no, 'name' => mb_substr($name, 0, 120), 'phone' => $phone, 'email' => mb_substr($email, 0, 190),
         'address' => mb_substr($address, 0, 500), 'city' => $city, 'notes' => mb_substr($notes, 0, 500),
-        'subtotal' => $cart['subtotal'], 'delivery_fee' => $cart['delivery'], 'total' => $cart['total'], 'created_at' => zv_now());
+        'subtotal' => $cart['subtotal'], 'discount' => $cart['discount'], 'coupon' => $cart['coupon'], 'delivery_fee' => $cart['delivery'], 'total' => $cart['total'], 'created_at' => zv_now());
     $db->beginTransaction();
     try {
-        $db->prepare('INSERT INTO zv_orders (order_no,customer_id,name,phone,email,address,city,notes,payment_method,subtotal,delivery_fee,total,status,created_at)
-            VALUES (?,?,?,?,?,?,?,?,"cod",?,?,?,"new",?)')->execute(array($no, $c ? $c['id'] : null, $order['name'], $phone, $order['email'],
-            $order['address'], $city, $order['notes'], $order['subtotal'], $order['delivery_fee'], $order['total'], $order['created_at']));
+        $db->prepare('INSERT INTO zv_orders (order_no,customer_id,name,phone,email,address,city,notes,payment_method,subtotal,discount,coupon,delivery_fee,total,status,created_at)
+            VALUES (?,?,?,?,?,?,?,?,"cod",?,?,?,?,?,"new",?)')->execute(array($no, $c ? $c['id'] : null, $order['name'], $phone, $order['email'],
+            $order['address'], $city, $order['notes'], $order['subtotal'], $order['discount'], $order['coupon'], $order['delivery_fee'], $order['total'], $order['created_at']));
         $oid = (int)$db->lastInsertId();
         zv_posts_reduce_stock($cart['lines']);                  // throws if something sold out meanwhile
         $adminIds = zv_admin_order_records($order, $cart['lines']);
-        $it = $db->prepare('INSERT INTO zv_order_items (order_id,product_id,slug,title,size,color,qty,unit_price,line_total,image,admin_order_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+        $it = $db->prepare('INSERT INTO zv_order_items (order_id,product_id,slug,title,size,color,variant,qty,unit_price,line_total,image,admin_order_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
         foreach ($cart['lines'] as $i => $l) {
-            $it->execute(array($oid, $l['p']['id'], $l['p']['slug'], $l['p']['title'], $l['size'], $l['color'], $l['qty'], $l['p']['price'], $l['line'],
+            $it->execute(array($oid, $l['p']['id'], $l['p']['slug'], $l['p']['title'], $l['size'], $l['color'], $l['variant'], $l['qty'], $l['unit'], $l['line'],
                 isset($l['p']['images'][0]) ? $l['p']['images'][0] : '', $adminIds[$i]));
         }
         if ($c && ($c['address'] === '' || $c['city'] === '')) $db->prepare('UPDATE zv_customers SET address=?, city=? WHERE id=?')->execute(array($order['address'], $city, $c['id']));
@@ -809,7 +1012,7 @@ function zv_place_order(array $in) {
     }
     try { zv_sync_products(true); } catch (Exception $e) { /* refreshed on next page view */ }
     zv_cart_save(array());
-    zv_session(); $_SESSION['zv_last_order'] = $no;
+    zv_session(); $_SESSION['zv_last_order'] = $no; unset($_SESSION['zv_coupon']);
     return array('ok' => true, 'order_no' => $no);
 }
 

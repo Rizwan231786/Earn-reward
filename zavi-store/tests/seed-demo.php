@@ -40,6 +40,44 @@ foreach ($demo as $i => $d) {
         'pay_cod' => true, 'created_at' => date('Y-m-d H:i:s', time() - (count($demo) - $i) * 3600),
     );
 }
+// One product with every admin option filled in (like a real New Post): WhatsApp, badge, variants with
+// own price/photo, quantity discount tiers, promo code, specs, key features, highlights, rich detail
+// (incl. things the sanitiser must remove), detail image, legal notice, related products + reviews.
+foreach ($posts as &$p) {
+    if ($p['slug'] !== 'ivory-dress') continue;
+    copy($root . '/assets/demo/p-floral-dress.jpg', $root . '/data/posts/ivory-dress/img/v-unstitched.jpg');
+    copy($root . '/assets/demo/story-rack.jpg', $root . '/data/posts/ivory-dress/img/detail-1.jpg');
+    $p['whatsapp'] = 'https://wa.me/923001234567?text=Ivory%20dress';
+    $p['discount'] = '20% OFF';
+    $p['orig_price'] = '7999';
+    $p['variants'] = array(
+        array('name' => 'Stitched', 'price' => 6499, 'old_price' => 7999, 'is_bundle' => false, 'image' => '', 'preview' => ''),
+        array('name' => 'Unstitched', 'price' => 4999, 'old_price' => 0, 'is_bundle' => false, 'image' => 'v-unstitched.jpg', 'preview' => 'v-unstitched.jpg'),
+    );
+    $p['qty_mode'] = 'discount';
+    $p['qty_opts'] = array(array('count' => 1, 'discount' => 0), array('count' => 2, 'discount' => 10), array('count' => 3, 'discount' => 15));
+    $p['promo_codes'] = array(array('code' => 'ZAVI10', 'percent' => 10, 'expires' => time() + 2 * 86400), array('code' => 'OLD50', 'percent' => 50, 'expires' => time() - 3600));
+    $p['specs'] = array(array('emoji' => '*', 'key' => 'Pieces', 'value' => '1 Piece'), array('emoji' => '#', 'key' => 'Neckline', 'value' => 'Round'), array('emoji' => '#', 'key' => 'Empty', 'value' => ''));
+    $p['features'] = array(array('emoji' => '->', 'text' => 'Soft pleated skirt'), array('emoji' => '->', 'text' => 'Concealed back zip'));
+    $p['benefits'] = array(array('emoji' => 'v', 'title' => 'Easy to style', 'desc' => 'Dress it up or down'), array('emoji' => 'v', 'title' => 'All-day comfort', 'desc' => 'Light, breathable feel'));
+    $p['description'] = 'An ivory pleated midi dress with a clean round neckline.';
+    $p['detail'] = '<h3>The design</h3><p>Fine pleats fall from the waist for easy movement.</p><script>alert(1)</script>'
+        . '<p onclick="alert(2)">Finished with a <a href="javascript:alert(3)">concealed zip</a> and <b>neat seams</b>.</p>'
+        . '<img src="x.jpg" onerror="alert(4)"><ul><li>Midi length</li><li>Round neck</li></ul>';
+    $p['detail_images'] = array('detail-1.jpg');
+    $p['detail_img_pos'] = 'bottom';
+    $p['legal_type'] = 'ecommerce';
+    $p['related_slugs'] = array('camel-coat', 'floral-dress');
+    $now = date('Y-m-d H:i:s');
+    file_put_contents($root . '/data/posts/ivory-dress/reviews.json', json_encode(array(
+        array('id' => 'r1', 'name' => 'Ayesha K.', 'rating' => 5, 'text' => 'Beautiful fit and the fabric feels lovely.', 'images' => array('1.jpg'), 'date' => $now, 'is_admin' => false, 'parent_id' => null, 'approved' => true),
+        array('id' => 'r2', 'name' => 'Sana', 'rating' => 4, 'text' => 'Nice dress, delivery took 4 days.', 'images' => array(), 'date' => $now, 'is_admin' => false, 'parent_id' => null),
+        array('id' => 'r3', 'name' => 'Admin written', 'rating' => 5, 'text' => 'Exactly like the pictures.', 'images' => array(), 'date' => $now, 'is_admin' => false, 'parent_id' => null, 'approved' => true),
+        array('id' => 'r4', 'name' => 'Pending person', 'rating' => 1, 'text' => 'NOT APPROVED YET', 'images' => array(), 'date' => $now, 'is_admin' => false, 'parent_id' => null, 'approved' => false),
+        array('id' => 'r5', 'name' => 'Admin', 'rating' => 0, 'text' => 'Thank you Sana! We are speeding up delivery.', 'images' => array(), 'date' => $now, 'is_admin' => true, 'parent_id' => 'r2'),
+    ), JSON_PRETTY_PRINT));
+}
+unset($p);
 file_put_contents($pj, json_encode($posts, JSON_PRETTY_PRINT));
 require $root . '/store/lib.php';
 zv_sync_products(true);

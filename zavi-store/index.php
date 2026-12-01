@@ -140,8 +140,9 @@ function zv_bag_html() {
       <a href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>" class="bag-img"><?php if (!empty($p['images'][0])): ?><img src="<?= zv_h($p['images'][0]) ?>" alt="" loading="lazy"><?php endif; ?></a>
       <div class="bag-info">
         <a class="bag-t" href="<?= zv_h(zv_url(array('p' => $p['slug']))) ?>"><?= zv_h($p['title']) ?></a>
-        <div class="bag-v"><?= $l['size'] !== '' ? 'Size: ' . zv_h($l['size']) : '' ?><?= $l['size'] !== '' && $l['color'] !== '' ? ' &middot; ' : '' ?><?= $l['color'] !== '' ? 'Colour: ' . zv_h($l['color']) : '' ?></div>
-        <div class="bag-p"><?= zv_money($p['price']) ?></div>
+        <div class="bag-v"><?= zv_h(implode(' · ', array_filter(array($l['variant'], $l['size'] !== '' ? 'Size: ' . $l['size'] : '', $l['color'] !== '' ? 'Colour: ' . $l['color'] : '')))) ?></div>
+        <div class="bag-p"><?php if ($l['disc']): ?><s><?= zv_money($l['base']) ?></s> <span class="sale"><?= zv_money($l['line']) ?></span><?php else: ?><?= zv_money($l['line']) ?><?php endif; ?></div>
+        <?php if ($l['tier_pct'] || $l['coupon_pct']): ?><div class="bag-save"><?= $l['tier_pct'] ? 'Quantity discount ' . zv_h($l['tier_pct']) . '%' : '' ?><?= $l['tier_pct'] && $l['coupon_pct'] ? ' + ' : '' ?><?= $l['coupon_pct'] ? 'Code ' . zv_h($b['coupon']) . ' ' . (int)$l['coupon_pct'] . '%' : '' ?></div><?php endif; ?>
         <?php if ($l['problem']): ?><div class="bag-warn"><?= zv_h($l['problem']) ?></div><?php endif; ?>
         <div class="bag-row">
           <div class="qty" data-key="<?= zv_h($l['key']) ?>">
@@ -154,7 +155,8 @@ function zv_bag_html() {
   <?php endforeach; ?>
   </ul>
   <div class="bag-foot">
-    <div class="bag-sum"><span>SUBTOTAL</span><b><?= zv_money($b['subtotal']) ?></b></div>
+    <?php if ($b['discount']): ?><div class="bag-sum bag-disc"><span>YOU SAVE</span><b>-<?= zv_money($b['discount']) ?></b></div><?php endif; ?>
+    <div class="bag-sum"><span>SUBTOTAL</span><b><?= zv_money($b['subtotal'] - $b['discount']) ?></b></div>
     <div class="bag-note"><?= $b['delivery'] ? 'Delivery ' . zv_money($b['delivery']) . ' added at checkout.' : 'Free delivery &middot; Cash on Delivery' ?></div>
     <a class="btn btn-block" href="<?= zv_h(zv_url(array('checkout' => 1))) ?>">CHECKOUT</a>
   </div>
@@ -174,11 +176,14 @@ if (isset($_GET['api'])) {
         case 'bag':
             zv_json_out(array('ok' => true, 'html' => zv_bag_html(), 'counts' => $counts()));
         case 'cart_add':
-            $r = zv_cart_add((int)zv_post('pid'), zv_post('size'), zv_post('color'), (int)zv_post('qty', '1'));
+            $r = zv_cart_add((int)zv_post('pid'), zv_post('size'), zv_post('color'), (int)zv_post('qty', '1'), zv_post('variant'));
             zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? 'Added to bag' : $r, 'html' => $r === true ? zv_bag_html() : '', 'counts' => $counts()));
         case 'cart_set':
             $r = zv_cart_set(zv_post('key'), (int)zv_post('qty'));
             zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? '' : $r, 'html' => zv_bag_html(), 'counts' => $counts()));
+        case 'coupon':
+            $r = zv_coupon_set(zv_post('code'));
+            zv_json_out(array('ok' => $r === true, 'msg' => $r === true ? (zv_post('code') === '' ? 'Code removed' : 'Code applied') : $r));
         case 'wish':
             $on = zv_wish_toggle((int)zv_post('pid'));
             zv_json_out(array('ok' => $on !== null, 'on' => (bool)$on, 'msg' => $on === null ? 'Product not found' : ($on ? 'Saved to wishlist' : 'Removed from wishlist'), 'counts' => $counts()));
@@ -187,7 +192,8 @@ if (isset($_GET['api'])) {
             if (!$p) zv_json_out(array('ok' => false, 'msg' => 'Product not found'));
             $sizes = array(); foreach ($p['sizes'] as $s) { $av = zv_avail($p, $s); $sizes[] = array('name' => $s, 'out' => $av !== null && $av <= 0); }
             zv_json_out(array('ok' => true, 'id' => (int)$p['id'], 'title' => $p['title'], 'price' => zv_price_html($p), 'img' => isset($p['images'][0]) ? $p['images'][0] : '',
-                'url' => zv_url(array('p' => $p['slug'])), 'sizes' => $sizes, 'colors' => $p['colors'], 'out' => !$p['in_stock']));
+                'url' => zv_url(array('p' => $p['slug'])), 'sizes' => $sizes, 'colors' => $p['colors'], 'out' => !$p['in_stock'],
+                'variants' => array_map(function ($v) use ($p) { return array('name' => $v['name'], 'price' => zv_money($v['price'] > 0 ? $v['price'] : $p['price'])); }, $p['extra']['variants'])));
         case 'search':
             $q = trim(zv_get('q'));
             if (mb_strlen($q) < 2) zv_json_out(array('ok' => true, 'items' => array()));
@@ -591,12 +597,51 @@ elseif ($view === 'list'):
 <?php endif;
 
 // ================================================================ PRODUCT
+// Everything the admin set in admin.php > New Post is shown here (JJ-style layout):
+// variants, quantity discounts, promo codes / offer, WhatsApp order, rich description + images,
+// key features, specifications, highlights, legal note, related products and reviews.
 elseif ($view === 'product'):
-    $p = $product; $on = in_array((int)$p['id'], $wish, true);
+    $p = $product; $X = $p['extra']; $on = in_array((int)$p['id'], $wish, true);
     $colors = $p['colors']; $oneColor = count($colors) === 1;
-    $related = zv_products(array('cat' => $p['category'] !== '' ? $p['category'] : null, 'exclude' => $p['id'], 'limit' => 8));
-    if (!$related['items']) $related = zv_products(array('exclude' => $p['id'], 'limit' => 8, 'sort' => 'new')); ?>
+    $vars = $X['variants']; $oneVar = count($vars) === 1;
+    $promos = zv_live_promos($p);
+    $rv = zv_reviews($p['slug']);
+    $relItems = array(); $relIds = array((int)$p['id'] => 1);
+    foreach ($X['related'] as $rs) { $rp = zv_product($rs); if ($rp && !isset($relIds[(int)$rp['id']])) { $relItems[] = $rp; $relIds[(int)$rp['id']] = 1; } }
+    foreach (array(array('cat' => $p['category'] !== '' ? $p['category'] : null), array('sort' => 'new')) as $ro) {
+        if (count($relItems) >= 8) break;
+        $r2 = zv_products($ro + array('exclude' => $p['id'], 'limit' => 12));
+        foreach ($r2['items'] as $rp) { if (count($relItems) >= 8) break; if (!isset($relIds[(int)$rp['id']])) { $relItems[] = $rp; $relIds[(int)$rp['id']] = 1; } }
+    }
+    $waText = rawurlencode('Assalam o Alaikum, I would like to order: ' . $p['title'] . ' (' . zv_money($p['price']) . ') ' . strtok(zv_base_url(), '?') . '?p=' . $p['slug']);
+    $waUrl = $X['whatsapp'];
+    if ($waUrl !== '' && preg_match('/^\+?[0-9][0-9 -]{7,}$/', $waUrl)) $waUrl = 'https://wa.me/' . preg_replace('/\D/', '', $waUrl) . '?text=' . $waText;
+    if ($waUrl === '' && preg_replace('/\D/', '', $C['contact']['whatsapp']) !== '') $waUrl = 'https://wa.me/' . preg_replace('/\D/', '', $C['contact']['whatsapp']) . '?text=' . $waText;
+    if ($waUrl !== '' && !preg_match('~^https://(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|web\.whatsapp\.com)/~i', $waUrl)) $waUrl = '';
+    $stars = function ($r) { $w = max(0, min(100, $r * 20)); return '<span class="stars" role="img" aria-label="' . zv_h(number_format($r, 1)) . ' out of 5"><span style="width:' . $w . '%">&#9733;&#9733;&#9733;&#9733;&#9733;</span>&#9733;&#9733;&#9733;&#9733;&#9733;</span>'; };
+    // description + detail images, placed where the admin chose (top / inline / bottom)
+    $detail = $X['detail_html']; $imgs = array();
+    foreach ($X['detail_images'] as $i => $di) $imgs[] = '<figure class="dimg"><img src="' . zv_h($di) . '" alt="' . zv_h($p['title']) . ' - detail ' . ($i + 1) . '" loading="lazy"></figure>';
+    if ($imgs) {
+        if ($X['detail_img_pos'] === 'top') $detail = implode('', $imgs) . $detail;
+        elseif ($X['detail_img_pos'] === 'inline' && substr_count(strtolower($detail), '</p>') > 1) {
+            $parts = preg_split('~(</p>)~i', $detail, -1, PREG_SPLIT_DELIM_CAPTURE); $chunks = array(); $buf = '';
+            foreach ($parts as $pt) { $buf .= $pt; if (strtolower($pt) === '</p>') { $chunks[] = $buf; $buf = ''; } }
+            if ($buf !== '') $chunks[] = $buf;
+            $step = max(1, (int)floor(count($chunks) / count($imgs))); $detail = ''; $k = 0;
+            foreach ($chunks as $ci => $ch) { $detail .= $ch; if (($ci + 1) % $step === 0 && $k < count($imgs)) $detail .= $imgs[$k++]; }
+            while ($k < count($imgs)) $detail .= $imgs[$k++];
+        } else $detail .= implode('', $imgs);
+    }
+    $legal = array('ecommerce' => 'This product is intended for lawful use only. Product images are for illustration purposes. Actual product may vary slightly. ZAVI COLLECTION is not liable for any misuse. Returns are subject to our return policy. All prices include applicable taxes.',
+        'electric' => 'This product is intended for legal use only. Users are responsible for complying with all local laws and regulations. Product images are for illustration purposes.',
+        'medicine' => 'Please consult a qualified professional before use. Product images are for illustration purposes.');
+    $legalText = isset($legal[$X['legal']]) ? $legal[$X['legal']] : ''; ?>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="./">Home</a><?php if ($p['category'] !== ''): ?> / <a href="<?= zv_h(zv_url(array('c' => zv_slugify($p['category'])))) ?>"><?= zv_h($p['category']) ?></a><?php endif; ?> / <span><?= zv_h($p['title']) ?></span></nav>
+<?php if ($X['offer']): ?><div class="offer-bar"><?= zv_h($X['offer']['text']) ?><?php if ($X['offer']['code'] !== ''): ?> &middot; CODE <b><?= zv_h($X['offer']['code']) ?></b><?php endif; ?></div><?php endif; ?>
+<?php if ($promos): $tp = $promos[0]; ?>
+<div class="deal" data-deal="<?= (int)$tp['expires'] ?>">USE CODE <b><?= zv_h($tp['code']) ?></b> FOR <?= (int)$tp['percent'] ?>% OFF AT CHECKOUT<?php if ($tp['expires']): ?> <span class="deal-t">&middot; ENDS IN <b data-left>--:--:--</b></span><?php endif; ?></div>
+<?php endif; ?>
 <section class="pdp">
   <div class="gal<?= count($p['images']) > 1 ? '' : ' gal-one' ?>" data-gallery>
     <div class="gal-main slider" data-slider>
@@ -610,12 +655,21 @@ elseif ($view === 'product'):
     <?php endif; ?>
   </div>
   <div class="pi">
-    <?php if (zv_is_new_row($p) && $p['in_stock']): ?><span class="pi-tag">NEW IN</span><?php endif; ?>
+    <div class="pi-tags"><?php if (zv_is_new_row($p) && $p['in_stock']): ?><span class="pi-tag">NEW IN</span><?php endif; ?><?php if ($X['badge'] !== ''): ?><span class="pi-tag pi-badge"><?= zv_h($X['badge']) ?></span><?php endif; ?></div>
     <h1 class="pi-t"><?= zv_h($p['title']) ?></h1>
+    <?php if ($rv['count']): ?><a class="pi-rate" href="#reviews"><?= $stars($rv['avg']) ?> <b><?= zv_h(number_format($rv['avg'], 1)) ?></b> (<?= (int)$rv['count'] ?> <?= $rv['count'] === 1 ? 'review' : 'reviews' ?>)</a><?php endif; ?>
     <?php if ($p['sku'] !== ''): ?><p class="pi-sku">SKU: <?= zv_h($p['sku']) ?></p><?php endif; ?>
-    <div class="pi-p"><?= zv_price_html($p) ?></div>
+    <div class="pi-p" id="piPrice"><?= zv_price_html($p) ?></div>
     <p class="pi-tax">Price includes all taxes. Free delivery &middot; Cash on Delivery.</p>
-    <form class="buy" id="buyForm" data-pid="<?= (int)$p['id'] ?>" onsubmit="return false">
+    <form class="buy" id="buyForm" data-pid="<?= (int)$p['id'] ?>" data-tiers="<?= zv_h(zv_json($X['tiers'])) ?>" data-base="<?= (int)$p['price'] ?>" onsubmit="return false">
+      <?php if ($vars): ?>
+      <fieldset class="opt"><legend>SELECT OPTION: <b id="varName"><?= $oneVar ? zv_h($vars[0]['name']) : 'Select' ?></b></legend>
+        <div class="vr"><?php foreach ($vars as $vi => $v): $vp = $v['price'] > 0 ? $v['price'] : (int)$p['price']; ?>
+          <label><input type="radio" name="variant" value="<?= zv_h($v['name']) ?>" data-price="<?= (int)$vp ?>" data-old="<?= (int)$v['old_price'] ?>" data-img="<?= zv_h($v['preview'] !== '' ? $v['preview'] : $v['image']) ?>"<?= $oneVar ? ' checked' : '' ?>>
+            <span><?php if ($v['image'] !== ''): ?><img src="<?= zv_h($v['image']) ?>" alt="" loading="lazy"><?php endif; ?><em><?= zv_h($v['name']) ?></em><small><?= zv_money($vp) ?></small></span></label>
+        <?php endforeach; ?></div>
+      </fieldset>
+      <?php endif; ?>
       <?php if ($colors): ?>
       <fieldset class="opt"><legend>COLOUR: <b id="colName"><?= $oneColor ? zv_h($colors[0]['name']) : 'Select' ?></b></legend>
         <div class="sw"><?php foreach ($colors as $c): ?><label><input type="radio" name="color" value="<?= zv_h($c['name']) ?>"<?= $oneColor ? ' checked' : '' ?>><span style="background:<?= zv_h($c['hex']) ?>" title="<?= zv_h($c['name']) ?>"></span><i class="sr"><?= zv_h($c['name']) ?></i></label><?php endforeach; ?></div>
@@ -629,51 +683,98 @@ elseif ($view === 'product'):
         <?php foreach ($p['sizes'] as $s) { $av = zv_avail($p, $s); if ($av !== null && $av > 0 && $av <= 3) { echo '<p class="low" data-low="' . zv_h($s) . '" hidden>Only ' . (int)$av . ' left in ' . zv_h($s) . '</p>'; } } ?>
       </fieldset>
       <?php endif; ?>
+      <?php if ($X['tiers']): ?>
+      <fieldset class="opt"><legend>BUY MORE, SAVE MORE</legend>
+        <div class="tiers"><button type="button" data-tq="1"><b>1 PIECE</b><small>Regular price</small></button><?php foreach ($X['tiers'] as $t): ?><button type="button" data-tq="<?= (int)$t['count'] ?>"><b><?= (int)$t['count'] ?> PIECES</b><small>SAVE <?= zv_h(rtrim(rtrim(number_format($t['discount'], 1), '0'), '.')) ?>%</small></button><?php endforeach; ?></div>
+      </fieldset>
+      <?php endif; ?>
       <div class="buy-row">
         <div class="qty qty-l"><button type="button" data-step="-1" aria-label="Decrease quantity"><?= zv_icon('minus', 14) ?></button><input type="number" name="qty" value="1" min="1" max="10" inputmode="numeric" aria-label="Quantity"><button type="button" data-step="1" aria-label="Increase quantity"><?= zv_icon('plus', 14) ?></button></div>
         <button type="button" class="pi-wish<?= $on ? ' on' : '' ?>" data-wish="<?= (int)$p['id'] ?>" aria-pressed="<?= $on ? 'true' : 'false' ?>" aria-label="Add to wishlist"><?= zv_icon('heart', 22) ?></button>
       </div>
+      <p class="tier-note" id="tierNote" hidden></p>
       <p class="buy-err" id="buyErr" role="alert"></p>
       <?php if ($p['in_stock']): ?>
       <button type="button" class="btn btn-block" data-buy="bag">ADD TO BAG</button>
       <button type="button" class="btn btn-o btn-block" data-buy="now">BUY NOW</button>
       <?php else: ?><button type="button" class="btn btn-block" disabled>SOLD OUT</button><?php endif; ?>
+      <?php if ($waUrl !== ''): ?><a class="btn btn-wa btn-block" href="<?= zv_h($waUrl) ?>" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2l-.5-.3z"/></svg> ORDER ON WHATSAPP</a><?php endif; ?>
     </form>
     <div class="pi-del"><?= zv_icon('truck', 20) ?><div><b>Delivery all over Pakistan</b><span>Usually <?= zv_h($C['delivery']['eta']) ?>. Pay cash when your parcel arrives.</span></div></div>
     <div class="acc">
-      <?php if ($p['short_desc'] !== '' || trim($p['description']) !== '' || $p['features']): ?>
-      <details open><summary>PRODUCT DETAILS</summary><div class="acc-b">
-        <?php if ($p['short_desc'] !== ''): ?><p><?= nl2br(zv_h($p['short_desc'])) ?></p><?php endif; ?>
-        <?php foreach (preg_split('/\n\s*\n|\n/', $p['description']) as $para) if (trim($para) !== '') echo '<p>' . zv_h(trim($para)) . '</p>'; ?>
-        <?php if ($p['features']): ?><ul><?php foreach ($p['features'] as $ft) echo '<li>' . zv_h($ft) . '</li>'; ?></ul><?php endif; ?>
+      <?php if ($p['short_desc'] !== '' || $detail !== ''): ?>
+      <details open><summary>DESCRIPTION</summary><div class="acc-b rte">
+        <?php if ($p['short_desc'] !== ''): ?><p class="lead"><?= nl2br(zv_h($p['short_desc'])) ?></p><?php endif; ?>
+        <?= $detail ?>
       </div></details>
       <?php endif; ?>
+      <?php if ($p['features']): ?>
+      <details open><summary>KEY FEATURES</summary><div class="acc-b"><ul class="feat"><?php foreach ($p['features'] as $ft) echo '<li>' . zv_h($ft) . '</li>'; ?></ul></div></details>
+      <?php endif; ?>
       <?php if ($p['fabric'] !== '' || $p['embroidery'] !== '' || $p['design'] !== '' || $p['care'] !== '' || $p['specs']): ?>
-      <details><summary>FABRIC &amp; SPECIFICATIONS</summary><div class="acc-b"><table class="spec">
+      <details open><summary>SPECIFICATIONS</summary><div class="acc-b"><table class="spec">
         <?php foreach (array('Fabric' => $p['fabric'], 'Design' => $p['design'], 'Embroidery / Print' => $p['embroidery'], 'Care' => $p['care']) as $k => $val) if ($val !== '') echo '<tr><th>' . $k . '</th><td>' . zv_h($val) . '</td></tr>'; ?>
         <?php foreach ($p['specs'] as $s) echo '<tr><th>' . zv_h($s['key']) . '</th><td>' . zv_h($s['value']) . '</td></tr>'; ?>
       </table></div></details>
       <?php endif; ?>
       <?php if ($p['highlights']): ?>
-      <details><summary>HIGHLIGHTS</summary><div class="acc-b"><ul><?php foreach ($p['highlights'] as $hl) echo '<li><b>' . zv_h($hl['title']) . '</b>' . ($hl['desc'] !== '' ? ' - ' . zv_h($hl['desc']) : '') . '</li>'; ?></ul></div></details>
+      <details open><summary>PRODUCT HIGHLIGHTS</summary><div class="acc-b"><div class="hl"><?php foreach ($p['highlights'] as $hl): ?><div class="hl-it"><b><?= zv_h($hl['title']) ?></b><?php if ($hl['desc'] !== ''): ?><span><?= zv_h($hl['desc']) ?></span><?php endif; ?></div><?php endforeach; ?></div></div></details>
       <?php endif; ?>
       <details><summary>DELIVERY &amp; EXCHANGE</summary><div class="acc-b">
         <p><?= nl2br(zv_h($C['pages']['delivery']['body'])) ?></p><p><?= nl2br(zv_h($C['pages']['returns']['body'])) ?></p>
       </div></details>
+      <?php if ($legalText !== ''): ?><details><summary>PLEASE NOTE</summary><div class="acc-b"><p><?= zv_h($legalText) ?></p></div></details><?php endif; ?>
     </div>
   </div>
 </section>
-<?php if ($related['items']): ?>
+
+<section class="rev" id="reviews">
+  <div class="rev-h"><h2 class="sec-t">CUSTOMER REVIEWS</h2><button type="button" class="btn btn-o" data-open="revform" aria-controls="revform" aria-expanded="false">WRITE A REVIEW</button></div>
+  <?php if ($rv['count']): ?>
+  <div class="rev-sum">
+    <div class="rev-avg"><b><?= zv_h(number_format($rv['avg'], 1)) ?></b><?= $stars($rv['avg']) ?><span>Based on <?= (int)$rv['count'] ?> <?= $rv['count'] === 1 ? 'review' : 'reviews' ?></span></div>
+    <div class="rev-dist"><?php foreach ($rv['dist'] as $n => $c): ?><div><span><?= $n ?> &#9733;</span><i><em style="width:<?= $rv['count'] ? round($c * 100 / $rv['count']) : 0 ?>%"></em></i><span><?= (int)$c ?></span></div><?php endforeach; ?></div>
+  </div>
+  <div class="rev-list">
+    <?php foreach ($rv['list'] as $ri => $r): ?>
+    <article class="rv-it"<?= $ri >= 6 ? ' hidden data-more' : '' ?>>
+      <div class="rv-top"><b><?= zv_h($r['name']) ?></b><?= $stars($r['rating']) ?><?php if ($r['date'] !== '' && strtotime($r['date'])): ?><time><?= zv_h(date('d M Y', strtotime($r['date']))) ?></time><?php endif; ?></div>
+      <?php if ($r['text'] !== ''): ?><p><?= nl2br(zv_h($r['text'])) ?></p><?php endif; ?>
+      <?php if ($r['images']): ?><div class="rv-imgs"><?php foreach ($r['images'] as $im): ?><a href="<?= zv_h($im) ?>" target="_blank" rel="noopener"><img src="<?= zv_h($im) ?>" alt="Photo from <?= zv_h($r['name']) ?>" loading="lazy"></a><?php endforeach; ?></div><?php endif; ?>
+      <?php foreach ($r['replies'] as $rep): if ($rep['text'] === '') continue; ?><div class="rv-rep"><b><?= zv_h($rep['name']) ?></b><p><?= nl2br(zv_h($rep['text'])) ?></p></div><?php endforeach; ?>
+    </article>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($rv['count'] > 6): ?><div class="more"><button type="button" class="btn btn-o" data-rev-more>SHOW MORE REVIEWS</button></div><?php endif; ?>
+  <?php else: ?><p class="rev-none">No reviews yet. Be the first to review this product.</p><?php endif; ?>
+</section>
+<div class="modal" id="revform" role="dialog" aria-modal="true" aria-label="Write a review" hidden>
+  <form class="modal-b rev-f" data-review="<?= zv_h($p['slug']) ?>">
+    <div class="drawer-h"><b>WRITE A REVIEW</b><button type="button" data-close="revform" aria-label="Close"><?= zv_icon('close', 22) ?></button></div>
+    <div class="rev-fb">
+      <fieldset class="rate-in"><legend>YOUR RATING</legend><?php for ($i = 5; $i >= 1; $i--): ?><input type="radio" id="rt<?= $i ?>" name="rating" value="<?= $i ?>"<?= $i === 5 ? ' checked' : '' ?>><label for="rt<?= $i ?>" title="<?= $i ?> stars">&#9733;</label><?php endfor; ?></fieldset>
+      <label class="fl">Your name<input name="name" required maxlength="60" autocomplete="name" value="<?= $cust ? zv_h($cust['name']) : '' ?>"></label>
+      <label class="fl">Your review<textarea name="text" rows="4" required maxlength="1200"></textarea></label>
+      <label class="fl">Photos (optional, up to 3)<input type="file" name="images[]" accept="image/*" multiple></label>
+      <p class="buy-err" role="alert"></p>
+      <button class="btn btn-block" type="submit">SUBMIT REVIEW</button>
+      <p class="co-small">Reviews appear after a quick check by our team.</p>
+    </div>
+  </form>
+</div>
+<?php if ($relItems): ?>
 <section class="sec sec-prod"><div class="sec-h"><h2 class="sec-t">YOU MAY ALSO LIKE</h2></div>
-  <div class="slider prod-row" data-slider><?php foreach ($related['items'] as $rp) echo zv_card($rp, $wish); ?></div></section>
+  <div class="slider prod-row" data-slider><?php foreach ($relItems as $rp) echo zv_card($rp, $wish); ?></div><div class="dots" aria-hidden="true"></div></section>
 <?php endif; ?>
 <div class="modal" id="sizeguide" role="dialog" aria-modal="true" aria-label="Size guide" hidden>
   <div class="modal-b"><div class="drawer-h"><b>SIZE GUIDE (INCHES)</b><button type="button" data-close="sizeguide" aria-label="Close size guide"><?= zv_icon('close', 22) ?></button></div>
   <table class="sg"><?php foreach (explode("\n", trim($C['size_guide'])) as $i => $row) { $cells = array_map('trim', explode('|', $row)); echo '<tr>'; foreach ($cells as $cell) echo $i ? '<td>' . zv_h($cell) . '</td>' : '<th>' . zv_h($cell) . '</th>'; echo '</tr>'; } ?></table>
   <p class="sg-n">Measurements are of the garment. If you are between sizes, choose the larger size.</p></div>
 </div>
-<script type="application/ld+json"><?= json_encode(array('@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['title'], 'image' => $p['images'], 'description' => $p['short_desc'], 'sku' => $p['sku'],
-    'offers' => array('@type' => 'Offer', 'priceCurrency' => 'PKR', 'price' => $p['price'], 'availability' => $p['in_stock'] ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock')), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<?php $ld = array('@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['title'], 'image' => $p['images'], 'description' => $p['short_desc'], 'sku' => $p['sku'],
+    'offers' => array('@type' => 'Offer', 'priceCurrency' => 'PKR', 'price' => $p['price'], 'availability' => $p['in_stock'] ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'));
+if ($rv['count']) $ld['aggregateRating'] = array('@type' => 'AggregateRating', 'ratingValue' => $rv['avg'], 'reviewCount' => $rv['count']); ?>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php
 
 // ================================================================ BAG (full page fallback)
@@ -720,9 +821,10 @@ elseif ($view === 'checkout'):
       <h2>ORDER SUMMARY (<?= (int)$b['count'] ?>)</h2>
       <ul><?php foreach ($b['lines'] as $l): ?><li>
         <span class="co-img"><?php if (!empty($l['p']['images'][0])): ?><img src="<?= zv_h($l['p']['images'][0]) ?>" alt=""><?php endif; ?><i><?= (int)$l['qty'] ?></i></span>
-        <span class="co-it"><b><?= zv_h($l['p']['title']) ?></b><em><?= zv_h(trim(($l['size'] !== '' ? 'Size ' . $l['size'] : '') . ($l['color'] !== '' ? ' / ' . $l['color'] : ''), ' /')) ?></em><?php if ($l['problem']): ?><em class="bag-warn"><?= zv_h($l['problem']) ?></em><?php endif; ?></span>
+        <span class="co-it"><b><?= zv_h($l['p']['title']) ?></b><em><?= zv_h(implode(' / ', array_filter(array($l['variant'], $l['size'] !== '' ? 'Size ' . $l['size'] : '', $l['color'])))) ?></em><?php if ($l['problem']): ?><em class="bag-warn"><?= zv_h($l['problem']) ?></em><?php endif; ?></span>
         <span class="co-pr"><?= zv_money($l['line']) ?></span></li><?php endforeach; ?></ul>
-      <dl><dt>Subtotal</dt><dd><?= zv_money($b['subtotal']) ?></dd><dt>Delivery</dt><dd><?= $b['delivery'] ? zv_money($b['delivery']) : 'FREE' ?></dd><dt class="tot">Total</dt><dd class="tot"><?= zv_money($b['total']) ?></dd></dl>
+      <form class="coupon" data-coupon><label class="sr" for="cpn">Discount code</label><input id="cpn" name="code" placeholder="Discount code" value="<?= zv_h($b['coupon']) ?>" autocomplete="off"><button type="submit" class="btn btn-o"><?= $b['coupon'] !== '' ? 'REMOVE' : 'APPLY' ?></button></form>
+      <dl><dt>Subtotal</dt><dd><?= zv_money($b['subtotal']) ?></dd><?php if ($b['discount']): ?><dt>Discount<?= $b['coupon'] !== '' ? ' (' . zv_h($b['coupon']) . ')' : '' ?></dt><dd class="sale">-<?= zv_money($b['discount']) ?></dd><?php endif; ?><dt>Delivery</dt><dd><?= $b['delivery'] ? zv_money($b['delivery']) : 'FREE' ?></dd><dt class="tot">Total</dt><dd class="tot"><?= zv_money($b['total']) ?></dd></dl>
       <a class="co-edit" href="?bag=1">Edit bag</a>
     </aside>
   </div>
@@ -737,7 +839,8 @@ elseif ($view === 'done'): $od = $order; ?>
   <h1 class="page-t">THANK YOU, <?= zv_h(mb_strtoupper(explode(' ', $od['name'])[0])) ?></h1>
   <p>Your order <b><?= zv_h($od['order_no']) ?></b> has been placed. Our team will contact you on <b><?= zv_h($od['phone']) ?></b> to confirm it.</p>
   <div class="ord-box">
-    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?><?= $it['color'] !== '' ? ' &middot; ' . zv_h($it['color']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?>
+    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['variant'] !== '' ? ' &middot; ' . zv_h($it['variant']) : '' ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?><?= $it['color'] !== '' ? ' &middot; ' . zv_h($it['color']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?>
+    <?php if ((int)$od['discount']): ?><div class="ord-it"><span>Discount<?= $od['coupon'] !== '' ? ' (' . zv_h($od['coupon']) . ')' : '' ?> &mdash; already applied</span><b class="sale">-<?= zv_money($od['discount']) ?></b></div><?php endif; ?>
     <div class="ord-it"><span>Delivery</span><b><?= $od['delivery_fee'] ? zv_money($od['delivery_fee']) : 'FREE' ?></b></div>
     <div class="ord-it ord-tot"><span>Total (Cash on Delivery)</span><b><?= zv_money($od['total']) ?></b></div>
     <p class="ord-addr"><?= zv_h($od['address']) ?>, <?= zv_h($od['city']) ?></p>
@@ -803,7 +906,7 @@ elseif ($view === 'account'): $orders = zv_customer_orders($cust['id']); ?>
   <?php else: foreach ($orders as $od): ?>
   <div class="ord-box"><div class="ord-h"><b><?= zv_h($od['order_no']) ?></b><span class="st st-<?= zv_h($od['status_tag']) ?>"><?= zv_h($od['status']) ?></span></div>
     <p class="ord-d"><?= zv_h(date('d M Y', strtotime($od['created_at']))) ?> &middot; <?= zv_money($od['total']) ?> &middot; Cash on Delivery</p>
-    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?></div>
+    <?php foreach ($od['items'] as $it): ?><div class="ord-it"><span><?= zv_h($it['title']) ?><?= $it['variant'] !== '' ? ' &middot; ' . zv_h($it['variant']) : '' ?><?= $it['size'] !== '' ? ' &middot; ' . zv_h($it['size']) : '' ?> &times; <?= (int)$it['qty'] ?></span><b><?= zv_money($it['line_total']) ?></b></div><?php endforeach; ?></div>
   <?php endforeach; endif; ?>
   <p class="co-small"><a href="?wishlist=1">View my wishlist</a></p>
 </section>
