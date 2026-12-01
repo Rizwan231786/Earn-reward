@@ -8,7 +8,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
 
-## Current status (Phases 1–5 complete)
+## Current status (Phases 1–6 complete)
 
 | Area | State |
 |---|---|
@@ -20,6 +20,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 | Docker Compose (postgres, redis, api, worker, guacd, nginx) | Config validated; image build not verified in CI sandbox (Docker Hub rate limit) |
 | Cloud PC provisioning (START / STOP / RESTART, queue, metering, quotas) | Working with the labelled dev provider (67 backend tests + real Celery E2E). Azure adapter tested against a fake ARM; needs your Azure subscription — see [`docs/AZURE_SETUP.md`](docs/AZURE_SETUP.md) |
 | File manager + "Pocket PC" drive inside Windows (RDP drive redirection) | Working: 23 backend file tests; real E2E phone→PC→phone through guacd 1.5.5 |
+| Google Play subscriptions, cost monitoring & budget alerts, metrics, unused-machine cleanup | Working: tested against a fake Google API; real purchases need Play Console setup — see [`docs/GOOGLE_PLAY_BILLING.md`](docs/GOOGLE_PLAY_BILLING.md) |
 | Remote desktop streaming (guacd + WebSocket tunnel + Android desktop view) | Working: real-browser E2E streams a real RDP session (keyboard, clipboard both ways) — see `docs/e2e-desktop-stream.png` |
 
 ## Run the backend locally
@@ -112,6 +113,10 @@ Release builds refuse non-HTTPS API URLs. For a Play-uploadable AAB create `andr
 | POST | `/api/v1/pc/start`, `/pc/stop`, `/pc/restart` | queue / stop / restart the user's cloud PC (202, async) |
 | POST | `/api/v1/agent/heartbeat` | Windows guest agent (per-VM token) |
 | GET/PUT/DELETE | `/api/v1/files`, `/files/content`, `/files/folder`, `/files/move`, `/files/transfers` | user's Pocket PC Files (quota-enforced, Range downloads) |
+| GET | `/api/v1/billing/account-id` | id passed to Play as obfuscatedAccountId |
+| POST | `/api/v1/billing/google-play/verify` | verify a purchase token with Google and apply the plan |
+| POST | `/api/v1/billing/google-play/rtdn?token=` | Pub/Sub push for Play real-time notifications |
+| GET | `/api/v1/pc/metrics` | latest CPU/RAM/disk sample from the user's PC |
 | POST | `/api/v1/desktop/token` | one-time (60 s) remote desktop token for the user's ready PC |
 | WS | `/api/v1/desktop/tunnel?token=` | Guacamole tunnel (subprotocol `guacamole`) to guacd → RDP |
 | * | `/api/v1/admin/*` | stats, users, instances, sessions, plans, settings, provider-credentials, reports/usage, support, audit (role-protected) |

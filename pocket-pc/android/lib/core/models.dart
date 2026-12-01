@@ -41,6 +41,7 @@ class Plan {
   final int? dailyMinutes;
   final int maxSessionMinutes;
   final List<String> features;
+  final String? googlePlayProductId;
 
   Plan.fromJson(Map<String, dynamic> j)
       : code = j['code'] as String,
@@ -55,7 +56,8 @@ class Plan {
         storageGb = j['storage_gb'] as int,
         dailyMinutes = j['daily_minutes'] as int?,
         maxSessionMinutes = j['max_session_minutes'] as int,
-        features = ((j['features'] as List?) ?? const []).map((e) => e.toString()).toList();
+        features = ((j['features'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        googlePlayProductId = j['google_play_product_id'] as String?;
 
   String get ramLabel => '${(ramMb / 1024).toStringAsFixed(ramMb % 1024 == 0 ? 0 : 1)} GB RAM';
 }
@@ -67,12 +69,14 @@ class Subscription {
   final String source;
   final DateTime periodStart;
   final DateTime? periodEnd;
+  final bool cancelAtPeriodEnd;
   final Plan plan;
   Subscription.fromJson(Map<String, dynamic> j)
       : status = j['status'] as String,
         source = j['source'] as String,
         periodStart = _dt(j['current_period_start'])!,
         periodEnd = _dt(j['current_period_end']),
+        cancelAtPeriodEnd = (j['cancel_at_period_end'] ?? false) as bool,
         plan = Plan.fromJson(j['plan'] as Map<String, dynamic>);
 }
 

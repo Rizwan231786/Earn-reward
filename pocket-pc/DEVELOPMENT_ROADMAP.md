@@ -62,7 +62,15 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Admin: per-user storage usage | ✅ |
 
 ## Phase 6 — Billing & operations
-Google Play Billing verification, subscription lifecycle, usage enforcement, idle shutdown, cost monitoring, metrics ingestion from Windows agent. ⬜ / 🔒 Google Play Console + service account
+| Item | Status |
+|---|---|
+| Google Play verification (service-account JWT, subscriptionsv2, acknowledge), account binding, product→plan mapping, upgrades, grace/hold/cancel/expiry/refund, idempotent payments | ✅ tested against a fake Google API; 🔒 needs Play Console + service account for real purchases |
+| RTDN Pub/Sub push endpoint (shared-secret URL) + hourly expiry/resync job | ✅ |
+| Android purchase flow (`in_app_purchase`), Play-localised prices, restore, pending/rejected handling | ✅ unit/widget tested; 🔒 not run against the Play Store |
+| Cost monitoring (compute from metered usage × list price, disks, burn rate, projection), budget alerts at 80/100 % with optional auto-pause | ✅ |
+| Resource metrics: admin CPU/RAM charts, user's live usage, 30-day retention | ✅ |
+| Cleanup of unused Free-plan machines (warn at N−7 days, delete at N; premium never) | ✅ |
+| Usage enforcement & idle shutdown | ✅ (Phase 3) |
 
 ## Phase 7 — Hardening & release
 Security tests, load tests, integration tests, production Nginx/TLS, signed APK + AAB, deployment docs. ⬜ / 🔒 upload keystore, domain + TLS certificate

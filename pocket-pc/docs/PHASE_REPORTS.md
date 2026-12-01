@@ -240,3 +240,35 @@ negotiation fails. Fixed in compose with `HOME=/tmp`. The shared volume is pre-o
 ### Remaining work
 Phase 6: Google Play Billing verification and subscription lifecycle, cost monitoring and budget alerts, resource-metric
 views, automatic cleanup of long-unused machines.
+
+## Phase 6 — Billing, cost monitoring, metrics, cleanup (2026-12-01)
+
+### Files created
+`backend/app/billing/google_play.py`, `backend/app/services/{billing,operations}.py`, `backend/app/api/v1/billing.py`,
+`backend/tests/{test_billing,test_operations}.py`, `android/lib/features/plans/{store_billing,billing_controller}.dart`,
+`android/test/billing_test.dart`, `docs/GOOGLE_PLAY_BILLING.md`
+
+### Files modified
+`app/api/v1/{admin,pc}.py` (costs, metrics, payments, Google Play credential + validation), `app/services/settings_service.py`
+(budget auto-pause, disk price, retention days; float settings), `app/workers/celery_app.py` (4 new scheduled jobs),
+`app/core/config.py` (`PLAY_RTDN_SECRET`), `app/main.py`; admin panel (Cloud spend, Payments, CPU/RAM charts, Google Play form);
+Android plans screen, models, `app.dart`, `main.dart`, My PC (live usage), `pubspec.yaml` (`in_app_purchase`); `.env.example`, README, roadmap.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest | **112 passed, 0 failed** (billing: 10 tests against a fake Google OAuth + Android Publisher API that verifies the RS256 service-account assertion; operations: 6) |
+| New Celery jobs executed by a real worker | all succeeded |
+| Admin panel Playwright E2E (now 13 pages) | **passed** |
+| `flutter analyze` / `flutter test` | no issues / **30 passed** |
+| Real Google Play purchase | **not run** — needs Play Console app, products and service account |
+
+Bugs found and fixed by the tests: a malformed service-account key crashed credential validation with a 500; after an
+unused machine was deleted, the next START failed on a unique-constraint clash (the deleted row kept the provider id).
+
+### External prerequisites
+Google Play Console developer account, the app uploaded at least to internal testing, subscription products, a service
+account with Play permissions, and a Pub/Sub topic for real-time notifications (steps in `docs/GOOGLE_PLAY_BILLING.md`).
+
+### Remaining work
+Phase 7: security review and hardening, load testing, production deployment guide, signed APK/AAB.

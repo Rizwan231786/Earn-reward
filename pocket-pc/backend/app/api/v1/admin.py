@@ -444,7 +444,7 @@ async def patch_settings(body: dict[str, Any], request: Request, actor: User = D
 
 
 class CredentialIn(BaseModel):
-    provider: str = Field(pattern=r"^(azure|aws)$")
+    provider: str = Field(pattern=r"^(azure|aws|google_play)$")
     label: str = Field(min_length=1, max_length=80)
     secrets: dict[str, str] = Field(description="Secret values, e.g. tenant_id/client_id/client_secret/subscription_id")
     config: dict[str, Any] = Field(default_factory=dict, description="Non-secret config: region, resource_group, subnet_id")
@@ -464,7 +464,8 @@ class CredentialOut(BaseModel):
 
 
 REQUIRED_SECRETS = {"azure": {"tenant_id", "client_id", "client_secret", "subscription_id"},
-                    "aws": {"access_key_id", "secret_access_key"}}
+                    "aws": {"access_key_id", "secret_access_key"},
+                    "google_play": {"service_account_json"}}
 
 
 def _cred_out(c: ProviderCredential) -> CredentialOut:
@@ -510,10 +511,26 @@ async def validate_credential(cred_id: uuid.UUID, request: Request, actor: User 
     c = await db.get(ProviderCredential, cred_id)
     if c is None:
         raise NotFound("Credential not found")
-    if c.provider != "azure":
-        raise AppError("Validation is implemented for Azure only", code="unsupported_provider")
     sec = crypto.decrypt_json(c.encrypted_payload)
     error = None
+    if c.provider == "google_play":
+        from app.billing.google_play import GooglePlayClient, PlayError
+
+        try:
+            gp = GooglePlayClient(__import__("json").loads(sec["service_account_json"]), c.config.get("package_name", ""))
+            try:
+                await gp.validate()
+            finally:
+                await gp.close()
+        except (PlayError, ValueError, KeyError) as e:
+            error = str(e)[:500] or "Invalid service account JSON"
+        c.last_validated_at, c.last_validation_error = _now(), error
+        await db.flush()
+        await audit(db, "admin.credentials.validate", actor_user_id=actor.id, actor_type="admin", target_type="credential",
+                    target_id=c.id, request=request, success=error is None)
+        return _cred_out(c)
+    if c.provider != "azure":
+        raise AppError("Validation is not implemented for this provider", code="unsupported_provider")
     try:
         cfg = AzureConfig(tenant_id=sec.get("tenant_id", ""), client_id=sec.get("client_id", ""),
                           client_secret=sec.get("client_secret", ""), subscription_id=sec.get("subscription_id", ""),
@@ -643,3 +660,52 @@ async def reply_ticket(ticket_id: uuid.UUID, body: TicketReply, request: Request
     await audit(db, "admin.support.reply", actor_user_id=actor.id, actor_type="admin", target_type="ticket",
                 target_id=t.id, request=request)
     return t
+
+
+# --------------------------------------------------------------------------- costs, metrics, payments
+
+
+@router.get("/costs")
+async def costs(_: User = Depends(finance_or_support), db: AsyncSession = Depends(get_db)) -> dict:
+    from app.services.operations import cost_overview
+
+    return await cost_overview(db)
+
+
+@router.get("/instances/{instance_id}/metrics")
+async def instance_metrics(instance_id: uuid.UUID, hours: int = Query(24, ge=1, le=720), _: User = Depends(support_up),
+                           db: AsyncSession = Depends(get_db)) -> dict:
+    from app.models import ResourceMetric
+
+    inst = await db.get(CloudInstance, instance_id)
+    if inst is None:
+        raise NotFound("Instance not found")
+    rows = (await db.execute(select(ResourceMetric).where(ResourceMetric.instance_id == instance_id,
+                                                          ResourceMetric.recorded_at >= _now() - timedelta(hours=hours))
+                             .order_by(ResourceMetric.recorded_at))).scalars().all()
+    return {"instance_id": str(instance_id), "ram_mb": inst.ram_mb, "points": [
+        {"t": r.recorded_at.isoformat(), "cpu": r.cpu_percent, "ram_mb": r.ram_used_mb, "disk_gb": r.disk_used_gb,
+         "idle_s": r.idle_seconds} for r in rows]}
+
+
+class PaymentRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    created_at: datetime
+    user_id: uuid.UUID
+    provider: str
+    provider_order_id: str
+    amount: Decimal
+    currency: str
+    status: str
+
+
+@router.get("/payments", response_model=Page[PaymentRow])
+async def payments(status: str | None = None, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                   _: User = Depends(finance_or_support), db: AsyncSession = Depends(get_db)):
+    from app.models import Payment
+
+    q = select(Payment)
+    if status:
+        q = q.where(Payment.status == status)
+    return await _page(db, q, limit, offset, Payment.created_at.desc())

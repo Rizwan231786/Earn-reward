@@ -85,6 +85,8 @@ const ROUTES = [
   ['sessions', 'Sessions', viewSessions, ['support']],
   ['plans', 'Plans', viewPlans, ['support', 'finance']],
   ['reports', 'Usage & cost', viewReports, ['support', 'finance']],
+  ['costs', 'Cloud spend', viewCosts, ['support', 'finance']],
+  ['payments', 'Payments', viewPayments, ['support', 'finance']],
   ['support', 'Support', viewSupport, ['support']],
   ['settings', 'Settings', viewSettings, ['support']],
   ['credentials', 'Cloud provider', viewCredentials, ['admin']],
@@ -281,15 +283,74 @@ async function showUser(id, container) {
     msg));
 }
 
+function sparkline(values, max, label) {
+  const w = 600, hgt = 90;
+  const ns = 'http://www.w3.org/2000/svg';
+  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * w},${hgt - (Math.min(v ?? 0, max) / max) * hgt}`).join(' ');
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', label);
+  svg.style.width = '100%'; svg.style.height = '90px'; svg.style.background = 'var(--panel)';
+  const pl = document.createElementNS(ns, 'polyline');
+  pl.setAttribute('points', pts); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', 'var(--brand)'); pl.setAttribute('stroke-width', '2');
+  svg.appendChild(pl);
+  return svg;
+}
+
+async function showMetrics(inst, box) {
+  box.replaceChildren(h('div', { class: 'drawer' }, 'Loading…'));
+  try {
+    const m = await api('GET', `/admin/instances/${inst.id}/metrics?hours=24`);
+    const last = m.points[m.points.length - 1];
+    box.replaceChildren(h('div', { class: 'drawer', id: 'metrics-drawer' },
+      h('h2', {}, 'Last 24 h — ', inst.instance_size, ' (user ', inst.user_id, ')'),
+      m.points.length ? h('div', {},
+        h('p', {}, 'CPU % (latest ', last.cpu ?? '—', '%)'), sparkline(m.points.map((p) => p.cpu), 100, 'CPU usage'),
+        h('p', {}, 'RAM MB (latest ', last.ram_mb ?? '—', ' of ', m.ram_mb, ')'), sparkline(m.points.map((p) => p.ram_mb), m.ram_mb, 'RAM usage'),
+        h('p', { class: 'muted' }, m.points.length, ' samples from the Windows agent. Latest idle time: ', last.idle_s ?? '—', ' s'))
+        : h('p', { class: 'muted' }, 'No samples yet. The Windows agent reports every minute while the PC runs.')));
+  } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); }
+}
+
+async function viewCosts() {
+  const c = await api('GET', '/admin/costs');
+  const card = (k, v) => h('div', { class: 'card' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
+  const max = Math.max(0.01, ...c.by_day.map((d) => Number(d.cost)));
+  return h('div', {}, h('h1', {}, 'Cloud spend — ', c.month),
+    h('div', { class: 'cards' },
+      card('Month to date (est.)', '$' + c.total_mtd), card('Projected month', '$' + c.projected_month),
+      card('Compute MTD', '$' + c.compute_mtd), card('Disks MTD', c.disk_pricing_configured ? '$' + c.disks_mtd : 'price not set'),
+      card('Burn rate now', '$' + c.burn_rate_per_hour + '/h'), card('Running PCs', c.running_instances),
+      card('Budget', c.budget_usd ? `$${c.budget_usd} (${c.budget_used_pct}%)` : 'not set')),
+    c.unpriced_minutes ? h('p', { class: 'warnmsg' }, c.unpriced_minutes, ' minutes this month ran on machines without a price estimate.') : null,
+    h('p', { class: 'muted' }, "Estimates use the provider's public pay-as-you-go list price and the disk price set in Settings. Your cloud invoice is authoritative."),
+    h('h2', {}, 'Compute cost by day'),
+    h('div', { class: 'bars' }, c.by_day.map((d) => h('div', { title: `${d.date}: $${d.cost}`, style: `height:${(Number(d.cost) / max) * 100}%` }))));
+}
+
+function viewPayments() {
+  const st = h('select', {}, ['', 'succeeded', 'refunded', 'failed', 'pending'].map((s) => h('option', { value: s }, s || 'Any status')));
+  return listPage('Payments', (o) => api('GET', `/admin/payments?limit=50&offset=${o}${st.value ? '&status=' + st.value : ''}`),
+    [['Date', (p) => fmtDate(p.created_at)], ['User', (p) => p.user_id], ['Provider', (p) => p.provider],
+      ['Order', (p) => p.provider_order_id], ['Amount', (p) => `${p.amount} ${p.currency}`, 'num'],
+      ['Status', (p) => chip(p.status, p.status === 'succeeded' ? 'ok' : p.status === 'refunded' ? 'bad' : 'warn')]],
+    (reload) => h('div', { class: 'toolbar' }, st, h('button', { onclick: reload }, 'Filter')));
+}
+
 function viewInstances() {
+  const metricsBox = h('div', {});
   const st = h('select', {}, ['', 'creating', 'starting', 'running', 'stopping', 'stopped', 'failed', 'deleted'].map((s) =>
     h('option', { value: s }, s || 'Any live state')));
-  return listPage('Cloud PCs', (o) => api('GET', `/admin/instances?limit=50&offset=${o}${st.value ? '&state=' + st.value : ''}`),
+  const page = listPage('Cloud PCs', (o) => api('GET', `/admin/instances?limit=50&offset=${o}${st.value ? '&state=' + st.value : ''}`),
     [['User', (i) => i.user_id], ['State', (i) => chip(i.state, stateKind(i.state))],
+      ['Metrics', (i) => h('button', { class: 'metrics-btn', onclick: () => showMetrics(i, metricsBox) }, 'CPU / RAM')],
       ['Provider', (i) => i.provider + (i.is_simulated ? ' (DEV, not real Windows)' : '')], ['Region', (i) => i.region],
       ['Size', (i) => `${i.instance_size} · ${i.vcpus} vCPU · ${i.ram_mb / 1024} GB`], ['Private IP', (i) => i.private_ip],
       ['Heartbeat', (i) => fmtDate(i.last_heartbeat_at)], ['$/h', (i) => i.hourly_cost_estimate, 'num']],
     (reload) => h('div', { class: 'toolbar' }, st, h('button', { onclick: reload }, 'Filter')));
+  page.append(metricsBox);
+  return page;
 }
 
 function viewSessions() {
@@ -454,7 +515,29 @@ async function viewCredentials() {
         } }, 'Deactivate')) : null]], creds),
     creds.some((c) => c.last_validation_error) ? h('div', { class: 'err' }, 'Last validation error: ',
       creds.find((c) => c.last_validation_error).last_validation_error) : null,
-    form);
+    form,
+    allowed(['superadmin']) ? playForm(msg) : null);
+}
+
+function playForm(msg) {
+  const label = h('input', { placeholder: 'Label', id: 'play-label' });
+  const pkg = h('input', { value: 'com.pocketpc.app', id: 'play-package' });
+  const json = h('textarea', { placeholder: 'Paste the Google Cloud service account JSON key', id: 'play-json', autocomplete: 'off' });
+  return h('div', { class: 'drawer' },
+    h('h2', {}, 'Google Play billing'),
+    h('p', { class: 'muted' }, 'Service account with access to the Play Console app (View financial data, Manage orders and subscriptions). ',
+      'Encrypted at rest; never shown again. Point Real-time developer notifications (Pub/Sub push) at ',
+      h('code', {}, '/api/v1/billing/google-play/rtdn?token=<PLAY_RTDN_SECRET>'), '.'),
+    h('div', { class: 'grid2' }, h('label', {}, 'Label', label), h('label', {}, 'Package name', pkg)), json,
+    h('div', { class: 'toolbar' }, h('button', { class: 'primary', onclick: async () => {
+      try { JSON.parse(json.value); } catch (_) { msg.replaceChildren(h('div', { class: 'err' }, 'That is not valid JSON.')); return; }
+      try {
+        await api('POST', '/admin/provider-credentials', { provider: 'google_play', label: label.value || 'Google Play',
+          secrets: { service_account_json: json.value }, config: { package_name: pkg.value } });
+        json.value = '';
+        render();
+      } catch (e) { msg.replaceChildren(h('div', { class: 'err' }, e.message)); }
+    } }, 'Save Google Play credential')));
 }
 
 function viewAudit() {

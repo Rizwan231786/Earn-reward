@@ -27,6 +27,10 @@ celery_app.conf.update(
         "meter-sessions": {"task": "pocketpc.meter_sessions", "schedule": 60.0},
         "reap-stuck": {"task": "pocketpc.reap_stuck", "schedule": 120.0},
         "purge-expired-refresh-tokens": {"task": "pocketpc.purge_refresh_tokens", "schedule": 3600.0},
+        "expire-subscriptions": {"task": "pocketpc.expire_subscriptions", "schedule": 3600.0},
+        "check-budget": {"task": "pocketpc.check_budget", "schedule": 900.0},
+        "cleanup-inactive-instances": {"task": "pocketpc.cleanup_inactive_instances", "schedule": 86400.0},
+        "purge-old-data": {"task": "pocketpc.purge_old_data", "schedule": 86400.0},
     },
 )
 
@@ -103,3 +107,39 @@ async def purge_refresh_tokens_async() -> int:
 @celery_app.task(name="pocketpc.purge_refresh_tokens")
 def purge_refresh_tokens() -> int:
     return run_async(purge_refresh_tokens_async)
+
+
+async def _expire_subs() -> int:
+    from app.db.session import get_sessionmaker
+    from app.services.billing import expire_due_subscriptions
+
+    async with get_sessionmaker()() as db:
+        n = await expire_due_subscriptions(db)
+        await db.commit()
+        return n
+
+
+@celery_app.task(name="pocketpc.expire_subscriptions")
+def expire_subscriptions() -> int:
+    return run_async(_expire_subs)
+
+
+@celery_app.task(name="pocketpc.check_budget")
+def check_budget() -> dict:
+    from app.services.operations import check_budget as fn
+
+    return run_async(fn)
+
+
+@celery_app.task(name="pocketpc.cleanup_inactive_instances", soft_time_limit=3600)
+def cleanup_inactive_instances() -> dict:
+    from app.services.operations import cleanup_inactive_instances as fn
+
+    return run_async(fn)
+
+
+@celery_app.task(name="pocketpc.purge_old_data")
+def purge_old_data() -> dict:
+    from app.services.operations import purge_old_data as fn
+
+    return run_async(fn)

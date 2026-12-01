@@ -9,6 +9,8 @@ import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/desktop/desktop_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/plans/billing_controller.dart';
+import 'features/plans/store_billing.dart';
 import 'features/plans/plans_screen.dart';
 import 'features/profile/notifications_screen.dart';
 import 'features/settings/settings_screen.dart';
@@ -52,13 +54,34 @@ GoRouter buildRouter(AuthController auth) {
 class PocketPcApp extends StatefulWidget {
   final AuthController auth;
   final AppSettings settings;
-  PocketPcApp({super.key, required this.auth, AppSettings? settings}) : settings = settings ?? AppSettings();
+  final StoreBilling? store;
+  PocketPcApp({super.key, required this.auth, AppSettings? settings, this.store}) : settings = settings ?? AppSettings();
   @override
   State<PocketPcApp> createState() => _PocketPcAppState();
 }
 
 class _PocketPcAppState extends State<PocketPcApp> {
   late final GoRouter _router = buildRouter(widget.auth);
+  late final BillingController _billing = BillingController(widget.auth.api, widget.store ?? PlayStoreBilling());
+
+  @override
+  void initState() {
+    super.initState();
+    // Purchases completed while the app was closed are redelivered by Google Play; verify them once signed in.
+    widget.auth.addListener(_maybeStartBilling);
+    _maybeStartBilling();
+  }
+
+  void _maybeStartBilling() {
+    if (widget.auth.status == AuthStatus.signedIn && widget.store != null) _billing.start();
+  }
+
+  @override
+  void dispose() {
+    widget.auth.removeListener(_maybeStartBilling);
+    _billing.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +89,7 @@ class _PocketPcAppState extends State<PocketPcApp> {
       providers: [
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.settings),
+        ChangeNotifierProvider.value(value: _billing),
       ],
       child: Consumer<AppSettings>(
         builder: (_, settings, _) => MaterialApp.router(

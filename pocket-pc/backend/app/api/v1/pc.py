@@ -103,3 +103,20 @@ async def restart_pc(request: Request, user: User = Depends(get_current_user), d
     await db.commit()
     orchestrator.enqueue("pocketpc.restart_session", str(session.id))
     return session
+
+
+@router.get("/metrics")
+async def my_metrics(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    """Latest resource sample reported by the Windows agent on the user's PC (null if none yet)."""
+    from app.models import ResourceMetric
+
+    inst = (await db.execute(select(CloudInstance).where(CloudInstance.user_id == user.id,
+                                                         CloudInstance.state != "deleted"))).scalar_one_or_none()
+    if inst is None:
+        return {"latest": None}
+    m = (await db.execute(select(ResourceMetric).where(ResourceMetric.instance_id == inst.id)
+                          .order_by(ResourceMetric.recorded_at.desc()).limit(1))).scalar_one_or_none()
+    if m is None:
+        return {"latest": None}
+    return {"latest": {"recorded_at": m.recorded_at.isoformat(), "cpu_percent": m.cpu_percent, "ram_used_mb": m.ram_used_mb,
+                       "ram_total_mb": inst.ram_mb, "disk_used_gb": m.disk_used_gb, "storage_gb": inst.storage_gb}}

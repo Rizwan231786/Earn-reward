@@ -36,3 +36,4 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .drawer{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 pre{white-space:pre-wrap;word-break:break-word;margin:0;font-size:12px}
 @media (max-width:760px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;display:flex;flex-wrap:wrap;gap:4px}nav.side .who{position:static}main{padding:16px}table{display:block;overflow-x:auto}}
+.warnmsg{color:var(--warn);margin:8px 0}

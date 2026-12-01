@@ -27,7 +27,7 @@ const assert = require('assert');
   assert.ok(Number(usersCard) >= 2, 'users card shows real count, got ' + usersCard);
 
   // 3. Every page renders without errors.
-  for (const r of ['users', 'pcs', 'sessions', 'plans', 'reports', 'support', 'settings', 'credentials', 'audit']) {
+  for (const r of ['users', 'pcs', 'sessions', 'plans', 'reports', 'costs', 'payments', 'support', 'settings', 'credentials', 'audit']) {
     await page.goto(url + '#/' + r);
     await page.waitForSelector('main h1');
     const err = await page.locator('main .err').count();
@@ -44,7 +44,7 @@ const assert = require('assert');
   // 5. Toggle a setting and verify it persisted via the audit log.
   await page.goto(url + '#/settings');
   await page.waitForSelector('#setting-maintenance_mode');
-  await page.check('#setting-maintenance_mode');
+  await page.click('#setting-maintenance_mode'); // toggle, whatever the current value
   await page.click('#settings-save');
   await page.waitForSelector('.okmsg:has-text("Settings saved")');
   await page.goto(url + '#/audit');

@@ -14,9 +14,13 @@ class MyPcScreen extends StatelessWidget {
     final auth = context.read<AuthController>();
     return Scaffold(
       appBar: AppBar(title: const Text('My PC')),
-      body: AsyncView<PcStatus>(
-        load: () async => PcStatus.fromJson(await auth.api.get('/api/v1/pc/status') as Map<String, dynamic>),
-        builder: (context, st, reload) {
+      body: AsyncView<(PcStatus, Map<String, dynamic>?)>(
+        load: () async {
+          final r = await Future.wait([auth.api.get('/api/v1/pc/status'), auth.api.get('/api/v1/pc/metrics')]);
+          return (PcStatus.fromJson(r[0] as Map<String, dynamic>), (r[1] as Map<String, dynamic>)['latest'] as Map<String, dynamic>?);
+        },
+        builder: (context, data, reload) {
+          final (st, metrics) = data;
           final i = st.instance;
           final theme = Theme.of(context);
           Widget row(String k, String v) => ListTile(dense: true, title: Text(k), trailing: Text(v, style: theme.textTheme.bodyLarge));
@@ -47,6 +51,12 @@ class MyPcScreen extends StatelessWidget {
                     row('Storage', '${i.storageGb} GB'),
                     if (i.lastStateChangeAt != null) row('Last change', formatDate(i.lastStateChangeAt!)),
                     if (i.stateReason != null) row('Details', i.stateReason!),
+                    if (metrics != null) ...[
+                      row('CPU now', '${(metrics['cpu_percent'] as num? ?? 0).toStringAsFixed(0)} %'),
+                      row('Memory in use', '${formatRam((metrics['ram_used_mb'] as int?) ?? 0)} of ${formatRam(i.ramMb)}'),
+                      if (metrics['disk_used_gb'] != null)
+                        row('Files drive used', '${(metrics['disk_used_gb'] as num).toStringAsFixed(1)} GB of ${i.storageGb} GB'),
+                    ],
                   ],
                 ]),
               ),

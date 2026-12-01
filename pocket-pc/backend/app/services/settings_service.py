@@ -30,6 +30,10 @@ def _int_range(lo: int, hi: int) -> Callable[[Any], bool]:
     return lambda v: isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
 
 
+def _float_range(lo: float, hi: float) -> Callable[[Any], bool]:
+    return lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
+
+
 def _str(maxlen: int) -> Callable[[Any], bool]:
     return lambda v: isinstance(v, str) and len(v) <= maxlen
 
@@ -44,6 +48,9 @@ DEFINITIONS: dict[str, SettingDef] = {
     "support_email": SettingDef("", "Support email shown in the app.", _str(200)),
     "max_upload_mb": SettingDef(2048, "Largest single file a user may upload (MB).", _int_range(1, 51200)),
     "monthly_budget_usd": SettingDef(0, "Alert threshold for estimated monthly cloud spend (0 = off).", _int_range(0, 10_000_000)),
+    "auto_pause_on_budget": SettingDef(False, "Switch off new PC starts automatically when the monthly budget is reached.", _bool),
+    "disk_cost_per_gb_month": SettingDef(0.0, "Your provider's managed-disk price per GB-month, for cost estimates (0 = not estimated).", _float_range(0, 100)),
+    "free_instance_retention_days": SettingDef(30, "Delete Free-plan machines unused for this many days (0 = never). Users are warned 7 days before.", _int_range(0, 3650)),
 }
 
 
@@ -57,7 +64,7 @@ async def get(db: AsyncSession, key: str) -> Any:
     return row.value if row is not None else DEFINITIONS[key].default
 
 
-async def update(db: AsyncSession, changes: dict[str, Any], actor_id: uuid.UUID) -> dict[str, Any]:
+async def update(db: AsyncSession, changes: dict[str, Any], actor_id: uuid.UUID | None) -> dict[str, Any]:
     for key, value in changes.items():
         d = DEFINITIONS.get(key)
         if d is None:

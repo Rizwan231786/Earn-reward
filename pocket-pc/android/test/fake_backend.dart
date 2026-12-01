@@ -157,6 +157,8 @@ class FakeBackend {
         }
         return _json(200, {'token': 'tok${tokenRequests.length}', 'expires_in': 60, 'tunnel_path': '/api/v1/desktop/tunnel',
           'session_id': 's1', 'width': 1600, 'height': 720, 'dpi': body['dpi'], 'mode': 'balanced'});
+      case ('GET', '/api/v1/pc/metrics'):
+        return _json(200, {'latest': null});
       case ('GET', '/api/v1/me/notifications'):
         return _json(200, []);
       case ('GET', '/api/v1/me/support'):

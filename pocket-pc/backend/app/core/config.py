@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     desktop_token_ttl_seconds: int = 60
     # Per-user "Pocket PC Files" storage, shared with guacd for RDP drive redirection
     files_root: str = "./data/files"
+    # Shared secret in the Pub/Sub push URL for Google Play real-time developer notifications (>= 24 chars)
+    play_rtdn_secret: str = ""
     # Orchestration
     rdp_port: int = 3389
     # Probe RDP over TCP from the worker (worker must sit on the gateway network / VNet)
