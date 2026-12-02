@@ -50,6 +50,29 @@ async def _create_admin(email: str, role: str) -> None:
     print(f"admin {email} has role {role}")
 
 
+async def _register_static_host() -> None:
+    """Reads {"host","port","username","password","label","owner_emails",...} as JSON from stdin and stores it as the
+    active, Fernet-encrypted static_host credential (the same as the admin panel does). Nothing is echoed."""
+    import json
+
+    from sqlalchemy import update
+
+    from app.core import crypto
+    from app.models import ProviderCredential
+
+    data = json.loads(sys.stdin.read())
+    secrets_ = {"username": data.pop("username"), "password": data.pop("password")}
+    if not secrets_["username"] or not secrets_["password"] or not data.get("host"):
+        sys.exit("host, username and password are required")
+    async with get_sessionmaker()() as db:
+        await db.execute(update(ProviderCredential).where(ProviderCredential.provider == "static_host")
+                         .values(is_active=False))
+        db.add(ProviderCredential(provider="static_host", label=data.get("label") or "Windows VPS", config=data,
+                                  encrypted_payload=crypto.encrypt_json(secrets_)))
+        await db.commit()
+    print(f"static host {data['host']}:{data.get('port', 3389)} registered (credentials encrypted)")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="app.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -57,12 +80,15 @@ def main() -> None:
     a = sub.add_parser("create-admin")
     a.add_argument("--email", required=True)
     a.add_argument("--role", default="superadmin", choices=["superadmin", "admin", "support", "finance"])
+    sub.add_parser("register-static-host", help="read host JSON from stdin")
     args = p.parse_args()
 
     async def run() -> None:
         try:
             if args.cmd == "seed-plans":
                 await _seed()
+            elif args.cmd == "register-static-host":
+                await _register_static_host()
             else:
                 await _create_admin(args.email, args.role)
         finally:

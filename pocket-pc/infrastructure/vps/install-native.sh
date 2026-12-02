@@ -44,8 +44,16 @@ die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 # Secrets: never passed on the command line (would show in process lists). Read once, then remove the file.
 if [ -n "$SECRETS" ]; then
   [ -f "$SECRETS" ] || die "secrets file $SECRETS not found"
-  # shellcheck disable=SC1090
-  set -a; . <(tr -d '\r' < "$SECRETS"); set +a
+  # Parse KEY=VALUE literally (never execute it): Windows passwords often contain $ ` ( ) ! and similar.
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in ''|'#'*) continue;; esac
+    key=${line%%=*}; val=${line#*=}
+    case "$key" in
+      STATIC_HOST_USERNAME|STATIC_HOST_PASSWORD|STATIC_HOST_LABEL|STATIC_HOST_VCPUS|STATIC_HOST_RAM_MB|STATIC_HOST_STORAGE_GB)
+        printf -v "$key" '%s' "$val";;
+    esac
+  done < "$SECRETS"
   rm -f "$SECRETS"
 fi
 [ -n "${STATIC_HOST_USERNAME:-}" ] && [ -n "${STATIC_HOST_PASSWORD:-}" ] || die "STATIC_HOST_USERNAME/PASSWORD missing"
@@ -93,23 +101,27 @@ RDP_SECURITY=$RDP_SEC
 FILES_ROOT=$DATA/files
 GUEST_SCRIPTS_DIR=$APP/pocket-pc/windows-agent
 AGENT_API_BASE_URL=$SCHEME://$FQDN
-STATIC_HOST_HOST=$RDP_HOST
-STATIC_HOST_PORT=3389
-STATIC_HOST_USERNAME=$STATIC_HOST_USERNAME
-STATIC_HOST_PASSWORD=$STATIC_HOST_PASSWORD
-STATIC_HOST_LABEL=${STATIC_HOST_LABEL:-Windows Server}
-STATIC_HOST_OWNER_EMAILS=$OWNER
-STATIC_HOST_VCPUS=${STATIC_HOST_VCPUS:-0}
-STATIC_HOST_RAM_MB=${STATIC_HOST_RAM_MB:-0}
-STATIC_HOST_STORAGE_GB=${STATIC_HOST_STORAGE_GB:-0}
 ENV
 else
-  # Re-run: refresh the Windows account credentials and licensing flag, keep everything else.
-  sed -i "s|^STATIC_HOST_USERNAME=.*|STATIC_HOST_USERNAME=$STATIC_HOST_USERNAME|; s|^STATIC_HOST_PASSWORD=.*|STATIC_HOST_PASSWORD=$STATIC_HOST_PASSWORD|; s|^LICENSING_ACKNOWLEDGED=.*|LICENSING_ACKNOWLEDGED=$LIC|" "$BE/.env"
+  sed -i "s|^LICENSING_ACKNOWLEDGED=.*|LICENSING_ACKNOWLEDGED=$LIC|" "$BE/.env"  # re-run: keep secrets, update flag
 fi
-unset STATIC_HOST_PASSWORD
 chmod 600 "$BE/.env"
 (cd "$BE" && .venv/bin/alembic upgrade head >/dev/null && .venv/bin/python -m app.cli seed-plans)
+
+# The Windows account is stored Fernet-encrypted in the database (not in .env). JSON is built by Python from the
+# environment so any character in the password is preserved exactly.
+export PPC_HOST="$RDP_HOST" PPC_OWNER="$OWNER" STATIC_HOST_USERNAME STATIC_HOST_PASSWORD
+export STATIC_HOST_LABEL="${STATIC_HOST_LABEL:-Windows Server}" STATIC_HOST_VCPUS="${STATIC_HOST_VCPUS:-}" \
+       STATIC_HOST_RAM_MB="${STATIC_HOST_RAM_MB:-}" STATIC_HOST_STORAGE_GB="${STATIC_HOST_STORAGE_GB:-}"
+"$BE/.venv/bin/python" - <<'PY' | (cd "$BE" && .venv/bin/python -m app.cli register-static-host)
+import json, os
+num = lambda k: int(os.environ[k]) if os.environ.get(k, "").isdigit() else None
+print(json.dumps({"host": os.environ["PPC_HOST"], "port": 3389, "username": os.environ["STATIC_HOST_USERNAME"],
+                  "password": os.environ["STATIC_HOST_PASSWORD"], "label": os.environ["STATIC_HOST_LABEL"],
+                  "owner_emails": [os.environ["PPC_OWNER"]], "vcpus": num("STATIC_HOST_VCPUS"),
+                  "ram_mb": num("STATIC_HOST_RAM_MB"), "storage_gb": num("STATIC_HOST_STORAGE_GB")}))
+PY
+unset STATIC_HOST_PASSWORD
 
 say "Web server"
 NGX_ROOT="$APP/pocket-pc/admin-panel"
