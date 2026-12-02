@@ -38,6 +38,9 @@ async def _create_admin(email: str, role: str) -> None:
             db.add(user)
             await db.flush()
             await assign_free_plan(db, user.id)
+        else:
+            user.password_hash = hash_password(password)  # re-running create-admin resets the password
+            user.status = "active"
         await db.refresh(user, ["admin"])
         if user.admin:
             user.admin.role, user.admin.is_active = role, True
