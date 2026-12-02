@@ -13,5 +13,6 @@ cryptography==50.0.2
 redis==6.2.0
 celery==5.4.0
 kombu==5.7.0
+packaging==26.4  # imported by kombu's redis transport but not declared by kombu
 httpx==0.28.1
 python-multipart==0.0.34

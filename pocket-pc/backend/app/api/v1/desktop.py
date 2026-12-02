@@ -233,10 +233,13 @@ async def tunnel(ws: WebSocket, token: str = "") -> None:
         for t in tasks:
             t.cancel()
         await guacd.close()
+        # Release the session first: nothing below may prevent it from returning to "ready".
         try:
-            await ws.close()
-        except RuntimeError:
-            pass
-        await redis.delete(_tunnel_key(session_id, tunnel_id))
-        if await live_tunnels(session_id) == 0:
-            await _set_connected(session_id, False)
+            await redis.delete(_tunnel_key(session_id, tunnel_id))
+            if await live_tunnels(session_id) == 0:
+                await _set_connected(session_id, False)
+        finally:
+            try:
+                await ws.close()
+            except (RuntimeError, WebSocketDisconnect):
+                pass  # the client already went away (Starlette ≥1.0 raises WebSocketDisconnect here)
