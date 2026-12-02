@@ -110,18 +110,19 @@ chmod 600 "$BE/.env"
 
 # The Windows account is stored Fernet-encrypted in the database (not in .env). JSON is built by Python from the
 # environment so any character in the password is preserved exactly.
-export PPC_HOST="$RDP_HOST" PPC_OWNER="$OWNER" STATIC_HOST_USERNAME STATIC_HOST_PASSWORD
-export STATIC_HOST_LABEL="${STATIC_HOST_LABEL:-Windows Server}" STATIC_HOST_VCPUS="${STATIC_HOST_VCPUS:-}" \
-       STATIC_HOST_RAM_MB="${STATIC_HOST_RAM_MB:-}" STATIC_HOST_STORAGE_GB="${STATIC_HOST_STORAGE_GB:-}"
-"$BE/.venv/bin/python" - <<'PY' | (cd "$BE" && .venv/bin/python -m app.cli register-static-host)
+# (Helper variables use a PPC_ prefix so they can't be mistaken for backend STATIC_HOST_* settings.)
+export PPC_HOST="$RDP_HOST" PPC_OWNER="$OWNER" PPC_USER="$STATIC_HOST_USERNAME" PPC_PASS="$STATIC_HOST_PASSWORD" \
+       PPC_LABEL="${STATIC_HOST_LABEL:-Windows Server}" PPC_VCPUS="${STATIC_HOST_VCPUS:-}" \
+       PPC_RAM="${STATIC_HOST_RAM_MB:-}" PPC_DISK="${STATIC_HOST_STORAGE_GB:-}"
+"$BE/.venv/bin/python" - <<'PY' | (cd "$BE" && env -u PPC_PASS .venv/bin/python -m app.cli register-static-host)
 import json, os
 num = lambda k: int(os.environ[k]) if os.environ.get(k, "").isdigit() else None
-print(json.dumps({"host": os.environ["PPC_HOST"], "port": 3389, "username": os.environ["STATIC_HOST_USERNAME"],
-                  "password": os.environ["STATIC_HOST_PASSWORD"], "label": os.environ["STATIC_HOST_LABEL"],
-                  "owner_emails": [os.environ["PPC_OWNER"]], "vcpus": num("STATIC_HOST_VCPUS"),
-                  "ram_mb": num("STATIC_HOST_RAM_MB"), "storage_gb": num("STATIC_HOST_STORAGE_GB")}))
+print(json.dumps({"host": os.environ["PPC_HOST"], "port": 3389, "username": os.environ["PPC_USER"],
+                  "password": os.environ["PPC_PASS"], "label": os.environ["PPC_LABEL"],
+                  "owner_emails": [os.environ["PPC_OWNER"]], "vcpus": num("PPC_VCPUS"),
+                  "ram_mb": num("PPC_RAM"), "storage_gb": num("PPC_DISK")}))
 PY
-unset STATIC_HOST_PASSWORD
+unset PPC_PASS STATIC_HOST_PASSWORD
 
 say "Web server"
 NGX_ROOT="$APP/pocket-pc/admin-panel"
