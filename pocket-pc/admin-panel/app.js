@@ -516,7 +516,36 @@ async function viewCredentials() {
     creds.some((c) => c.last_validation_error) ? h('div', { class: 'err' }, 'Last validation error: ',
       creds.find((c) => c.last_validation_error).last_validation_error) : null,
     form,
+    allowed(['superadmin']) ? vpsForm(msg) : null,
     allowed(['superadmin']) ? playForm(msg) : null);
+}
+
+function vpsForm(msg) {
+  const f = {};
+  const field = (k, label, type, value) => { f[k] = h('input', { type: type || 'text', autocomplete: 'off', value, id: 'vps-' + k }); return h('label', {}, label, f[k]); };
+  return h('div', { class: 'drawer' },
+    h('h2', {}, 'Windows VPS host (no cloud API)'),
+    h('p', { class: 'muted' }, 'A manually installed Windows Server reached by the gateway over Remote Desktop. ',
+      'Use host 127.0.0.1 when Pocket PC runs on the VPS itself (WSL). The Windows password is encrypted at rest, ',
+      'used only by the gateway and never sent to phones. One Windows account is one desktop: list the owner email(s) ',
+      'allowed to use it. Requires CLOUD_PROVIDER=static on the server.'),
+    h('div', { class: 'grid2' }, field('label', 'Label', 'text', 'Windows Server 2025'), field('host', 'Host / IP', 'text', '127.0.0.1'),
+      field('port', 'RDP port', 'number', 3389), field('username', 'Windows username', 'text', 'pocketpc'),
+      field('password', 'Windows password', 'password'), field('owners', 'Allowed user emails (comma separated)'),
+      field('vcpus', 'vCPUs', 'number'), field('ram', 'RAM (MB)', 'number'), field('disk', 'Disk (GB)', 'number'),
+      field('cost', 'Monthly cost (USD, 0 if free)', 'number', 0)),
+    h('div', { class: 'toolbar' }, h('button', { class: 'primary', id: 'vps-save', onclick: async () => {
+      const num = (k) => (f[k].value ? Number(f[k].value) : null);
+      try {
+        await api('POST', '/admin/provider-credentials', { provider: 'static_host', label: f.label.value || 'Windows VPS',
+          secrets: { username: f.username.value, password: f.password.value },
+          config: { host: f.host.value.trim(), port: num('port') || 3389, label: f.label.value,
+            owner_emails: f.owners.value.split(',').map((s) => s.trim()).filter(Boolean),
+            vcpus: num('vcpus'), ram_mb: num('ram'), storage_gb: num('disk'), monthly_cost_usd: num('cost') || 0 } });
+        f.password.value = '';
+        render();
+      } catch (e) { msg.replaceChildren(h('div', { class: 'err' }, e.message)); }
+    } }, 'Save Windows host')));
 }
 
 function playForm(msg) {

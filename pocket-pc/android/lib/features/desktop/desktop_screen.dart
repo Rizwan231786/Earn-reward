@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/config.dart';
 import '../../core/device_service.dart';
 import '../auth/auth_controller.dart';
 import 'desktop_bridge.dart';
@@ -37,7 +36,7 @@ class _DesktopScreenState extends State<DesktopScreen> {
     final c = DesktopController(
       api: auth.api,
       bridge: (widget.bridgeFactory ?? WebViewDesktopBridge.new)(),
-      apiBaseUrl: AppConfig.apiBaseUrl,
+      apiBaseUrl: auth.api.baseUrl,
     );
     setState(() => _c = c);
     final longSide = px.longestSide.round(), shortSide = px.shortestSide.round();

@@ -20,7 +20,7 @@ from app.services.plans import current_subscription
 router = APIRouter(prefix="/pc", tags=["pc"])
 
 
-async def provisioning_availability(db: AsyncSession) -> tuple[bool, str | None]:
+async def provisioning_availability(db: AsyncSession, user_email: str | None = None) -> tuple[bool, str | None]:
     """Whether START PC can work right now, and if not, an honest reason."""
     # Imported lazily so Phase 3 can register providers without import cycles.
     from app.core.config import get_settings
@@ -37,12 +37,17 @@ async def provisioning_availability(db: AsyncSession) -> tuple[bool, str | None]
 
     if not await provider_configured(db):
         return False, "provider_not_configured"
+    if user_email is not None:
+        from app.cloud.factory import provider_serves
+
+        if not await provider_serves(db, user_email):
+            return False, "host_reserved"
     return True, None
 
 
 @router.get("/status", response_model=PcStatusOut)
 async def pc_status(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    available, reason = await provisioning_availability(db)
+    available, reason = await provisioning_availability(db, user.email)
     instance = (await db.execute(
         select(CloudInstance).where(CloudInstance.user_id == user.id, CloudInstance.state != "deleted")
     )).scalar_one_or_none()

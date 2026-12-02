@@ -37,7 +37,8 @@ class ApiException implements Exception {
 ///   and retries the request.
 /// * If refresh fails, clears tokens and notifies [onSessionExpired].
 class ApiClient {
-  final String baseUrl;
+  /// Can change at runtime (Sign-in → Server) without rebuilding the app.
+  String baseUrl;
   final http.Client _http;
   final TokenStore tokens;
   void Function()? onSessionExpired;

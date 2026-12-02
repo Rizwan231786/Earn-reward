@@ -444,7 +444,7 @@ async def patch_settings(body: dict[str, Any], request: Request, actor: User = D
 
 
 class CredentialIn(BaseModel):
-    provider: str = Field(pattern=r"^(azure|aws|google_play)$")
+    provider: str = Field(pattern=r"^(azure|aws|google_play|static_host)$")
     label: str = Field(min_length=1, max_length=80)
     secrets: dict[str, str] = Field(description="Secret values, e.g. tenant_id/client_id/client_secret/subscription_id")
     config: dict[str, Any] = Field(default_factory=dict, description="Non-secret config: region, resource_group, subnet_id")
@@ -465,7 +465,8 @@ class CredentialOut(BaseModel):
 
 REQUIRED_SECRETS = {"azure": {"tenant_id", "client_id", "client_secret", "subscription_id"},
                     "aws": {"access_key_id", "secret_access_key"},
-                    "google_play": {"service_account_json"}}
+                    "google_play": {"service_account_json"},
+                    "static_host": {"username", "password"}}
 
 
 def _cred_out(c: ProviderCredential) -> CredentialOut:
@@ -524,6 +525,17 @@ async def validate_credential(cred_id: uuid.UUID, request: Request, actor: User 
                 await gp.close()
         except (PlayError, ValueError, KeyError) as e:
             error = str(e)[:500] or "Invalid service account JSON"
+        c.last_validated_at, c.last_validation_error = _now(), error
+        await db.flush()
+        await audit(db, "admin.credentials.validate", actor_user_id=actor.id, actor_type="admin", target_type="credential",
+                    target_id=c.id, request=request, success=error is None)
+        return _cred_out(c)
+    if c.provider == "static_host":
+        # Proves the gateway can reach the host's Remote Desktop port (the only management signal a VPS gives).
+        from app.cloud.static_host import tcp_probe
+
+        host, port = (c.config or {}).get("host", ""), int((c.config or {}).get("port") or 3389)
+        error = None if host and await tcp_probe(host, port) else f"Remote Desktop not reachable at {host}:{port} from the server"
         c.last_validated_at, c.last_validation_error = _now(), error
         await db.flush()
         await audit(db, "admin.credentials.validate", actor_user_id=actor.id, actor_type="admin", target_type="credential",

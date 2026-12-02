@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     cors_origins: str = ""
 
     # Cloud
-    cloud_provider: Literal["dev", "azure"] = "dev"
+    cloud_provider: Literal["dev", "azure", "static"] = "dev"
     licensing_acknowledged: bool = False
     # Development provider (never in production)
     dev_provider_delay_seconds: float = 8.0
@@ -80,6 +80,17 @@ class Settings(BaseSettings):
     azure_region: str = ""
     azure_subnet_id: str = ""
     azure_image: str = "MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest"
+    # Static Windows host (manually installed VPS). Preferred: register it in the admin panel (encrypted at rest).
+    static_host_host: str = ""
+    static_host_port: int = 3389
+    static_host_username: str = ""
+    static_host_password: str = ""
+    static_host_label: str = "Windows Server 2025"
+    static_host_owner_emails: str = ""  # comma separated; empty = anyone (only safe for single-user testing)
+    static_host_vcpus: int = 0
+    static_host_ram_mb: int = 0
+    static_host_storage_gb: int = 0
+    static_host_monthly_cost_usd: float = 0.0
 
     # Number of reverse proxies (nginx) in front of the API whose X-Forwarded-For we trust
     trusted_proxy_count: int = 0

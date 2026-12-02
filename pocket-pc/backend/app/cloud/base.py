@@ -67,6 +67,20 @@ class CloudProvider(abc.ABC):
     name: str
     is_simulated: bool = False
     default_region: str = ""
+    # False for hosts without a management API (e.g. a manually installed VPS): the orchestrator then skips guest
+    # scripts (bootstrap, password rotation) and relies on a TCP probe of the RDP port for readiness.
+    supports_guest_commands: bool = True
+    # Set by single fixed-size hosts: used instead of the plan's per-provider instance size / specs.
+    fixed_size_label: str | None = None
+    fixed_specs: dict | None = None  # {"vcpus": int, "ram_mb": int, "storage_gb": int}
+
+    def fixed_credentials(self) -> tuple[str, str] | None:
+        """Hosts with a pre-provisioned Windows account return (username, password); never sent to clients."""
+        return None
+
+    def can_serve(self, user_email: str) -> bool:
+        """Whether this provider may give a PC to this user (a single shared host is reserved for its owners)."""
+        return True
 
     @abc.abstractmethod
     async def create_instance(self, spec: InstanceSpec) -> InstanceRef:
