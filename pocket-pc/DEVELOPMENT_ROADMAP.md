@@ -93,3 +93,13 @@ Status legend: ✅ done & tested · 🟡 in progress · ⬜ not started · 🔒 
 | Google Play Console + service account | Verify purchases & subscriptions | Play Android Developer API, "View financial data" + "Manage orders" |
 | Domain + TLS cert | HTTPS / WSS | DNS records |
 | Android upload keystore | Signed AAB for Play Store | n/a |
+
+## Phase 8 — Windows VPS host (replaces Azure as the first host)
+| Item | Status |
+|---|---|
+| Static Windows host provider (no cloud API): RDP-probe readiness, server-held encrypted credentials, owner reservation, never powers off/deletes the VPS | ✅ |
+| Provider capabilities in the interface (guest commands, fixed size/specs, fixed credentials, per-user eligibility); Azure kept as optional provider | ✅ |
+| Admin panel: register & validate a Windows VPS host | ✅ |
+| Native (no Docker) installer for Ubuntu/WSL + Windows setup script (checks edition, activation, RDP; creates account; WSL; HTTPS; autostart) | ✅ installer verified end to end in Ubuntu 24.04; 🔒 Windows script not run on a real VPS yet |
+| App: server address changeable at runtime (same APK for VPS and future cloud) | ✅ |
+| Real Windows Server 2025 desktop on the user's phone | 🔒 waiting for the owner to run the setup on the VPS |

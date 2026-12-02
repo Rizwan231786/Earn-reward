@@ -7,6 +7,7 @@ No simulation: the desktop is a genuine Windows VM in a cloud provider, delivere
 * Roadmap & status: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)
 * Licensing prerequisites: [`docs/LICENSING.md`](docs/LICENSING.md)
 * Phase reports: [`docs/PHASE_REPORTS.md`](docs/PHASE_REPORTS.md)
+* **Windows VPS host (first host, no cloud API): [`docs/VPS_SETUP.md`](docs/VPS_SETUP.md)**
 * Production deployment: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · Security: [`docs/SECURITY.md`](docs/SECURITY.md)
 
 ## Current status (Phases 1–7 complete)
