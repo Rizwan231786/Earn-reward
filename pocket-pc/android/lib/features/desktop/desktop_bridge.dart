@@ -3,13 +3,16 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// Talks to the remote desktop page (assets/desktop) that renders the real Windows desktop
 /// with Apache Guacamole's client. Abstracted so the controller can be tested without a WebView.
 abstract class DesktopBridge {
   Stream<Map<String, dynamic>> get events;
   Future<void> load();
-  Future<void> connect({required String wsUrl, required String token, required int width, required int height, String inputMode});
+  Future<void> connect({required String wsUrl, required String token, required int width, required int height,
+      String inputMode, double scale, int? maxWidth, int? maxHeight});
+  Future<void> setScale(double scale);
   Future<void> disconnect();
   Future<void> sendKeys(List<String> keys);
   Future<void> typeText(String text);
@@ -40,6 +43,11 @@ class WebViewDesktopBridge implements DesktopBridge {
         // The page is a local asset; never navigate anywhere else.
         onNavigationRequest: (r) => r.url.startsWith('file:') ? NavigationDecision.navigate : NavigationDecision.prevent,
       ));
+    // Let the desktop's sound play without an extra tap inside the page.
+    final platform = _web.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+    }
   }
 
   @override
@@ -55,10 +63,15 @@ class WebViewDesktopBridge implements DesktopBridge {
       _web.runJavaScript('window.PocketDesktop.$fn(${args.map(jsonEncode).join(',')});');
 
   @override
-  Future<void> connect({required String wsUrl, required String token, required int width, required int height, String inputMode = 'touchpad'}) =>
+  Future<void> connect({required String wsUrl, required String token, required int width, required int height,
+          String inputMode = 'touchpad', double scale = 1.5, int? maxWidth, int? maxHeight}) =>
       _call('connect', [
-        {'wsUrl': wsUrl, 'token': token, 'width': width, 'height': height, 'inputMode': inputMode}
+        {'wsUrl': wsUrl, 'token': token, 'width': width, 'height': height, 'inputMode': inputMode, 'scale': scale,
+          'maxWidth': ?maxWidth, 'maxHeight': ?maxHeight}
       ]);
+
+  @override
+  Future<void> setScale(double scale) => _call('setScale', [scale]);
 
   @override
   Future<void> disconnect() => _call('disconnect', []);

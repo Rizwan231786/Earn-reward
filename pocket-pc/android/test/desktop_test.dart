@@ -27,8 +27,12 @@ class FakeBridge implements DesktopBridge {
   @override
   Future<void> load() async => calls.add('load');
   @override
-  Future<void> connect({required String wsUrl, required String token, required int width, required int height, String inputMode = 'touchpad'}) async =>
-      connects.add({'wsUrl': wsUrl, 'token': token, 'width': width, 'height': height, 'inputMode': inputMode});
+  Future<void> connect({required String wsUrl, required String token, required int width, required int height,
+          String inputMode = 'touchpad', double scale = 1.5, int? maxWidth, int? maxHeight}) async =>
+      connects.add({'wsUrl': wsUrl, 'token': token, 'width': width, 'height': height, 'inputMode': inputMode,
+        'scale': scale, 'maxWidth': ?maxWidth});
+  @override
+  Future<void> setScale(double scale) async => calls.add('scale:$scale');
   @override
   Future<void> disconnect() async => calls.add('disconnect');
   @override
@@ -63,6 +67,16 @@ void main() {
   test('ws URL derivation keeps TLS', () {
     expect(DesktopController.wsUrlFor('https://api.pocketpc.app', '/api/v1/desktop/tunnel'), 'wss://api.pocketpc.app/api/v1/desktop/tunnel');
     expect(DesktopController.wsUrlFor('http://10.0.2.2:8000', '/api/v1/desktop/tunnel'), 'ws://10.0.2.2:8000/api/v1/desktop/tunnel');
+  });
+
+  test('text size cycles Large/Normal/Small and is sent to the page', () async {
+    final bridge = FakeBridge();
+    final c = DesktopController(api: ApiClient(baseUrl: 'http://x', tokens: MemoryTokenStore()), bridge: bridge, apiBaseUrl: 'http://x');
+    expect(c.textSizeLabel, 'Normal text');
+    expect(await c.cycleTextSize(), 'Small text');
+    expect(await c.cycleTextSize(), 'Large text');
+    expect(await c.cycleTextSize(), 'Normal text');
+    expect(bridge.calls, ['scale:2.0', 'scale:1.0', 'scale:1.5']);
   });
 
   test('connects with a one-time token and reconnects with a NEW token after a drop', () async {
@@ -160,9 +174,10 @@ void main() {
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
-    expect(fb.tokenRequests.single['width'], 2400);
+    // Exact screen shape: logical 960x432 (2400x1080 px at 2.5x) times the default text-size scale 1.5.
+    expect(fb.tokenRequests.single['width'], 1440);
+    expect(fb.tokenRequests.single['height'], 648);
     expect(fb.tokenRequests.single['mode'], isNotNull);
-    expect(fb.tokenRequests.single['height'], 1080);
     expect(find.byKey(const Key('desktop_status')), findsOneWidget);
 
     bridge.emit({'type': 'state', 'state': 'connected'});
@@ -177,11 +192,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ctrl + Alt + Del'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tb_text')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('tb_paste')));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
-    expect(bridge.calls, containsAll(['keys:Super_L', 'kbd:true', 'mode:touch', 'keys:Control_L+Alt_L+Delete', 'clip:from-phone']));
+    expect(bridge.calls, containsAll(['keys:Super_L', 'kbd:true', 'mode:touch', 'keys:Control_L+Alt_L+Delete', 'clip:from-phone',
+      'scale:2.0']));
 
     bridge.emit({'type': 'clipboard', 'text': 'copied-on-windows'});
     await tester.pump();

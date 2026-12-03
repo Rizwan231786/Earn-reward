@@ -84,6 +84,7 @@ class RdpParams:
     dpi: int
     color_depth: int
     security: str = "nla"
+    audio: bool = True
     extra: dict[str, str] = field(default_factory=dict)
 
     def values(self) -> dict[str, str]:
@@ -102,7 +103,8 @@ class RdpParams:
             "enable-full-window-drag": "false",
             "enable-desktop-composition": "false",
             "enable-menu-animations": "false",
-            "disable-audio": "true",
+            "disable-audio": "false" if self.audio else "true",
+            "enable-audio-input": "false",  # microphone stays off
             "server-layout": "en-us-qwerty",
             "normalize-clipboard": "windows",
             "timezone": "UTC",
@@ -159,7 +161,8 @@ async def connect_rdp(host: str, port: int, params: RdpParams, *, timeout: float
             raise GuacProtocolError(f"expected args, got {args[:1]}")
         names = args[1:]
         await send("size", params.width, params.height, params.dpi)
-        await send("audio")
+        # PCM formats guacamole-common-js plays natively (Guacamole.RawAudioPlayer).
+        await send("audio", *(("audio/L16", "audio/L8") if params.audio else ()))
         await send("video")
         await send("image", "image/png", "image/jpeg", "image/webp")
         if names and names[0].startswith("VERSION_"):

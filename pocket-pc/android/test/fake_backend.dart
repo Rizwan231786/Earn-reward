@@ -157,7 +157,8 @@ class FakeBackend {
           return _json(409, {'error': {'code': desktopTokenError, 'message': 'Your PC is not ready yet'}});
         }
         return _json(200, {'token': 'tok${tokenRequests.length}', 'expires_in': 60, 'tunnel_path': '/api/v1/desktop/tunnel',
-          'session_id': 's1', 'width': 1600, 'height': 720, 'dpi': body['dpi'], 'mode': 'balanced'});
+          'session_id': 's1', 'width': 1600, 'height': 720, 'dpi': body['dpi'], 'mode': 'balanced',
+          'max_width': 1600, 'max_height': 900});
       case ('POST', '/api/v1/me/delete'):
         final b = jsonDecode(req.body) as Map;
         if (b['password'] != 'my-password') return _json(401, {'error': {'code': 'invalid_credentials', 'message': 'Password is incorrect'}});

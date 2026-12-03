@@ -16,6 +16,9 @@
   var client = null, tunnel = null, display = null, mouse = null, touch = null, keyboard = null;
   var inputMode = 'touchpad';
   var remoteSize = { w: 0, h: 0 };
+  // Remote pixels per CSS pixel of this screen (1 = biggest text, devicePixelRatio = sharpest), and the stream
+  // mode's resolution cap. The remote desktop always takes the exact shape of the phone screen.
+  var scale = 1.5, maxW = 1920, maxH = 1080, resizeTimer = null;
   var displayHost = document.getElementById('display');
   var ime = document.getElementById('ime');
 
@@ -27,10 +30,38 @@
 
   function fit() {
     if (!display || !remoteSize.w) return;
-    var scale = Math.min(window.innerWidth / remoteSize.w, window.innerHeight / remoteSize.h);
-    display.scale(scale);
+    display.scale(Math.min(window.innerWidth / remoteSize.w, window.innerHeight / remoteSize.h));
   }
-  window.addEventListener('resize', fit);
+
+  /** Remote size for the current screen: its exact aspect ratio, `scale` px per CSS px, within the mode cap. */
+  function targetSize() {
+    var w = window.innerWidth * scale, h = window.innerHeight * scale;
+    var capW = w >= h ? maxW : maxH, capH = w >= h ? maxH : maxW;
+    var k = Math.min(1, capW / w, capH / h);
+    return { w: Math.max(320, Math.floor(w * k / 2) * 2), h: Math.max(240, Math.floor(h * k / 2) * 2) };
+  }
+
+  /** Ask Windows to resize its desktop to fill this screen exactly (rotation, split screen, keyboard, text size). */
+  function syncSize() {
+    if (!client) return;
+    var t = targetSize();
+    if (Math.abs(t.w - remoteSize.w) > 2 || Math.abs(t.h - remoteSize.h) > 2) client.sendSize(t.w, t.h);
+  }
+
+  window.addEventListener('resize', function () {
+    fit();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncSize, 350);
+  });
+
+  // Android/Chrome only allow sound after a user gesture: resume the shared AudioContext on the first touch.
+  function unlockAudio() {
+    try {
+      var ctx = Guacamole.AudioContextFactory.getAudioContext();
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+    } catch (e) { /* no Web Audio */ }
+  }
+  ['touchstart', 'pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, unlockAudio, true); });
 
   function sendMouse(e) {
     if (!client) return;
@@ -93,12 +124,14 @@
       displayHost.appendChild(display.getElement());
       remoteSize = { w: opts.width, h: opts.height };
       inputMode = opts.inputMode || inputMode;
+      if (opts.scale) scale = opts.scale;
+      if (opts.maxWidth) { maxW = opts.maxWidth; maxH = opts.maxHeight; }
 
       display.onresize = function (w, h) { remoteSize = { w: w, h: h }; fit(); post({ type: 'resize', width: w, height: h }); };
       client.onstatechange = function (state) {
         var names = ['idle', 'connecting', 'waiting', 'connected', 'disconnecting', 'disconnected'];
         post({ type: 'state', state: names[state] || String(state) });
-        if (state === Guacamole.Client.State.CONNECTED) fit();
+        if (state === Guacamole.Client.State.CONNECTED) { fit(); syncSize(); }
       };
       client.onerror = function (status) { post({ type: 'error', code: status.code, message: status.message || '' }); };
       tunnel.onerror = function (status) { post({ type: 'tunnel_error', code: status.code, message: status.message || '' }); };
@@ -109,6 +142,11 @@
         reader.onend = function () { post({ type: 'clipboard', text: data }); };
       };
       client.onname = function (name) { post({ type: 'name', name: name }); };
+      client.onaudio = function (stream, mimetype) {
+        var player = Guacamole.AudioPlayer.getInstance(stream, mimetype);
+        post({ type: 'audio', mimetype: mimetype, supported: !!player });
+        return player;
+      };
 
       attachPointer();
       if (!keyboard) keyboard = new Guacamole.Keyboard(document);
@@ -145,6 +183,12 @@
 
     /** Ask Windows to resize its desktop (e.g. after rotation). */
     resize: function (width, height) { if (client) client.sendSize(width, height); },
+
+    /** Text size: remote pixels per screen point (1 = largest text, higher = more desktop space). */
+    setScale: function (s) { scale = s; syncSize(); },
+
+    /** For tests and diagnostics. */
+    metrics: function () { var t = targetSize(); return { remote: remoteSize, target: t, scale: scale }; },
 
     state: function () { return client ? 'active' : 'idle'; }
   };
