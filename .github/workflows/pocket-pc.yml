@@ -44,6 +44,25 @@ jobs:
       - name: Dependency vulnerability audit
         run: pip-audit -r requirements.txt
 
+  scripts:
+    # Parse-checks the PowerShell (Windows VPS / guest) and shell installers. They run on machines CI can't reach.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Filter *.ps1 pocket-pc | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Host "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+            else { Write-Host "OK $($_.FullName)" }
+          }
+          if ($failed) { exit 1 }
+      - name: Shell syntax
+        run: for f in $(git ls-files 'pocket-pc/**/*.sh'); do bash -n "$f" && echo "OK $f"; done
+
   android:
     runs-on: ubuntu-24.04
     env:

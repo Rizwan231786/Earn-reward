@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/app_settings.dart';
 import '../../core/async_view.dart';
-import '../../core/config.dart';
 import '../auth/auth_controller.dart';
 
 const _modes = {
@@ -101,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 24),
         Text('About', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
         const ListTile(title: Text('Pocket PC'), subtitle: Text('Version 1.0.0 · Your Computer in Your Pocket.')),
-        ListTile(title: const Text('Server'), subtitle: Text(AppConfig.apiBaseUrl)),
+        ListTile(title: const Text('Server'), subtitle: Text(auth.api.baseUrl)),
       ]),
     );
   }

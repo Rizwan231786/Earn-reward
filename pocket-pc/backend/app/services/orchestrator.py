@@ -125,7 +125,7 @@ async def request_start(db: AsyncSession, user: User, *, performance_mode: str |
         raise Conflict("Your PC is already starting or running", code="session_active",
                        extra={"session_id": str(existing.id), "state": existing.state})
 
-    available, reason = await provisioning_availability(db)
+    available, reason = await provisioning_availability(db, user.email)
     if not available:
         raise AppError("START PC is unavailable right now", code=reason or "unavailable", status_code=503)
 
@@ -290,6 +290,14 @@ async def _wait_windows_ready(provider: CloudProvider, inst_id: uuid.UUID, ref: 
     """Genuine readiness: guest reports TermService running + 3389 listening, then the gateway can reach 3389."""
     s = get_settings()
     poll = s.power_poll_seconds
+    if not provider.supports_guest_commands:
+        # No management API (static VPS): Windows is ready when its Remote Desktop port answers the gateway.
+        await _check_cancel(session_id, progress=90, status_message="Checking the remote desktop connection")
+        while not (ref.private_ip and await _tcp_probe(ref.private_ip, s.rdp_port)):
+            if _now() > deadline:
+                raise TransientProviderError("The Windows host's Remote Desktop is not reachable")
+            await asyncio.sleep(poll)
+        return
     script = guest_scripts.load("readiness.ps1")
     while True:
         await _check_cancel(session_id, status_message="Waiting for Windows to finish booting")
@@ -342,8 +350,8 @@ async def _wait_windows_ready(provider: CloudProvider, inst_id: uuid.UUID, ref: 
 
 async def _rotate_credentials(provider: CloudProvider, inst_id: uuid.UUID, ref: InstanceRef, session_id: str) -> None:
     await _check_cancel(session_id, progress=94, status_message="Securing your session")
-    fixed = getattr(provider, "fixed_credentials", lambda: None)()
-    if fixed:  # dev provider pointed at a test RDP host
+    fixed = provider.fixed_credentials()
+    if fixed:  # pre-created Windows account (static VPS host, or dev provider pointed at a test RDP host)
         username, password = fixed
     else:
         username = get_settings().windows_admin_username
@@ -412,12 +420,12 @@ async def provision_session(session_id: str) -> str:
             return ("fail", "Cloud provisioning is not configured", None, None)
         boot_timeout = await settings_service.get(db, "boot_timeout_minutes")
         if inst is None:
-            size = plan.instance_sizes.get(provider.name)
+            size = provider.fixed_size_label or plan.instance_sizes.get(provider.name)
             if not size:
                 return ("fail", f"Plan '{plan.code}' has no machine size for provider '{provider.name}'", provider, None)
+            spec = {"vcpus": plan.vcpus, "ram_mb": plan.ram_mb, "storage_gb": plan.storage_gb, **(provider.fixed_specs or {})}
             inst = CloudInstance(user_id=s.user_id, provider=provider.name, is_simulated=provider.is_simulated,
-                                 region=provider.default_region, instance_size=size, vcpus=plan.vcpus, ram_mb=plan.ram_mb,
-                                 storage_gb=plan.storage_gb, os_image="pending", state="none")
+                                 region=provider.default_region, instance_size=size, os_image="pending", state="none", **spec)
             db.add(inst)
             await db.flush()
         s.instance_id = inst.id

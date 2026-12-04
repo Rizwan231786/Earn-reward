@@ -20,6 +20,9 @@ class DesktopController extends ChangeNotifier {
   DesktopPhase phase = DesktopPhase.loading;
   String message = 'Opening your PC…';
   String inputMode = 'touchpad';
+  /// Remote pixels per screen point: 1.0 = largest text, 1.5 = normal, 2.0 = small text / most desktop space.
+  static const textSizes = {'Large text': 1.0, 'Normal text': 1.5, 'Small text': 2.0};
+  double scale = 1.5;
   String? lastClipboard;
   int reconnects = 0;
   int width = 0, height = 0, dpi = 96;
@@ -64,6 +67,9 @@ class DesktopController extends ChangeNotifier {
         width: t['width'] as int,
         height: t['height'] as int,
         inputMode: inputMode,
+        scale: scale,
+        maxWidth: t['max_width'] as int?,
+        maxHeight: t['max_height'] as int?,
       );
     } on ApiException catch (e) {
       if (e.code == 'not_ready' || e.code == 'no_active_session') {
@@ -121,6 +127,19 @@ class DesktopController extends ChangeNotifier {
     final text = data?.text ?? '';
     if (text.isNotEmpty) await bridge.setClipboard(text);
   }
+
+  /// Cycles Large → Normal → Small text; Windows resizes its desktop to match (no reconnect).
+  Future<String> cycleTextSize() async {
+    final entries = textSizes.entries.toList();
+    final i = entries.indexWhere((e) => e.value == scale);
+    final next = entries[(i + 1) % entries.length];
+    scale = next.value;
+    await bridge.setScale(scale);
+    _notify();
+    return next.key;
+  }
+
+  String get textSizeLabel => textSizes.entries.firstWhere((e) => e.value == scale, orElse: () => textSizes.entries.elementAt(1)).key;
 
   Future<void> toggleInputMode() async {
     inputMode = inputMode == 'touchpad' ? 'touch' : 'touchpad';

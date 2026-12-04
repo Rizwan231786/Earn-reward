@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/config.dart';
 import '../../core/device_service.dart';
 import '../auth/auth_controller.dart';
 import 'desktop_bridge.dart';
@@ -25,7 +24,7 @@ class _DesktopScreenState extends State<DesktopScreen> {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    // Any orientation: the Windows desktop resizes itself to the exact screen shape when the phone rotates.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
@@ -33,18 +32,18 @@ class _DesktopScreenState extends State<DesktopScreen> {
   Future<void> _open() async {
     final auth = context.read<AuthController>();
     final mq = MediaQuery.of(context);
-    final px = mq.size * mq.devicePixelRatio;
+    final size = mq.size; // logical points; the page multiplies by the text-size scale
     final c = DesktopController(
       api: auth.api,
       bridge: (widget.bridgeFactory ?? WebViewDesktopBridge.new)(),
-      apiBaseUrl: AppConfig.apiBaseUrl,
+      apiBaseUrl: auth.api.baseUrl,
     );
     setState(() => _c = c);
-    final longSide = px.longestSide.round(), shortSide = px.shortestSide.round();
+    final w = (size.width * c.scale).round(), h = (size.height * c.scale).round();
     final profileMode = auth.user?.profile?.performanceMode ?? 'auto';
     final latency = profileMode == 'auto' ? await auth.device.measureLatencyMs(samples: 2) : null;
     final mode = chooseStreamMode(profileMode: profileMode, recommended: auth.device.recommendedMode, latencyMs: latency);
-    await c.open(width: longSide, height: shortSide, dpi: (96 * mq.devicePixelRatio).clamp(96, 240).round(), mode: mode);
+    await c.open(width: w, height: h, dpi: 96, mode: mode);
   }
 
   @override
@@ -178,6 +177,12 @@ class _Toolbar extends StatelessWidget {
           btn('tb_mouse', c.inputMode == 'touch' ? Icons.touch_app : Icons.mouse, 
               c.inputMode == 'touch' ? 'Direct touch (tap to switch to touchpad)' : 'Touchpad mode (tap to switch to direct touch)',
               c.toggleInputMode),
+          btn('tb_text', Icons.format_size, 'Text size: ${c.textSizeLabel}', () async {
+            final label = await c.cycleTextSize();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label), duration: const Duration(seconds: 1)));
+            }
+          }),
           btn('tb_paste', Icons.content_paste, 'Send phone clipboard to PC', () async {
             await c.pasteFromPhone();
             if (context.mounted) {

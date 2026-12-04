@@ -312,3 +312,43 @@ Logins remain CPU-bound by design (Argon2id); scale API workers with CPU count.
 | `flutter analyze` / `flutter test` | no issues / **32 passed** |
 | CI workflow YAML | parsed; first real run happens on GitHub after push |
 | APK / AAB | **not built here** (Android SDK host blocked); built by the CI workflow |
+
+## Phase 8 — Windows VPS host instead of Azure (2026-12-02)
+
+### Audit findings
+The app never talked to Azure directly — it only knows the backend URL — so switching hosts needs no APK change.
+Azure-specific assumptions were all in the backend orchestrator: create/start/stop/reboot APIs, in-guest Run Command
+(readiness, bootstrap, password rotation), per-plan VM sizes, one VM per user, and a separate Linux gateway host.
+
+### Changes
+* `app/cloud/static_host.py` (new): provider for a manually installed Windows host. START = verify Remote Desktop answers;
+  STOP = end the session (VPS keeps running); RESTART = reconnect; never deletes the VPS; credentials Fernet-encrypted
+  server-side; `owner_emails` reservation so users never share one Windows desktop.
+* `app/cloud/base.py`: capability flags (`supports_guest_commands`, `fixed_size_label`, `fixed_specs`, `fixed_credentials()`,
+  `can_serve()`); orchestrator uses them (TCP readiness, no guest scripts, real host specs).
+* `app/cloud/factory.py`, `config.py`: `CLOUD_PROVIDER=static` from the admin-registered (encrypted) credential or env.
+* `/pc/status` + START: new reason `host_reserved`; admin: `static_host` credentials + reachability validation.
+* `app/cli.py`: `register-static-host` (reads JSON on stdin, stores encrypted).
+* `infrastructure/vps/install-native.sh` (new): Docker-free install for Ubuntu/WSL (PostgreSQL, Redis, guacd, API, worker,
+  nginx, Let's Encrypt), secrets parsed literally and stored encrypted, service launcher.
+* `windows-agent/vps/Setup-PocketPCVps.ps1` (new): Windows checks (edition/build/activation/RDP/NLA), `pocketpc` account with
+  random never-shown password, WSL 1 + Ubuntu, firewall 80/443 only, optional `-LockDownRdp`, boot task, outside check.
+* Android: server address editable at runtime (Sign in → Server, checked via `/health`, HTTPS-only in release);
+  `host_reserved` message. Admin panel: "Windows VPS host" form. CI: PowerShell/shell syntax job. Docs: `docs/VPS_SETUP.md`.
+
+### Tests
+| Suite | Result |
+|---|---|
+| Backend pytest | **126 passed** (5 new static-host tests) · pip-audit clean |
+| Flutter | **35 passed** (server-address validation & switching, host_reserved) |
+| Native installer run in Ubuntu 24.04 (this sandbox), xrdp as a stand-in RDP host, password containing `$ ( ) ' " # ! \| `` ` `` | **passed** — secrets file deleted, no password in `.env`, services up behind nginx |
+| Through that install: START → ready via static provider, other user refused (`host_reserved`), desktop streaming (pixels, keyboard, clipboard both ways, token reuse refused, session back to ready), phone↔PC files | **passed** |
+| Windows setup script on a real Windows Server 2025 VPS | **not run** — this sandbox has no Windows and cannot open RDP connections; CI parse-checks it |
+
+Bugs found by this phase's end-to-end runs and fixed: (1) secrets file was shell-sourced (passwords with `$`/`(` broke it);
+(2) Celery worker crashed on a clean install — kombu imports `packaging` without declaring it (pinned); (3) after the
+Phase 7 Starlette upgrade the tunnel cleanup raised on an already-closed socket and left sessions "connected".
+
+### Honest status
+The real success condition — a genuine Windows Server 2025 desktop on the owner's phone — needs the owner to run
+`Setup-PocketPCVps.ps1` on the VPS (docs/VPS_SETUP.md). Nothing here has connected to that VPS.

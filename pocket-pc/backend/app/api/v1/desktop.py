@@ -43,6 +43,7 @@ class TokenRequest(BaseModel):
     height: int = Field(ge=240, le=4320)
     dpi: int = Field(default=96, ge=48, le=480)
     mode: str | None = Field(default=None, pattern=r"^(auto|basic|balanced|high)$")
+    audio: bool = True
 
 
 class TokenResponse(BaseModel):
@@ -54,6 +55,8 @@ class TokenResponse(BaseModel):
     height: int
     dpi: int
     mode: str
+    max_width: int   # mode's resolution cap (landscape); the client keeps resizes within it
+    max_height: int
 
 
 def fit_resolution(width: int, height: int, mode: str) -> tuple[int, int]:
@@ -83,12 +86,13 @@ async def create_token(body: TokenRequest, request: Request, user: User = Depend
     w, h = fit_resolution(body.width, body.height, mode)
     token = new_opaque_token()
     payload = {"user_id": str(user.id), "session_id": str(session.id), "instance_id": str(inst.id),
-               "width": w, "height": h, "dpi": body.dpi, "mode": mode}
+               "width": w, "height": h, "dpi": body.dpi, "mode": mode, "audio": body.audio}
     await get_redis().set(f"desk:{token}", json.dumps(payload), ex=s.desktop_token_ttl_seconds)
     await audit(db, "desktop.token", actor_user_id=user.id, target_type="session", target_id=session.id, request=request,
                 details={"mode": mode, "width": w, "height": h})
     return TokenResponse(token=token, expires_in=s.desktop_token_ttl_seconds, tunnel_path="/api/v1/desktop/tunnel",
-                         session_id=session.id, width=w, height=h, dpi=body.dpi, mode=mode)
+                         session_id=session.id, width=w, height=h, dpi=body.dpi, mode=mode,
+                         max_width=PROFILES[mode].max_width, max_height=PROFILES[mode].max_height)
 
 
 async def _consume_token(token: str) -> dict | None:
@@ -118,7 +122,7 @@ async def _load_target(claims: dict) -> tuple[RdpParams, str] | None:
                  "create-drive-path": "true", "disable-download": "true", "disable-upload": "true"}
         return RdpParams(hostname=inst.private_ip, port=s.rdp_port, username=creds["username"], password=creds["password"],
                          width=claims["width"], height=claims["height"], dpi=claims["dpi"], color_depth=depth,
-                         security=s.rdp_security, extra=drive), claims["session_id"]
+                         security=s.rdp_security, audio=claims.get("audio", True), extra=drive), claims["session_id"]
 
 
 TUNNEL_KEY_TTL = 30  # seconds; refreshed by the watchdog, so a crashed server's tunnels expire quickly
@@ -233,10 +237,13 @@ async def tunnel(ws: WebSocket, token: str = "") -> None:
         for t in tasks:
             t.cancel()
         await guacd.close()
+        # Release the session first: nothing below may prevent it from returning to "ready".
         try:
-            await ws.close()
-        except RuntimeError:
-            pass
-        await redis.delete(_tunnel_key(session_id, tunnel_id))
-        if await live_tunnels(session_id) == 0:
-            await _set_connected(session_id, False)
+            await redis.delete(_tunnel_key(session_id, tunnel_id))
+            if await live_tunnels(session_id) == 0:
+                await _set_connected(session_id, False)
+        finally:
+            try:
+                await ws.close()
+            except (RuntimeError, WebSocketDisconnect):
+                pass  # the client already went away (Starlette ≥1.0 raises WebSocketDisconnect here)

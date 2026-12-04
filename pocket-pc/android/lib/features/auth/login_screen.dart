@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import 'auth_controller.dart';
 import 'auth_scaffold.dart';
+import 'server_dialog.dart';
 import 'validators.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -90,6 +91,15 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 12),
             TextButton(key: const Key('forgot'), onPressed: () => context.go('/forgot'), child: const Text('Forgot password?')),
             TextButton(onPressed: () => context.go('/register'), child: const Text("New here? Create an account")),
+            TextButton.icon(
+              key: const Key('server_button'),
+              onPressed: () async {
+                await showServerDialog(context, context.read<AuthController>().api);
+                if (mounted) setState(() {});
+              },
+              icon: const Icon(Icons.dns_outlined, size: 18),
+              label: Text('Server: ${Uri.tryParse(context.read<AuthController>().api.baseUrl)?.host ?? ''}'),
+            ),
           ]),
         ),
       ),

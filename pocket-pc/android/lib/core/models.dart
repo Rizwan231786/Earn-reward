@@ -182,6 +182,8 @@ class PcStatus {
       case 'provider_not_configured':
       case 'licensing_not_acknowledged':
         return 'Cloud PCs are not yet available in your region. We will notify you when START PC is enabled.';
+      case 'host_reserved':
+        return 'This Pocket PC server has a single Windows desktop that is reserved for its owner.';
       case 'quota_exhausted':
         return "You've used today's minutes. Your allowance resets at midnight UTC, or upgrade for more time.";
       case 'no_subscription':

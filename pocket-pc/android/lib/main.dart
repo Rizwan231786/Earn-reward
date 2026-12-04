@@ -10,8 +10,7 @@ import 'features/plans/store_billing.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  AppConfig.assertSecure();
-  final api = ApiClient(baseUrl: AppConfig.apiBaseUrl, tokens: SecureTokenStore());
+  final api = ApiClient(baseUrl: await AppConfig.load(), tokens: SecureTokenStore());
   final auth = AuthController(api);
   final settings = AppSettings();
   runApp(PocketPcApp(auth: auth, settings: settings, store: PlayStoreBilling()));

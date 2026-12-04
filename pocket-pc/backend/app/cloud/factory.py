@@ -43,6 +43,31 @@ async def azure_config(db: AsyncSession):
     return None
 
 
+async def static_host_provider(db: AsyncSession):
+    from app.cloud.static_host import StaticHostProvider
+
+    s = get_settings()
+    cred = (await db.execute(select(ProviderCredential).where(ProviderCredential.provider == "static_host",
+                                                              ProviderCredential.is_active.is_(True)))).scalar_one_or_none()
+    if cred is not None:
+        sec, c = crypto.decrypt_json(cred.encrypted_payload), (cred.config or {})
+        owners = c.get("owner_emails") or []
+        if isinstance(owners, str):
+            owners = owners.split(",")
+        return StaticHostProvider(host=c.get("host", ""), port=int(c.get("port") or 3389), username=sec.get("username", ""),
+                                  password=sec.get("password", ""), label=c.get("label") or "Windows Server",
+                                  region=c.get("region") or "vps", owner_emails=owners, vcpus=c.get("vcpus"),
+                                  ram_mb=c.get("ram_mb"), storage_gb=c.get("storage_gb"),
+                                  monthly_cost_usd=c.get("monthly_cost_usd"))
+    if s.static_host_host and s.static_host_password:
+        return StaticHostProvider(host=s.static_host_host, port=s.static_host_port, username=s.static_host_username,
+                                  password=s.static_host_password, label=s.static_host_label,
+                                  owner_emails=s.static_host_owner_emails.split(","), vcpus=s.static_host_vcpus or None,
+                                  ram_mb=s.static_host_ram_mb or None, storage_gb=s.static_host_storage_gb or None,
+                                  monthly_cost_usd=s.static_host_monthly_cost_usd or None)
+    return None
+
+
 async def get_provider(db: AsyncSession) -> CloudProvider | None:
     """Return a ready provider, or None if none is configured. Caller must `await provider.close()`."""
     if _override is not None:
@@ -64,13 +89,25 @@ async def get_provider(db: AsyncSession) -> CloudProvider | None:
         from app.cloud.azure import AzureProvider
 
         return AzureProvider(cfg, poll_interval=s.power_poll_seconds)
+    if s.cloud_provider == "static":
+        try:
+            return await static_host_provider(db)
+        except ProviderError:
+            return None
     return None
 
 
 async def provider_configured(db: AsyncSession) -> bool:
+    return await provider_serves(db, None)
+
+
+async def provider_serves(db: AsyncSession, user_email: str | None) -> bool:
+    """A provider is configured and (if a user is given) may serve that user."""
     p = await get_provider(db)
     if p is None:
         return False
-    if p is not _override:
-        await p.close()
-    return True
+    try:
+        return user_email is None or p.can_serve(user_email)
+    finally:
+        if p is not _override:
+            await p.close()

@@ -73,6 +73,7 @@ async def test_guacd_handshake_against_fake_guacd():
     assert conn.connection_id == "$abc"
     assert received["size"] == ["1600", "900", "144"]
     assert received["image"] == ["image/png", "image/jpeg", "image/webp"]
+    assert received["audio"] == ["audio/L16", "audio/L8"]  # sound is negotiated
     assert received["timezone"] == ["UTC"]
     assert received["connect"] == ["VERSION_1_1_0", "10.20.4.5", "3389", "pocketpc", "S3cret!pw", "nla", "true",
                                    "1600", "900", "144", "24", ""]
@@ -114,6 +115,14 @@ async def test_desktop_token_requires_ready_pc_and_is_single_purpose(client, job
     assert r.status_code == 200
     t = r.json()
     assert t["width"] == 1280 and t["height"] == 576 and t["mode"] == "basic" and t["expires_in"] == 60
+    assert (t["max_width"], t["max_height"]) == (1280, 720)
     stored = json.loads(await get_redis().get(f"desk:{t['token']}"))
     assert "password" not in json.dumps(stored)  # credentials never placed in the token store
     assert 50 <= await get_redis().ttl(f"desk:{t['token']}") <= 60
+
+
+def test_audio_parameters():
+    on = RdpParams("h", 3389, "u", "p", 800, 600, 96, 16).values()
+    off = RdpParams("h", 3389, "u", "p", 800, 600, 96, 16, audio=False).values()
+    assert on["disable-audio"] == "false" and off["disable-audio"] == "true"
+    assert on["enable-audio-input"] == "false"  # never the microphone
