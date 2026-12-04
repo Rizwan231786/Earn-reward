@@ -24,7 +24,8 @@
       "post": "Post comment",
       "success": "Your comment was posted. Thank you!",
       "success_moderated": "Thank you! Your comment will appear once approved.",
-      "tags": "Tags"
+      "tags": "Tags",
+      "articles_heading": "Articles"
     }
   },
   "cart": {
@@ -48,7 +49,8 @@
   "collections": {
     "general": {
       "no_matches": "No products in this collection yet.",
-      "title": "Collections"
+      "title": "Collections",
+      "products_heading": "Products"
     }
   },
   "customer": {

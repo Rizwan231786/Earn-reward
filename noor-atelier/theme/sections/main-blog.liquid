@@ -13,6 +13,7 @@
       {%- endif -%}
     </div>
     {%- paginate blog.articles by s.per_page -%}
+      <h2 class="visually-hidden">{{ 'blogs.article.articles_heading' | t }}</h2>
       <ul class="grid list-unstyled" role="list" style="--cols-d: {{ s.columns_desktop }}; --cols-t: 2; --cols-m: 1;">
         {%- for article in blog.articles -%}
           <li>{% render 'article-card', article: article, show_date: s.show_date, show_author: s.show_author, show_excerpt: s.show_excerpt, ratio: s.image_ratio %}</li>

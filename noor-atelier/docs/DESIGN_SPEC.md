@@ -59,11 +59,10 @@ Code uses `min-width: 750px` and `min-width: 990px` as primary switches, plus
 theme/
   layout/      theme.liquid, password.liquid
   config/      settings_schema.json, settings_data.json
-  locales/     en.default.json, en.default.schema.json, ur.json
+  locales/     en.default.json, ur.json (editor labels are plain English in schemas)
   sections/    header/footer groups, homepage sections, main-* template sections,
                rendering fragments (cart-drawer, predictive-search, quick-view …)
   snippets/    product-card, price, icon, facets, pagination, css-variables, …
-  blocks/      (theme blocks reserved for future use; empty by design)
   assets/      base.css, theme.js
   templates/   JSON templates + gift_card.liquid + customers/*.json
 ```

@@ -16,9 +16,9 @@
 -%}
 <product-gallery class="gallery gallery--{{ layout | default: 'thumbs-left' }}" data-section="{{ section_id }}" style="--gallery-ratio: {{ gallery_ratio }};" data-zoom="{{ enable_zoom }}">
   {%- if media_count > 1 and layout != 'stacked' -%}
-    <div class="gallery__thumbs" role="list" aria-label="{{ 'products.product.media.thumbnails' | t }}">
+    <div class="gallery__thumbs" role="group" aria-label="{{ 'products.product.media.thumbnails' | t }}">
       {%- for media in product.media -%}
-        <button type="button" class="gallery__thumb media" role="listitem" data-thumb="{{ media.id }}" aria-label="{{ 'products.product.media.load_media' | t: index: forloop.index }}"{% if media.id == selected_media.id %} aria-current="true"{% endif %}>
+        <button type="button" class="gallery__thumb media" data-thumb="{{ media.id }}" aria-label="{{ 'products.product.media.load_media' | t: index: forloop.index }}"{% if media.id == selected_media.id %} aria-current="true"{% endif %}>
           {{ media.preview_image | image_url: width: 180 | image_tag: loading: 'lazy', widths: '90, 180', sizes: '84px', alt: '' }}
         </button>
       {%- endfor -%}

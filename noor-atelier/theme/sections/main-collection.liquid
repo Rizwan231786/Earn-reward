@@ -127,6 +127,7 @@
               {%- endif -%}
             </div>
           {%- else -%}
+            <h2 class="visually-hidden">{{ 'collections.general.products_heading' | t }}</h2>
             <ul class="grid list-unstyled" role="list" id="ProductGrid-{{ section.id }}" data-product-grid>
               {%- for product in collection.products -%}
                 {%- assign lazy = true -%}

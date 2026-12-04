@@ -24,7 +24,8 @@
       "post": "تبصرہ شائع کریں",
       "success": "آپ کا تبصرہ شائع ہو گیا۔ شکریہ!",
       "success_moderated": "شکریہ! منظوری کے بعد آپ کا تبصرہ نظر آئے گا۔",
-      "tags": "ٹیگز"
+      "tags": "ٹیگز",
+      "articles_heading": "مضامین"
     }
   },
   "cart": {
@@ -48,7 +49,8 @@
   "collections": {
     "general": {
       "no_matches": "اس کلیکشن میں ابھی کوئی پروڈکٹ نہیں۔",
-      "title": "کلیکشنز"
+      "title": "کلیکشنز",
+      "products_heading": "مصنوعات"
     }
   },
   "customer": {

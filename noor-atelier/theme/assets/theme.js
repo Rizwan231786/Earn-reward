@@ -145,7 +145,8 @@
       this.opener = opener || document.activeElement;
       this.hidden = false;
       this.setAttribute('aria-hidden', 'false');
-      requestAnimationFrame(() => this.classList.add('is-open'));
+      void this.offsetWidth; // flush styles so the open transition still runs
+      this.classList.add('is-open'); // must be visible before focus() below, or focus silently fails
       document.body.classList.add('overflow-hidden');
       if (this.opener && this.opener.setAttribute && this.opener.hasAttribute('aria-expanded')) this.opener.setAttribute('aria-expanded', 'true');
       trapFocus(this.panel, this.focusTarget ? this.focusTarget() : null);
@@ -173,6 +174,9 @@
     connectedCallback() {
       this.wrapper = qs('.header-wrapper', this);
       this.mode = this.dataset.sticky;
+      // position: sticky must live on the Shopify section wrapper, otherwise the header can't stick past its own parent.
+      const sectionEl = this.closest('.shopify-section');
+      if (sectionEl && this.mode !== 'none') sectionEl.classList.add('header-section--sticky');
       this.lastY = window.scrollY;
       this.setOffset = this.setOffset.bind(this);
       this.onScroll = this.onScroll.bind(this);
@@ -1217,7 +1221,8 @@
       };
       if (!('IntersectionObserver' in window)) { load(); return; }
       const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '0px 0px 400px 0px' });
-      io.observe(this);
+      // Observe the section wrapper: the empty element itself is display:none and never intersects.
+      io.observe(this.closest('.section') || this.parentElement || this);
     }
   }
   customElements.define('product-recommendations', ProductRecommendations);

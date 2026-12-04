@@ -107,9 +107,11 @@
     </quick-view-modal>
 
     {%- if settings.whatsapp_floating and settings.whatsapp_number != blank -%}
+      <aside aria-label="{{ 'general.contact.whatsapp' | t }}">
       <a class="whatsapp-float whatsapp-float--{{ settings.whatsapp_position }}" href="https://wa.me/{{ settings.whatsapp_number | remove: '+' | remove: ' ' }}?text={{ settings.whatsapp_message | url_encode }}" target="_blank" rel="noopener" aria-label="{{ 'general.contact.whatsapp' | t }}">
         {% render 'icon', name: 'whatsapp', size: 28 %}
       </a>
+      </aside>
     {%- endif -%}
 
     <div class="visually-hidden" role="status" aria-live="polite" id="LiveRegion"></div>
