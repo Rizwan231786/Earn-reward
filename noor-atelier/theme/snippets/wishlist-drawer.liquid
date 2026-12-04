@@ -1,0 +1,26 @@
+{%- comment -%}
+  Wishlist drawer. The wishlist is stored in this browser only (localStorage, by product handle);
+  no app or customer account is needed, and it is not synced between devices.
+  Cards are rendered by Shopify through /products/<handle>?section_id=product-card-fragment.
+{%- endcomment -%}
+<wishlist-drawer id="WishlistDrawer" class="drawer drawer--right" aria-hidden="true">
+  <div class="drawer__overlay" data-close></div>
+  <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="WishlistDrawer-Title" tabindex="-1">
+    <div class="drawer__header">
+      <h2 class="drawer__title" id="WishlistDrawer-Title">{{ 'wishlist.title' | t }} <span data-wishlist-count-text></span></h2>
+      <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+    </div>
+    <div class="drawer__body">
+      <wishlist-items class="wishlist-items" data-lazy>
+        <p class="wishlist-items__empty" data-empty hidden>{{ 'wishlist.empty' | t }}</p>
+        <ul class="wishlist-items__grid list-unstyled" role="list" data-items></ul>
+      </wishlist-items>
+      <p class="wishlist-note caption">{{ 'wishlist.device_note' | t }}</p>
+    </div>
+    {%- if settings.wishlist_page != blank -%}
+      <div class="drawer__footer">
+        <a class="button button--full" href="{{ settings.wishlist_page.url }}">{{ 'wishlist.view_page' | t }}</a>
+      </div>
+    {%- endif -%}
+  </div>
+</wishlist-drawer>

@@ -1,0 +1,33 @@
+{%- comment -%}
+  Stock status for the selected variant, kept up to date by product-info (theme.js).
+  Params: product, current_variant, threshold (low-stock threshold), class (optional)
+{%- endcomment -%}
+{%- liquid
+  assign avail_class = ''
+  if current_variant.available == false
+    assign avail_class = 'is-out'
+  elsif current_variant.inventory_management == 'shopify' and current_variant.inventory_policy == 'deny' and current_variant.inventory_quantity <= threshold and current_variant.inventory_quantity > 0
+    assign avail_class = 'is-low'
+  endif
+-%}
+<p class="product__availability {{ class }} {{ avail_class }}" data-availability>
+  {%- if current_variant.available == false -%}
+    {{ 'products.product.sold_out' | t }}
+  {%- elsif avail_class == 'is-low' -%}
+    {{ 'products.product.low_stock' | t: count: current_variant.inventory_quantity }}
+  {%- else -%}
+    {{ 'products.product.in_stock' | t }}
+  {%- endif -%}
+</p>
+<script type="application/json" data-inventory>
+  {
+    {%- for v in product.variants -%}
+      {%- if v.inventory_management == 'shopify' and v.inventory_policy == 'deny' -%}
+        "{{ v.id }}": {{ v.inventory_quantity | at_least: 0 }}
+      {%- else -%}
+        "{{ v.id }}": null
+      {%- endif -%}
+      {%- unless forloop.last -%},{%- endunless -%}
+    {%- endfor -%}
+  }
+</script>

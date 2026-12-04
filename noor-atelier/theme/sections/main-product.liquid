@@ -60,6 +60,12 @@
       echo '</button>'
     endif
   endcapture
+  assign availability_in_title = false
+  for block in section.blocks
+    if block.type == 'title' and block.settings.show_availability
+      assign availability_in_title = true
+    endif
+  endfor
   if has_size_option == false
     assign size_chart_in_picker = ''
   else
@@ -71,8 +77,8 @@
   <div class="page-width">
     {%- if s.show_breadcrumbs -%}
       <nav class="breadcrumbs" aria-label="{{ 'general.breadcrumbs' | t }}" style="justify-content: flex-start; margin-block-end: 1.6rem; color: var(--color-text-secondary);">
-        <a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a><span aria-hidden="true">/</span>
-        {%- if collection -%}<a href="{{ collection.url }}">{{ collection.title | escape }}</a><span aria-hidden="true">/</span>{%- endif -%}
+        <a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a>{% render 'icon', name: 'chevron-right', size: 12 %}
+        {%- if collection -%}<a href="{{ collection.url }}">{{ collection.title | escape }}</a>{% render 'icon', name: 'chevron-right', size: 12 %}{%- endif -%}
         <span aria-current="page">{{ product.title | escape }}</span>
       </nav>
     {%- endif -%}
@@ -101,12 +107,30 @@
               <p class="product__vendor" {{ block.shopify_attributes }}>{{ product.vendor | escape }}</p>
 
             {%- when 'title' -%}
-              <h1 class="product__title" {{ block.shopify_attributes }}>{{ product.title | escape }}</h1>
+              {%- if b.show_availability -%}
+                <div class="product__title-row" {{ block.shopify_attributes }}>
+                  <h1 class="product__title">{{ product.title | escape }}</h1>
+                  {% render 'product-availability', product: product, current_variant: current_variant, threshold: s.low_stock_threshold, class: 'product__availability--pill' %}
+                </div>
+              {%- else -%}
+                <h1 class="product__title" {{ block.shopify_attributes }}>{{ product.title | escape }}</h1>
+              {%- endif -%}
+
+            {%- when 'info_row' -%}
+              {%- if b.value != blank -%}
+                <p class="product__row product__info-row" {{ block.shopify_attributes }}>
+                  <span class="product__row-label">{{ b.label | escape }}</span>
+                  <span class="product__row-value">{{ b.value | escape }}</span>
+                </p>
+              {%- endif -%}
 
             {%- when 'price' -%}
-              <div {{ block.shopify_attributes }}>
-                <div data-price-wrapper data-show-badge="{{ b.show_badge }}">
-                  {% render 'price', product: product, use_variant: true, class: 'price--large', show_badge: b.show_badge %}
+              <div{% if b.layout == 'row' %} class="product__price-block--row"{% endif %} {{ block.shopify_attributes }}>
+                <div class="product__row">
+                  {%- if b.layout == 'row' -%}<span class="product__row-label">{{ b.label | escape }}</span>{%- endif -%}
+                  <div data-price-wrapper data-show-badge="{{ b.show_badge }}">
+                    {% render 'price', product: product, use_variant: true, class: 'price--large', show_badge: b.show_badge %}
+                  </div>
                 </div>
                 {%- if b.show_tax_note -%}
                   <p class="product__tax">
@@ -144,35 +168,11 @@
               </p>
 
             {%- when 'availability' -%}
-              {%- liquid
-                assign avail_class = ''
-                if current_variant.available == false
-                  assign avail_class = 'is-out'
-                elsif current_variant.inventory_management == 'shopify' and current_variant.inventory_policy == 'deny' and current_variant.inventory_quantity <= s.low_stock_threshold and current_variant.inventory_quantity > 0
-                  assign avail_class = 'is-low'
-                endif
-              -%}
-              <p class="product__availability {{ avail_class }}" data-availability {{ block.shopify_attributes }}>
-                {%- if current_variant.available == false -%}
-                  {{ 'products.product.sold_out' | t }}
-                {%- elsif avail_class == 'is-low' -%}
-                  {{ 'products.product.low_stock' | t: count: current_variant.inventory_quantity }}
-                {%- else -%}
-                  {{ 'products.product.in_stock' | t }}
-                {%- endif -%}
-              </p>
-              <script type="application/json" data-inventory>
-                {
-                  {%- for v in product.variants -%}
-                    {%- if v.inventory_management == 'shopify' and v.inventory_policy == 'deny' -%}
-                      "{{ v.id }}": {{ v.inventory_quantity | at_least: 0 }}
-                    {%- else -%}
-                      "{{ v.id }}": null
-                    {%- endif -%}
-                    {%- unless forloop.last -%},{%- endunless -%}
-                  {%- endfor -%}
-                }
-              </script>
+              {%- unless availability_in_title -%}
+                <div {{ block.shopify_attributes }}>
+                  {% render 'product-availability', product: product, current_variant: current_variant, threshold: s.low_stock_threshold %}
+                </div>
+              {%- endunless -%}
 
             {%- when 'variant_picker' -%}
               <div {{ block.shopify_attributes }}>
@@ -187,7 +187,7 @@
               {%- endif -%}
 
             {%- when 'buy_buttons' -%}
-              {% render 'product-buy-buttons', product: product, section_id: section.id, show_quantity: b.show_quantity, show_dynamic_checkout: b.show_dynamic_checkout, block: block %}
+              {% render 'product-buy-buttons', product: product, section_id: section.id, show_quantity: b.show_quantity, show_dynamic_checkout: b.show_dynamic_checkout, show_wishlist: b.show_wishlist, block: block %}
 
             {%- when 'cod_notice' -%}
               {%- if settings.cod_notice_enabled and settings.cod_notice_text != blank -%}
@@ -208,7 +208,7 @@
                 {%- if b.collapsible -%}
                   <div {{ block.shopify_attributes }}>
                     <details class="accordion"{% if b.open %} open{% endif %}>
-                      <summary><span class="accordion__title">{{ b.heading | default: 'Description' | escape }}</span>{% render 'icon', name: 'plus', size: 16 %}</summary>
+                      <summary><span class="accordion__title">{{ b.heading | default: 'Description' | escape }}</span><span class="accordion__toggle" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span></summary>
                       <div class="accordion__content rte">{{ product.description }}</div>
                     </details>
                   </div>
@@ -224,7 +224,7 @@
                   <details class="accordion"{% if b.open %} open{% endif %}>
                     <summary>
                       <span class="accordion__title">{%- if b.icon != 'none' -%}{% render 'icon', name: b.icon, size: 18 %}{%- endif -%}{{ b.heading | escape }}</span>
-                      {% render 'icon', name: 'plus', size: 16 %}
+                      <span class="accordion__toggle" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
                     </summary>
                     <div class="accordion__content rte">{{ tab_content }}</div>
                   </details>
@@ -327,10 +327,20 @@
   "blocks": [
     { "type": "@app" },
     { "type": "vendor", "name": "Vendor", "limit": 1, "settings": [] },
-    { "type": "title", "name": "Title", "limit": 1, "settings": [] },
+    { "type": "title", "name": "Title", "limit": 1, "settings": [ { "type": "checkbox", "id": "show_availability", "label": "Show stock status next to the title", "default": true, "info": "Remove the separate Availability block when this is on." } ] },
+    {
+      "type": "info_row", "name": "Info row",
+      "settings": [
+        { "type": "paragraph", "content": "A label and value on one line, e.g. Shipping time: 3-5 business days. Hidden while the value is empty. You can connect the value to a product metafield." },
+        { "type": "text", "id": "label", "label": "Label", "default": "Shipping time" },
+        { "type": "text", "id": "value", "label": "Value" }
+      ]
+    },
     {
       "type": "price", "name": "Price", "limit": 1,
       "settings": [
+        { "type": "select", "id": "layout", "label": "Layout", "default": "row", "options": [ { "value": "row", "label": "Label on the left, price on the right" }, { "value": "stacked", "label": "Price only" } ] },
+        { "type": "text", "id": "label", "label": "Label", "default": "Price" },
         { "type": "checkbox", "id": "show_badge", "label": "Show sale percentage", "default": true },
         { "type": "checkbox", "id": "show_tax_note", "label": "Show tax & shipping note", "default": true }
       ]
@@ -361,6 +371,7 @@
       "type": "buy_buttons", "name": "Buy buttons", "limit": 1,
       "settings": [
         { "type": "checkbox", "id": "show_quantity", "label": "Show quantity selector", "default": true },
+        { "type": "checkbox", "id": "show_wishlist", "label": "Show wishlist button", "default": true, "info": "Needs the wishlist turned on in Theme settings > Wishlist." },
         { "type": "checkbox", "id": "show_dynamic_checkout", "label": "Show dynamic checkout button", "default": true, "info": "Shows \"Buy it now\" or an accelerated wallet supported by your payment settings." }
       ]
     },
@@ -381,7 +392,7 @@
       "settings": [
         { "type": "checkbox", "id": "collapsible", "label": "Show inside accordion", "default": true },
         { "type": "text", "id": "heading", "label": "Accordion heading", "default": "Description" },
-        { "type": "checkbox", "id": "open", "label": "Open by default", "default": true }
+        { "type": "checkbox", "id": "open", "label": "Open by default", "default": false }
       ]
     },
     {

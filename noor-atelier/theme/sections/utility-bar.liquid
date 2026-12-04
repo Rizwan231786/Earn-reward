@@ -1,0 +1,40 @@
+{%- comment -%}
+  Thin bar above the header with text links from a menu (e.g. Order tracking | Store locations).
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- if s.menu != blank or request.design_mode -%}
+  <div class="utility-bar{% unless s.show_mobile %} hide-mobile{% endunless %}{% unless s.show_desktop %} hide-desktop{% endunless %}" style="--ub-bg: {{ s.background }}; --ub-text: {{ s.text_color }}; --ub-size-d: {{ s.font_size_desktop | divided_by: 10.0 }}rem; --ub-size-m: {{ s.font_size_mobile | divided_by: 10.0 }}rem; --ub-pad: {{ s.padding }}px;">
+    <div class="page-width">
+      {%- if s.menu != blank -%}
+        <nav aria-label="{{ s.menu.title | escape }}">
+          <ul class="utility-bar__list list-unstyled" role="list">
+            {%- for link in s.menu.links -%}
+              <li><a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a></li>
+            {%- endfor -%}
+          </ul>
+        </nav>
+      {%- else -%}
+        <p class="utility-bar__placeholder">Choose a menu for this bar in the theme editor.</p>
+      {%- endif -%}
+    </div>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Utility links bar",
+  "class": "section-utility-bar",
+  "settings": [
+    { "type": "link_list", "id": "menu", "label": "Menu", "info": "Create a small menu (e.g. Order tracking, Store locations) under Content > Menus." },
+    { "type": "color", "id": "background", "label": "Background", "default": "#000000" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#C9C9C9" },
+    { "type": "range", "id": "font_size_desktop", "label": "Font size (desktop)", "min": 10, "max": 16, "step": 1, "unit": "px", "default": 12 },
+    { "type": "range", "id": "font_size_mobile", "label": "Font size (mobile)", "min": 10, "max": 16, "step": 1, "unit": "px", "default": 13 },
+    { "type": "range", "id": "padding", "label": "Vertical padding", "min": 4, "max": 24, "step": 1, "unit": "px", "default": 11 },
+    { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+    { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "presets": [ { "name": "Utility links bar" } ],
+  "enabled_on": { "groups": ["header"] }
+}
+{% endschema %}

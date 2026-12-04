@@ -68,6 +68,7 @@
     --color-footer-text: {{ settings.color_footer_text }};
     --color-sale: {{ settings.color_sale }};
     --color-badge-new: {{ settings.color_badge_new }};
+    --color-badge-new-text: {{ settings.color_badge_new_text }};
     --color-success: {{ settings.color_success }};
     --color-error: {{ settings.color_error }};
     --color-overlay: rgba(0, 0, 0, 0.45);
@@ -86,6 +87,7 @@
     --border-width: {{ settings.border_width }}px;
     --card-ratio: {{ card_ratio }};
     --card-text-align: {{ settings.card_text_align }};
+    --card-justify: {% if settings.card_text_align == 'center' %}center{% else %}flex-start{% endif %};
 
     --duration-short: 150ms;
     --duration-default: 300ms;

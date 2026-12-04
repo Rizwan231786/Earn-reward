@@ -1,0 +1,298 @@
+{%- comment -%}
+  Rounded image tiles with a label near the bottom. Each tile chooses full or half width on mobile
+  and how many of the 4 desktop columns it spans.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+<div {% render 'section-attrs', section: section, class: 'category-tiles-section' %}>
+  <div class="page-width">
+    {%- render 'section-heading', s: s -%}
+    <ul class="category-tiles list-unstyled" role="list">
+      {%- for block in section.blocks -%}
+        {%- liquid
+          assign b = block.settings
+          assign col = b.collection
+          assign title = b.title | default: col.title
+          assign url = b.link | default: col.url | default: routes.collections_url
+          assign image = b.image | default: col.featured_image
+          assign image_m = b.image_mobile | default: image
+          if b.mobile_width == 'full'
+            assign ratio_m = '4 / 3'
+          else
+            assign ratio_m = '3 / 4'
+          endif
+        -%}
+        <li class="category-tiles__item category-tiles__item--m-{{ b.mobile_width }}" style="--span: {{ b.desktop_span }}; --ratio-m: {{ ratio_m }}; --ratio-d: {{ b.desktop_ratio }};" {{ block.shopify_attributes }}>
+          <a href="{{ url }}" class="tile">
+            <span class="tile__media media">
+              {%- if image != blank -%}
+                {%- assign img_alt = image.alt | default: title -%}
+                <picture>
+                  {%- if b.image_mobile != blank -%}
+                    <source media="(max-width: 749px)" srcset="{{ image_m | image_url: width: 750 }} 750w, {{ image_m | image_url: width: 1100 }} 1100w" sizes="100vw">
+                  {%- endif -%}
+                  {{ image | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '400, 600, 800, 1100, 1400, 1600', sizes: '(min-width: 990px) 50vw, 100vw', alt: img_alt }}
+                </picture>
+              {%- else -%}
+                {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder-svg' }}
+              {%- endif -%}
+            </span>
+            <span class="tile__label">{{ title | escape }}</span>
+          </a>
+        </li>
+      {%- endfor -%}
+    </ul>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Category tiles",
+  "tag": "section",
+  "class": "section-category-tiles",
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Subheading"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading"
+    },
+    {
+      "type": "select",
+      "id": "heading_case",
+      "label": "Heading style",
+      "default": "sentence",
+      "options": [
+        {
+          "value": "sentence",
+          "label": "As typed"
+        },
+        {
+          "value": "upper",
+          "label": "Uppercase"
+        }
+      ]
+    },
+    {
+      "type": "richtext",
+      "id": "description",
+      "label": "Description"
+    },
+    {
+      "type": "select",
+      "id": "heading_align",
+      "label": "Heading alignment",
+      "default": "center",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        }
+      ]
+    },
+    {
+      "type": "header",
+      "content": "Spacing & visibility"
+    },
+    {
+      "type": "select",
+      "id": "background",
+      "label": "Background",
+      "default": "primary",
+      "options": [
+        {
+          "value": "primary",
+          "label": "Primary"
+        },
+        {
+          "value": "alt",
+          "label": "Secondary"
+        },
+        {
+          "value": "custom",
+          "label": "Custom color"
+        }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "custom_bg",
+      "label": "Custom background color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_desktop",
+      "label": "Top padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_desktop",
+      "label": "Bottom padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 16
+    },
+    {
+      "type": "checkbox",
+      "id": "show_desktop",
+      "label": "Show on desktop and tablet",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_mobile",
+      "label": "Show on mobile",
+      "default": true
+    }
+  ],
+  "max_blocks": 12,
+  "blocks": [
+    {
+      "type": "tile",
+      "name": "Tile",
+      "settings": [
+        {
+          "type": "collection",
+          "id": "collection",
+          "label": "Collection"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Label",
+          "info": "Defaults to the collection title."
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link",
+          "info": "Defaults to the collection."
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image",
+          "info": "Defaults to the collection image."
+        },
+        {
+          "type": "image_picker",
+          "id": "image_mobile",
+          "label": "Mobile image"
+        },
+        {
+          "type": "select",
+          "id": "mobile_width",
+          "label": "Width on mobile",
+          "default": "full",
+          "options": [
+            {
+              "value": "full",
+              "label": "Full width"
+            },
+            {
+              "value": "half",
+              "label": "Half width"
+            }
+          ]
+        },
+        {
+          "type": "range",
+          "id": "desktop_span",
+          "label": "Columns spanned on desktop (of 4)",
+          "min": 1,
+          "max": 4,
+          "step": 1,
+          "default": 2
+        },
+        {
+          "type": "select",
+          "id": "desktop_ratio",
+          "label": "Image shape on desktop",
+          "default": "4 / 3",
+          "options": [
+            {
+              "value": "16 / 9",
+              "label": "Wide"
+            },
+            {
+              "value": "4 / 3",
+              "label": "Landscape"
+            },
+            {
+              "value": "1 / 1",
+              "label": "Square"
+            },
+            {
+              "value": "3 / 4",
+              "label": "Portrait"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Category tiles",
+      "blocks": [
+        {
+          "type": "tile"
+        },
+        {
+          "type": "tile"
+        },
+        {
+          "type": "tile",
+          "settings": {
+            "mobile_width": "half",
+            "desktop_span": 1,
+            "desktop_ratio": "3 / 4"
+          }
+        },
+        {
+          "type": "tile",
+          "settings": {
+            "mobile_width": "half",
+            "desktop_span": 1,
+            "desktop_ratio": "3 / 4"
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

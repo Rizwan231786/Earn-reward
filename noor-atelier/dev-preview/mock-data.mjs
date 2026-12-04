@@ -141,24 +141,27 @@ export const linklists = {
   'main-menu': {
     title: 'Main menu',
     links: [
-      link('New In', '/collections/new-arrivals'),
-      link('Luxury Pret', '/collections/luxury-pret', [
-        link('Shop by type', '/collections/luxury-pret', [link('Kurtas', '/collections/luxury-pret'), link('Co-ords', '/collections/luxury-pret'), link('Two piece', '/collections/luxury-pret')]),
-        link('Shop by fabric', '/collections/luxury-pret', [link('Silk', '/collections/luxury-pret'), link('Organza', '/collections/luxury-pret'), link('Cotton net', '/collections/luxury-pret')]),
-        link('Occasion', '/collections/luxury-pret', [link('Festive', '/collections/luxury-pret'), link('Everyday', '/collections/luxury-pret')])
+      link('Women', '/collections/all', [
+        link('New In', '/collections/new-arrivals'),
+        link('Luxury Pret', '/collections/luxury-pret', [link('Kurtas', '/collections/luxury-pret'), link('Co-ords', '/collections/luxury-pret'), link('Two piece', '/collections/luxury-pret')]),
+        link('Luxury Formals', '/collections/luxury-formals', [link('Evening', '/collections/luxury-formals'), link('Velvet', '/collections/luxury-formals')]),
+        link('Unstitched', '/collections/unstitched', [link('Silk', '/collections/unstitched'), link('Lawn', '/collections/unstitched')]),
+        link('Accessories', '/collections/accessories', [link('Jewelry', '/collections/jewelry'), link('Clutches', '/collections/accessories')]),
+        link('Sale', '/collections/sale')
       ]),
-      link('Luxury Formals', '/collections/luxury-formals', [link('Bridal', '/collections/luxury-formals'), link('Evening', '/collections/luxury-formals'), link('Velvet', '/collections/luxury-formals')]),
-      link('Unstitched', '/collections/unstitched'),
-      link('Accessories', '/collections/accessories', [link('Jewelry', '/collections/jewelry'), link('Clutches', '/collections/accessories')]),
-      link('Kids', '/collections/kids'),
+      link('Kids', '/collections/kids', [link('Girls', '/collections/kids'), link('Festive kids', '/collections/kids')]),
+      link('Brides', '/collections/luxury-formals', [link('Bridal couture', '/collections/luxury-formals'), link('Mehndi', '/collections/luxury-formals')]),
       link('Sale', '/collections/sale')
     ]
   },
+  'luxury-pret': { title: 'Luxury Pret', links: [link('Kurtas', '/collections/luxury-pret'), link('Co-ords', '/collections/luxury-pret'), link('Two piece', '/collections/luxury-pret'), link('Festive', '/collections/luxury-pret')] },
+  'top-bar': { title: 'Utility links', links: [link('Order tracking', '/pages/contact'), link('Store locations', '/pages/about')] },
   footer: { title: 'Customer care', links: [link('Search', '/search'), link('Contact us', '/pages/contact'), link('About us', '/pages/about'), link('Shipping policy', '/policies/shipping-policy')] }
 };
 
 export const pages = {
   about: { title: 'About us', handle: 'about', url: '/pages/about', content: '<p>Test copy about the brand for the preview harness.</p>', template_suffix: 'about' },
+  wishlist: { title: 'Wishlist', handle: 'wishlist', url: '/pages/wishlist', content: '', template_suffix: 'wishlist' },
   contact: { title: 'Contact us', handle: 'contact', url: '/pages/contact', content: '<p>We would love to hear from you.</p>', template_suffix: 'contact' },
   'size-guide': { title: 'Size guide', handle: 'size-guide', url: '/pages/size-guide', content: '<table><thead><tr><th>Size</th><th>Bust (in)</th><th>Waist (in)</th><th>Hip (in)</th><th>Length (in)</th></tr></thead><tbody><tr><td>XS</td><td>32</td><td>26</td><td>35</td><td>40</td></tr><tr><td>S</td><td>34</td><td>28</td><td>37</td><td>41</td></tr><tr><td>M</td><td>36</td><td>30</td><td>39</td><td>42</td></tr><tr><td>L</td><td>39</td><td>33</td><td>42</td><td>43</td></tr><tr><td>XL</td><td>42</td><td>36</td><td>45</td><td>44</td></tr></tbody></table>' }
 };
@@ -167,3 +170,11 @@ export const heroImages = [img('Hero festive', 2880, 1400, '#7D6552'), img('Hero
 export const heroMobile = [img('Hero festive mobile', 1100, 1650, '#7D6552'), img('Hero pret mobile', 1100, 1650, '#A78B73')];
 export const promoImages = [img('Promo formals', 1200, 1600, '#8A7464'), img('Promo pret', 1200, 1600, '#BCA796'), img('Banner wedding', 2880, 1234, '#5E4B3E'), img('Brand story', 1200, 1500, '#9F8A78')];
 export const galleryImages = Array.from({ length: 6 }, (_, i) => img(`Social ${i + 1}`, 800, 800));
+
+// Extra fictional placeholder art for the redesigned homepage sections (harness only).
+const tones = ['#8A7464', '#6E5A4C', '#B49C86', '#4F4038', '#9C8573', '#C3AE9A'];
+export const cardImages = tones.map((c, i) => img(`Collection card ${i + 1}`, 1000, 1500, c));
+export const tileImages = [img('Tile pret', 1600, 1200, '#7B6656'), img('Tile couture', 1600, 1200, '#5C4A3E'), img('Tile jewelry', 900, 1200, '#A38D78'), img('Tile accessories', 900, 1200, '#8F7A68')];
+export const bannerImages = [img('Banner edit', 2880, 1300, '#6A5546'), img('Banner bridal', 2880, 1300, '#4A3A30')];
+export const bannerMobile = [img('Banner edit mobile', 1100, 1400, '#6A5546'), img('Banner bridal mobile', 1100, 1300, '#4A3A30')];
+export const ugcImages = tones.slice(0, 5).map((c, i) => img(`Customer photo ${i + 1}`, 900, 1100, c));

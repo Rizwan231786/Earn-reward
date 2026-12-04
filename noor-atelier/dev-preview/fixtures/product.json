@@ -3,19 +3,19 @@
   "main": {
    "type": "main-product",
    "blocks": {
-    "vendor_1": {
-     "type": "vendor",
-     "settings": {}
-    },
     "title_2": {
      "type": "title",
-     "settings": {}
+     "settings": {
+      "show_availability": true
+     }
     },
     "price_3": {
      "type": "price",
      "settings": {
       "show_badge": true,
-      "show_tax_note": true
+      "show_tax_note": false,
+      "layout": "row",
+      "label": "Price"
      }
     },
     "rating_4": {
@@ -39,15 +39,12 @@
       "page": "size-guide"
      }
     },
-    "availability_8": {
-     "type": "availability",
-     "settings": {}
-    },
     "buy_buttons_9": {
      "type": "buy_buttons",
      "settings": {
       "show_quantity": true,
-      "show_dynamic_checkout": true
+      "show_dynamic_checkout": true,
+      "show_wishlist": true
      }
     },
     "cod_notice_10": {
@@ -70,14 +67,14 @@
      "settings": {
       "collapsible": true,
       "heading": "Description",
-      "open": true
+      "open": false
      }
     },
     "collapsible_tab_14": {
      "type": "collapsible_tab",
      "settings": {
-      "heading": "Fabric & care",
-      "icon": "check",
+      "heading": "Product care",
+      "icon": "none",
       "content": "<p>Connect this tab to a product metafield to show fabric and care details.</p>"
      }
     },
@@ -85,24 +82,30 @@
      "type": "collapsible_tab",
      "settings": {
       "heading": "Shipping & returns",
-      "icon": "truck",
+      "icon": "none",
       "content": "<p>Add your shipping and exchange information, or choose a page to show here.</p>"
      }
     },
     "share_16": {
      "type": "share",
      "settings": {}
+    },
+    "info_row_17": {
+     "type": "info_row",
+     "settings": {
+      "label": "Shipping time",
+      "value": "3-5 business days"
+     }
     }
    },
    "block_order": [
-    "vendor_1",
     "title_2",
+    "sku_5",
     "price_3",
     "rating_4",
-    "sku_5",
+    "info_row_17",
     "variant_picker_6",
     "size_chart_7",
-    "availability_8",
     "buy_buttons_9",
     "cod_notice_10",
     "whatsapp_11",
@@ -125,13 +128,15 @@
   "recommendations": {
    "type": "product-recommendations",
    "settings": {
-    "heading": "You may also like",
+    "heading": "Customers Also Bought",
     "intent": "related"
    }
   },
   "recently_viewed": {
    "type": "recently-viewed",
-   "settings": {}
+   "settings": {
+    "heading": "Recently Viewed Products"
+   }
   }
  },
  "order": [

@@ -1,0 +1,50 @@
+{%- comment -%}
+  Promo cards in the mobile menu drawer.
+  Params: blocks (section.blocks), link (menu link to match, or nil for promos not tied to a menu item)
+{%- endcomment -%}
+{%- capture promos -%}
+  {%- for block in blocks -%}
+    {%- if block.type == 'menu_promo' -%}
+      {%- assign b = block.settings -%}
+      {%- assign target = b.menu_item | strip | handle -%}
+      {%- assign show = false -%}
+      {%- if link == nil and target == blank -%}{%- assign show = true -%}{%- endif -%}
+      {%- if link != nil and target != blank and target == link.handle -%}{%- assign show = true -%}{%- endif -%}
+      {%- if b.image == blank and request.design_mode != true -%}{%- assign show = false -%}{%- endif -%}
+      {%- if show -%}
+        <a href="{{ b.link | default: '#' }}" class="menu-promo" {{ block.shopify_attributes }}>
+          <span class="menu-promo__media media">
+            {%- if b.image != blank -%}
+              {%- assign promo_alt = b.image.alt | default: b.heading -%}
+              {{ b.image | image_url: width: 300 | image_tag: loading: 'lazy', widths: '150, 225, 300', sizes: '120px', alt: promo_alt }}
+            {%- else -%}
+              {{ 'image' | placeholder_svg_tag: 'placeholder-svg' }}
+            {%- endif -%}
+          </span>
+          <span class="menu-promo__text">
+            {%- if b.heading != blank -%}<span class="menu-promo__heading">{{ b.heading | escape }}</span>{%- endif -%}
+            {%- if b.text != blank -%}<span class="menu-promo__sub">{{ b.text | escape }}</span>{%- endif -%}
+            {%- if b.link_label != blank -%}<span class="menu-promo__link">{{ b.link_label | escape }}</span>{%- endif -%}
+          </span>
+        </a>
+      {%- endif -%}
+    {%- elsif block.type == 'mega_menu' and link != nil and block.settings.show_on_mobile -%}
+      {%- assign block_handle = block.settings.menu_item | handle -%}
+      {%- if block_handle == link.handle -%}
+        {%- if block.settings.image_1 != blank -%}
+          <a href="{{ block.settings.link_1 | default: link.url }}" class="menu-promo">
+            <span class="menu-promo__media media">{{ block.settings.image_1 | image_url: width: 300 | image_tag: loading: 'lazy', widths: '150, 300', sizes: '120px' }}</span>
+            <span class="menu-promo__text">{%- if block.settings.label_1 != blank -%}<span class="menu-promo__sub">{{ block.settings.label_1 | escape }}</span>{%- endif -%}</span>
+          </a>
+        {%- endif -%}
+        {%- if block.settings.image_2 != blank -%}
+          <a href="{{ block.settings.link_2 | default: link.url }}" class="menu-promo">
+            <span class="menu-promo__media media">{{ block.settings.image_2 | image_url: width: 300 | image_tag: loading: 'lazy', widths: '150, 300', sizes: '120px' }}</span>
+            <span class="menu-promo__text">{%- if block.settings.label_2 != blank -%}<span class="menu-promo__sub">{{ block.settings.label_2 | escape }}</span>{%- endif -%}</span>
+          </a>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if promos != blank -%}<div class="menu-drawer__promos">{{ promos }}</div>{%- endif -%}

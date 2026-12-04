@@ -1,0 +1,275 @@
+{%- comment -%}
+  "Worn & loved" style posts: images you upload (no live Instagram sync), each linked to a product.
+  Only working actions are shown: Share (Web Share API, falling back to copying the link) and Shop now.
+{%- endcomment -%}
+{%- liquid
+  assign s = section.settings
+  assign visible = 0
+  for block in section.blocks
+    if block.settings.image != blank or request.design_mode
+      assign visible = visible | plus: 1
+    endif
+  endfor
+-%}
+{%- if visible > 0 -%}
+<div {% render 'section-attrs', section: section, class: 'ugc-section' %}>
+  <div class="page-width">
+    {%- render 'section-heading', s: s -%}
+    {%- if visible > 0 -%}
+      <slider-component class="slider-wrapper">
+        <ul class="slider slider--center list-unstyled" role="list" style="--per-d: {{ s.per_desktop }}; --per-t: 3; --per-m: 1;" data-slider>
+          {%- for block in section.blocks -%}
+            {%- if block.settings.image == blank and request.design_mode != true -%}{%- continue -%}{%- endif -%}
+            {%- liquid
+              assign b = block.settings
+              assign product = b.product
+              assign url = b.link | default: product.url
+            -%}
+            <li {{ block.shopify_attributes }}>
+              <article class="ugc-card">
+                <header class="ugc-card__head">
+                  <span class="ugc-card__avatar media">
+                    {%- if b.avatar != blank -%}{{ b.avatar | image_url: width: 96 | image_tag: loading: 'lazy', alt: '', width: 48, height: 48 }}{%- else -%}<span aria-hidden="true">{{ b.username | remove: '@' | slice: 0 | upcase }}</span>{%- endif -%}
+                  </span>
+                  <span class="ugc-card__who">
+                    <span class="ugc-card__user">{{ b.username | escape }}</span>
+                    {%- if b.caption != blank -%}<span class="ugc-card__caption">{{ b.caption | escape }}</span>{%- endif -%}
+                  </span>
+                </header>
+                <div class="ugc-card__media media">
+                  {%- if b.image != blank -%}
+                    {%- assign img_alt = b.image.alt | default: b.caption -%}
+                    {{ b.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '360, 540, 720, 900', sizes: '(min-width: 990px) 25vw, 80vw', alt: img_alt }}
+                  {%- else -%}
+                    {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder-svg' }}
+                  {%- endif -%}
+                </div>
+                {%- if url != blank -%}
+                  {%- assign share_title = product.title | default: b.caption | default: shop.name -%}
+                  <footer class="ugc-card__foot">
+                    <share-button class="ugc-card__share" data-url="{{ request.origin }}{{ url }}" data-title="{{ share_title | escape }}">
+                      <button type="button" class="icon-button" aria-label="{{ 'general.share.share' | t }}">{% render 'icon', name: 'share', size: 20 %}</button>
+                    </share-button>
+                    <a href="{{ url }}" class="ugc-card__shop">{{ 'sections.ugc.shop_now' | t }} {% render 'icon', name: 'bag', size: 18 %}</a>
+                  </footer>
+                {%- endif -%}
+              </article>
+            </li>
+          {%- endfor -%}
+        </ul>
+        <button type="button" class="slider-button slider-button--prev" data-prev aria-label="{{ 'accessibility.previous' | t }}">{% render 'icon', name: 'chevron-left' %}</button>
+        <button type="button" class="slider-button slider-button--next" data-next aria-label="{{ 'accessibility.next' | t }}">{% render 'icon', name: 'chevron-right' %}</button>
+      </slider-component>
+    {%- endif -%}
+  </div>
+</div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Customer photos",
+  "tag": "section",
+  "class": "section-ugc",
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Subheading"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading"
+    },
+    {
+      "type": "select",
+      "id": "heading_case",
+      "label": "Heading style",
+      "default": "sentence",
+      "options": [
+        {
+          "value": "sentence",
+          "label": "As typed"
+        },
+        {
+          "value": "upper",
+          "label": "Uppercase"
+        }
+      ]
+    },
+    {
+      "type": "richtext",
+      "id": "description",
+      "label": "Description"
+    },
+    {
+      "type": "select",
+      "id": "heading_align",
+      "label": "Heading alignment",
+      "default": "center",
+      "options": [
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "center",
+          "label": "Center"
+        }
+      ]
+    },
+    {
+      "type": "range",
+      "id": "per_desktop",
+      "label": "Posts per row (desktop)",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "paragraph",
+      "content": "Upload the photos yourself (with the customer's permission). This section does not sync with Instagram."
+    },
+    {
+      "type": "header",
+      "content": "Spacing & visibility"
+    },
+    {
+      "type": "select",
+      "id": "background",
+      "label": "Background",
+      "default": "alt",
+      "options": [
+        {
+          "value": "primary",
+          "label": "Primary"
+        },
+        {
+          "value": "alt",
+          "label": "Secondary"
+        },
+        {
+          "value": "custom",
+          "label": "Custom color"
+        }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "custom_bg",
+      "label": "Custom background color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_desktop",
+      "label": "Top padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 56
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_desktop",
+      "label": "Bottom padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 56
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "checkbox",
+      "id": "show_desktop",
+      "label": "Show on desktop and tablet",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_mobile",
+      "label": "Show on mobile",
+      "default": true
+    }
+  ],
+  "blocks": [
+    {
+      "type": "post",
+      "name": "Post",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Photo"
+        },
+        {
+          "type": "image_picker",
+          "id": "avatar",
+          "label": "Profile picture"
+        },
+        {
+          "type": "text",
+          "id": "username",
+          "label": "Name or handle"
+        },
+        {
+          "type": "text",
+          "id": "caption",
+          "label": "Caption"
+        },
+        {
+          "type": "product",
+          "id": "product",
+          "label": "Product"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Link",
+          "info": "Defaults to the product."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Customer photos",
+      "settings": {
+        "heading": "Worn & Loved"
+      },
+      "blocks": [
+        {
+          "type": "post"
+        },
+        {
+          "type": "post"
+        },
+        {
+          "type": "post"
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

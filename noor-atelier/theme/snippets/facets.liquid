@@ -24,7 +24,7 @@
   <details class="facet" {% if is_open %}open{% endif %} data-facet="{{ filter.param_name | escape }}">
     <summary>
       <span>{{ filter.label | escape }}{% if active_count > 0 %} ({{ active_count }}){% endif %}</span>
-      {% render 'icon', name: 'chevron-down', size: 14 %}
+      <span class="facet__toggle" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
     </summary>
     {%- case filter.type -%}
       {%- when 'list', 'boolean' -%}

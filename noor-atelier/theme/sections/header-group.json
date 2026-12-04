@@ -22,16 +22,24 @@
         "announcement_1",
         "announcement_2"
       ],
-      "settings": {}
+      "settings": {},
+      "disabled": true
     },
     "header": {
       "type": "header",
       "settings": {
         "menu": "main-menu"
       }
+    },
+    "utility": {
+      "type": "utility-bar",
+      "settings": {
+        "menu": "top-bar"
+      }
     }
   },
   "order": [
+    "utility",
     "announcement",
     "header"
   ]

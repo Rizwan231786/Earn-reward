@@ -1,0 +1,9 @@
+{%- comment -%}
+  Visual pagination for a slider-component (decorative: the slider itself is scrollable and has buttons).
+  Param: style ('segments', 'progress' or 'none')
+{%- endcomment -%}
+{%- if style == 'segments' -%}
+  <div class="slider-segments" data-segments aria-hidden="true"></div>
+{%- elsif style == 'progress' -%}
+  <div class="slider-progress" aria-hidden="true"><span data-progress></span></div>
+{%- endif -%}

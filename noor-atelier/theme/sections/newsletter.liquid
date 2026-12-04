@@ -1,13 +1,13 @@
 {%- assign s = section.settings -%}
 <div {% render 'section-attrs', section: section, class: 'newsletter-section' %}>
-  <div class="page-width page-width--narrow">
-    <div class="newsletter"{% if s.text_color != blank %} style="color: {{ s.text_color }};"{% endif %}>
+  <div class="page-width{% if s.alignment == 'center' %} page-width--narrow{% endif %}">
+    <section class="newsletter newsletter--{{ s.alignment }}"{% if s.heading != blank %} aria-labelledby="Newsletter-heading-{{ section.id }}"{% else %} aria-label="{{ 'newsletter.label' | t }}"{% endif %}{% if s.text_color != blank %} style="color: {{ s.text_color }};"{% endif %}>
       {%- if s.subheading != blank -%}<p class="label section-header__eyebrow">{{ s.subheading | escape }}</p>{%- endif -%}
-      {%- if s.heading != blank -%}<h2 class="h2">{{ s.heading | escape }}</h2>{%- endif -%}
+      {%- if s.heading != blank -%}<h2 class="h2" id="Newsletter-heading-{{ section.id }}">{{ s.heading | escape }}</h2>{%- endif -%}
       {%- if s.text != blank -%}<div class="rte subtitle">{{ s.text }}</div>{%- endif -%}
       {%- assign nl_form_id = 'Newsletter-' | append: section.id -%}
-      {% render 'newsletter-form', form_id: nl_form_id, button_label: s.button_label %}
-    </div>
+      {% render 'newsletter-form', form_id: nl_form_id, button_label: s.button_label, style: s.form_style %}
+    </section>
   </div>
 </div>
 
@@ -19,12 +19,14 @@
   "settings": [
     { "type": "paragraph", "content": "Subscribers are added to Shopify customers with email marketing consent." },
     { "type": "text", "id": "subheading", "label": "Subheading" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Stay in the loop" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Join our newsletter" },
     { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Sign up for new arrivals, private sales and styling notes.</p>" },
     { "type": "text", "id": "button_label", "label": "Button label", "default": "Subscribe" },
+    { "type": "select", "id": "alignment", "label": "Alignment", "default": "left", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ] },
+    { "type": "select", "id": "form_style", "label": "Form style", "default": "stacked", "options": [ { "value": "stacked", "label": "Field with full-width button below" }, { "value": "inline", "label": "Underlined field with arrow" } ] },
     { "type": "color", "id": "text_color", "label": "Text color", "info": "Leave empty to use the theme text color." },
     { "type": "header", "content": "Spacing & visibility" },
-      { "type": "select", "id": "background", "label": "Background", "default": "alt", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
       { "type": "color", "id": "custom_bg", "label": "Custom background color" },
       { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },
       { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },

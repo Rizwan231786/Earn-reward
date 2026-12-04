@@ -210,6 +210,10 @@
         "pinterest": "Pinterest",
         "x": "X (Twitter)"
       }
+    },
+    "share": {
+      "share": "Share",
+      "copied": "Link copied"
     }
   },
   "gift_cards": {
@@ -254,7 +258,11 @@
       "remove": "Remove filter",
       "show_results": "Show results",
       "sort_by": "Sort by",
-      "to": "To"
+      "to": "To",
+      "show_filters": "Show filters",
+      "density_one": "One column",
+      "density_two": "Two columns",
+      "density_four": "Four columns, images only"
     },
     "product": {
       "add_to_cart": "Add to cart",
@@ -324,7 +332,9 @@
       },
       "main_navigation": "Main navigation",
       "menu": "Menu",
-      "view_all": "View all {{ title }}"
+      "view_all": "View all {{ title }}",
+      "mobile_navigation": "Mobile navigation",
+      "menu_categories": "Menu categories"
     },
     "slideshow": {
       "carousel": "carousel",
@@ -334,6 +344,9 @@
       "play": "Play slideshow",
       "previous_slide": "Previous slide",
       "slide": "slide"
+    },
+    "ugc": {
+      "shop_now": "Shop now"
     }
   },
   "templates": {
@@ -353,5 +366,15 @@
         "send": "Send message"
       }
     }
+  },
+  "wishlist": {
+    "title": "Wishlist",
+    "empty": "Your wishlist is empty. Tap the heart on a product to save it here.",
+    "device_note": "Your wishlist is saved in this browser on this device only.",
+    "view_page": "View wishlist",
+    "add": "Add {{ title }} to wishlist",
+    "remove": "Remove {{ title }} from wishlist",
+    "added": "Added to wishlist",
+    "removed": "Removed from wishlist"
   }
 }
