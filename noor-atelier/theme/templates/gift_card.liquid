@@ -1,0 +1,48 @@
+{%- layout none -%}
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    {%- assign initial_value = gift_card.initial_value | money -%}
+    <title>{{ 'gift_cards.issued.title' | t: value: initial_value, shop: shop.name }}</title>
+    {% render 'css-variables' %}
+    {{ 'base.css' | asset_url | stylesheet_tag }}
+    <script src="{{ 'vendor/qrcode.js' | shopify_asset_url }}" defer></script>
+    {{ content_for_header }}
+  </head>
+  <body>
+    <main class="gift-card">
+      {%- if settings.logo != blank -%}
+        {{ settings.logo | image_url: width: 320 | image_tag: class: 'header__logo', alt: shop.name }}
+      {%- else -%}
+        <p class="header__logo-text">{{ shop.name }}</p>
+      {%- endif -%}
+      <h1 class="h2">{{ 'gift_cards.issued.subtext' | t }}</h1>
+      {%- if gift_card.enabled == false or gift_card.expired -%}
+        <p class="form-message form-message--error">{% if gift_card.expired %}{{ 'gift_cards.issued.expired' | t: expiry: gift_card.expires_on }}{% else %}{{ 'gift_cards.issued.disabled' | t }}{% endif %}</p>
+      {%- endif -%}
+      <p class="h1">{{ gift_card.balance | money }}</p>
+      {%- if gift_card.balance != gift_card.initial_value -%}
+        <p class="caption">{{ 'gift_cards.issued.initial_value' | t: value: initial_value }}</p>
+      {%- endif -%}
+      {%- if gift_card.expires_on -%}<p class="caption">{{ 'gift_cards.issued.expiration_date' | t: expires_on: gift_card.expires_on }}</p>{%- endif -%}
+      <p class="gift-card__code" id="GiftCardCode">{{ gift_card.code | format_code }}</p>
+      <div class="gift-card__qr" id="QrCode" data-identifier="{{ gift_card.qr_identifier }}"></div>
+      {%- if gift_card.pass_url -%}
+        <a href="{{ gift_card.pass_url }}"><img src="{{ 'gift-card/add-to-apple-wallet.svg' | shopify_asset_url }}" width="120" height="40" alt="{{ 'gift_cards.issued.add_to_apple_wallet' | t }}" loading="lazy"></a>
+      {%- endif -%}
+      <div style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
+        <button type="button" class="button button--secondary" onclick="window.print();">{{ 'gift_cards.issued.print' | t }}</button>
+        <a href="{{ shop.url }}" class="button">{{ 'gift_cards.issued.shop_link' | t }}</a>
+      </div>
+    </main>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var el = document.getElementById('QrCode');
+        if (window.QRCode && el) new QRCode(el, { text: el.dataset.identifier, width: 120, height: 120, imageAltText: {{ 'gift_cards.issued.qr_image_alt' | t | json }} });
+      });
+    </script>
+  </body>
+</html>

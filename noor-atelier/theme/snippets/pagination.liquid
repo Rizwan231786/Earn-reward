@@ -1,0 +1,40 @@
+{%- comment -%}
+  Params: paginate (object), mode ('pages' | 'load_more'), items_label (string)
+{%- endcomment -%}
+{%- if paginate.pages > 1 -%}
+  {%- if mode == 'load_more' -%}
+    {%- liquid
+      assign shown = paginate.current_offset | plus: paginate.page_size | at_most: paginate.items
+      assign pct = shown | times: 100.0 | divided_by: paginate.items | round
+    -%}
+    <div class="load-more" data-load-more>
+      <p class="load-more__status" data-load-more-status>{{ 'general.pagination.showing' | t: shown: shown, total: paginate.items }}</p>
+      <div class="load-more__bar" aria-hidden="true"><span data-load-more-bar style="width: {{ pct }}%;"></span></div>
+      {%- if paginate.next -%}
+        <a href="{{ paginate.next.url }}" class="button button--secondary" data-load-more-button data-total="{{ paginate.items }}">{{ 'general.pagination.load_more' | t }}</a>
+      {%- endif -%}
+    </div>
+  {%- else -%}
+    <nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
+      <ul class="pagination__list list-unstyled" role="list">
+        {%- if paginate.previous -%}
+          <li><a href="{{ paginate.previous.url }}" class="pagination__item" aria-label="{{ 'general.pagination.previous' | t }}" data-facet-link>{% render 'icon', name: 'chevron-left', size: 16 %}</a></li>
+        {%- endif -%}
+        {%- for part in paginate.parts -%}
+          <li>
+            {%- if part.is_link -%}
+              <a href="{{ part.url }}" class="pagination__item" aria-label="{{ 'general.pagination.page' | t: number: part.title }}" data-facet-link>{{ part.title }}</a>
+            {%- elsif part.title == paginate.current_page -%}
+              <span class="pagination__item" aria-current="page" aria-label="{{ 'general.pagination.page' | t: number: part.title }}">{{ part.title }}</span>
+            {%- else -%}
+              <span class="pagination__item">{{ part.title }}</span>
+            {%- endif -%}
+          </li>
+        {%- endfor -%}
+        {%- if paginate.next -%}
+          <li><a href="{{ paginate.next.url }}" class="pagination__item" aria-label="{{ 'general.pagination.next' | t }}" data-facet-link>{% render 'icon', name: 'chevron-right', size: 16 %}</a></li>
+        {%- endif -%}
+      </ul>
+    </nav>
+  {%- endif -%}
+{%- endif -%}

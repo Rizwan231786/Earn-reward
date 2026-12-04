@@ -1,0 +1,128 @@
+{%- liquid
+  assign s = section.settings
+  case s.image_ratio
+    when 'portrait'
+      assign ratio = '2 / 3'
+    when 'tall'
+      assign ratio = '3 / 4'
+    when 'square'
+      assign ratio = '1 / 1'
+    when 'landscape'
+      assign ratio = '4 / 3'
+    else
+      assign ratio = '3 / 4'
+  endcase
+  assign scroll_w = 100 | divided_by: s.columns_mobile_scroll | append: '%'
+-%}
+<div {% render 'section-attrs', section: section, class: 'category-grid-section' %}>
+  <div class="page-width">
+    {%- if s.heading != blank or s.subheading != blank -%}
+      <div class="section-header section-header--{{ s.heading_align }}">
+        {%- if s.subheading != blank -%}<p class="label section-header__eyebrow">{{ s.subheading | escape }}</p>{%- endif -%}
+        {%- if s.heading != blank -%}<h2 class="h2">{{ s.heading | escape }}</h2>{%- endif -%}
+      </div>
+    {%- endif -%}
+    <ul
+      class="grid list-unstyled{% if s.mobile_layout == 'scroll' %} category-grid--scroll{% endif %}"
+      role="list"
+      style="--cols-d: {{ s.columns_desktop }}; --cols-t: {{ s.columns_desktop | at_most: 4 }}; --cols-m: {{ s.columns_mobile }}; --ratio: {{ ratio }}; --scroll-w: calc({{ scroll_w }} - 6px);"
+    >
+      {%- for block in section.blocks -%}
+        {%- liquid
+          assign b = block.settings
+          assign col = b.collection
+          assign img = b.image
+          if img == blank and col != blank
+            assign img = col.featured_image
+          endif
+          assign title = b.title
+          if title == blank and col != blank
+            assign title = col.title
+          endif
+          assign url = b.link
+          if url == blank and col != blank
+            assign url = col.url
+          endif
+        -%}
+        <li {{ block.shopify_attributes }}>
+          <a href="{{ url | default: '#' }}" class="category-card category-card--{{ s.style }} hover-zoom">
+            <span class="category-card__media media">
+              {%- if img != blank -%}
+                {{ img | image_url: width: 900 | image_tag: loading: 'lazy', widths: '200, 300, 450, 600, 900', sizes: '(min-width: 990px) 20vw, 45vw', alt: title }}
+              {%- else -%}
+                {%- assign ph = forloop.index | modulo: 6 | plus: 1 -%}
+                {{ 'collection-' | append: ph | placeholder_svg_tag: 'placeholder-svg' }}
+              {%- endif -%}
+            </span>
+            <span class="category-card__title">{{ title | default: 'Category' | escape }}</span>
+          </a>
+        </li>
+      {%- endfor -%}
+    </ul>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Shop by category",
+  "tag": "section",
+  "class": "section-category-grid",
+  "max_blocks": 16,
+  "settings": [
+    { "type": "text", "id": "subheading", "label": "Subheading" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Shop by Category" },
+    { "type": "select", "id": "heading_align", "label": "Heading alignment", "default": "center", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ] },
+    {
+      "type": "select", "id": "style", "label": "Card style", "default": "below",
+      "options": [ { "value": "below", "label": "Title below image" }, { "value": "overlay", "label": "Title over image" }, { "value": "circle", "label": "Circular image" } ]
+    },
+    {
+      "type": "select", "id": "image_ratio", "label": "Image ratio", "default": "tall",
+      "options": [ { "value": "portrait", "label": "Portrait (2:3)" }, { "value": "tall", "label": "Portrait (3:4)" }, { "value": "square", "label": "Square" }, { "value": "landscape", "label": "Landscape (4:3)" } ]
+    },
+    { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 8, "step": 1, "default": 4 },
+    {
+      "type": "select", "id": "mobile_layout", "label": "Mobile layout", "default": "scroll",
+      "options": [ { "value": "scroll", "label": "Horizontal scroll" }, { "value": "grid", "label": "Grid" } ]
+    },
+    { "type": "range", "id": "columns_mobile", "label": "Columns (mobile grid)", "min": 1, "max": 3, "step": 1, "default": 2 },
+    { "type": "range", "id": "columns_mobile_scroll", "label": "Visible cards (mobile scroll)", "min": 2, "max": 4, "step": 1, "default": 3 },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 56 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 56 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 36 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 36 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "category",
+      "name": "Category",
+      "settings": [
+        { "type": "collection", "id": "collection", "label": "Collection", "info": "Provides the default image, title and link." },
+        { "type": "image_picker", "id": "image", "label": "Custom image" },
+        { "type": "text", "id": "title", "label": "Custom title" },
+        { "type": "url", "id": "link", "label": "Custom link" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Shop by category",
+      "blocks": [
+        { "type": "category", "settings": { "title": "Luxury Pret" } },
+        { "type": "category", "settings": { "title": "Luxury Formals" } },
+        { "type": "category", "settings": { "title": "Stitched" } },
+        { "type": "category", "settings": { "title": "Unstitched" } },
+        { "type": "category", "settings": { "title": "Luxe Edit" } },
+        { "type": "category", "settings": { "title": "Jewelry" } },
+        { "type": "category", "settings": { "title": "Accessories" } },
+        { "type": "category", "settings": { "title": "Kids" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

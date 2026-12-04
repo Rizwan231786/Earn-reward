@@ -1,0 +1,32 @@
+{%- liquid
+  assign networks = 'instagram,facebook,tiktok,youtube,pinterest,x' | split: ','
+-%}
+<ul class="social-icons list-unstyled" role="list">
+  {%- for network in networks -%}
+    {%- assign key = 'social_' | append: network -%}
+    {%- assign url = settings[key] -%}
+    {%- if url != blank -%}
+      <li>
+        {%- liquid
+          case network
+            when 'instagram'
+              assign label = 'general.social.links.instagram' | t
+            when 'facebook'
+              assign label = 'general.social.links.facebook' | t
+            when 'tiktok'
+              assign label = 'general.social.links.tiktok' | t
+            when 'youtube'
+              assign label = 'general.social.links.youtube' | t
+            when 'pinterest'
+              assign label = 'general.social.links.pinterest' | t
+            else
+              assign label = 'general.social.links.x' | t
+          endcase
+        -%}
+        <a href="{{ url }}" class="icon-button" target="_blank" rel="noopener" aria-label="{{ label }}">
+          {% render 'icon', name: network, size: 20 %}
+        </a>
+      </li>
+    {%- endif -%}
+  {%- endfor -%}
+</ul>

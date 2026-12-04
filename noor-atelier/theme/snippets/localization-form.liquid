@@ -1,0 +1,36 @@
+{%- comment -%}
+  Country / language selector using Shopify's native localization form.
+  Only renders the selectors that have more than one option.
+  Params: form_id (string, unique per page)
+{%- endcomment -%}
+{%- if localization.available_countries.size > 1 or localization.available_languages.size > 1 -%}
+  {%- form 'localization', id: form_id, class: 'footer__localization' -%}
+    {%- if localization.available_countries.size > 1 -%}
+      <div class="localization-select">
+        <label class="visually-hidden" for="{{ form_id }}-country">{{ 'localization.country_label' | t }}</label>
+        <select id="{{ form_id }}-country" name="country_code" data-localization-select>
+          {%- for country in localization.available_countries -%}
+            <option value="{{ country.iso_code }}"{% if country.iso_code == localization.country.iso_code %} selected{% endif %}>
+              {{ country.name }} ({{ country.currency.iso_code }} {{ country.currency.symbol }})
+            </option>
+          {%- endfor -%}
+        </select>
+        {% render 'icon', name: 'chevron-down', size: 14 %}
+      </div>
+    {%- endif -%}
+    {%- if localization.available_languages.size > 1 -%}
+      <div class="localization-select">
+        <label class="visually-hidden" for="{{ form_id }}-language">{{ 'localization.language_label' | t }}</label>
+        <select id="{{ form_id }}-language" name="locale_code" data-localization-select>
+          {%- for language in localization.available_languages -%}
+            <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>
+              {{ language.endonym_name | capitalize }}
+            </option>
+          {%- endfor -%}
+        </select>
+        {% render 'icon', name: 'chevron-down', size: 14 %}
+      </div>
+    {%- endif -%}
+    <noscript><button type="submit" class="button button--small">{{ 'localization.update' | t }}</button></noscript>
+  {%- endform -%}
+{%- endif -%}

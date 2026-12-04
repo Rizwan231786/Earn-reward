@@ -1,0 +1,18 @@
+{
+  "name": "noor-atelier-dev-preview",
+  "private": true,
+  "type": "module",
+  "description": "Local render harness for testing the theme without a Shopify store. Not part of the theme ZIP.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test:functional": "node tests/functional.mjs",
+    "test:responsive": "node tests/responsive.mjs",
+    "test:a11y": "node tests/a11y.mjs"
+  },
+  "dependencies": {
+    "liquidjs": "^10.16.0"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

@@ -1,0 +1,69 @@
+<div {% render 'section-attrs', section: section, class: 'main-account', reveal: false %}>
+  <div class="page-width">
+    <div class="customer customer--wide">
+      <div class="page-header" style="margin: 0;">
+        <h1 class="h1">{{ 'customer.account.title' | t }}</h1>
+        <p class="subtitle">{{ 'customer.account.welcome' | t: name: customer.first_name }}</p>
+        <a href="{{ routes.account_logout_url }}" class="link-button">{{ 'customer.log_out' | t }}</a>
+      </div>
+      <div class="contact-layout" style="grid-template-columns: none;">
+        <div>
+          <h2 class="h3" style="margin-block-end: 1.6rem;">{{ 'customer.orders.title' | t }}</h2>
+          {%- paginate customer.orders by 20 -%}
+            {%- if customer.orders.size > 0 -%}
+              <div class="table-wrap">
+                <table class="customer-table" role="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'customer.orders.order_number' | t }}</th>
+                      <th scope="col">{{ 'customer.orders.date' | t }}</th>
+                      <th scope="col">{{ 'customer.orders.payment_status' | t }}</th>
+                      <th scope="col">{{ 'customer.orders.fulfillment_status' | t }}</th>
+                      <th scope="col">{{ 'customer.orders.total' | t }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {%- for order in customer.orders -%}
+                      <tr>
+                        <td data-label="{{ 'customer.orders.order_number' | t }}"><a href="{{ order.customer_url }}" class="link">{{ order.name }}</a></td>
+                        <td data-label="{{ 'customer.orders.date' | t }}">{{ order.created_at | time_tag: format: 'date' }}</td>
+                        <td data-label="{{ 'customer.orders.payment_status' | t }}">{{ order.financial_status_label }}</td>
+                        <td data-label="{{ 'customer.orders.fulfillment_status' | t }}">{{ order.fulfillment_status_label }}</td>
+                        <td data-label="{{ 'customer.orders.total' | t }}">{{ order.total_net_amount | money_with_currency }}</td>
+                      </tr>
+                    {%- endfor -%}
+                  </tbody>
+                </table>
+              </div>
+            {%- else -%}
+              <p class="subtitle">{{ 'customer.orders.none' | t }}</p>
+            {%- endif -%}
+            {% render 'pagination', paginate: paginate, mode: 'pages' %}
+          {%- endpaginate -%}
+        </div>
+        <div>
+          <h2 class="h3" style="margin-block-end: 1.6rem;">{{ 'customer.account.details' | t }}</h2>
+          {{ customer.default_address | format_address }}
+          <a href="{{ routes.account_addresses_url }}" class="link-button" style="display: inline-block; margin-block-start: 1.2rem;">{{ 'customer.account.view_addresses' | t }} ({{ customer.addresses_count }})</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Customer account",
+  "tag": "section",
+  "class": "section-main-account",
+  "settings": [ { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 56 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 56 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true } ]
+}
+{% endschema %}

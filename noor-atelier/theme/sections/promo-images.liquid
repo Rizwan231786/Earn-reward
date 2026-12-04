@@ -1,0 +1,144 @@
+{%- liquid
+  assign s = section.settings
+  assign count = section.blocks.size
+  assign cols = s.columns_desktop
+  if cols > count and count > 0
+    assign cols = count
+  endif
+  assign img_sizes = '(min-width: 750px) calc(100vw / ' | append: cols | append: '), 100vw'
+-%}
+<div {% render 'section-attrs', section: section, class: 'promo-images-section' %}>
+  <div class="{% if s.full_width %}full-width{% else %}page-width{% endif %}">
+    {%- if s.heading != blank -%}
+      <div class="section-header section-header--center{% if s.full_width %} page-width{% endif %}">
+        <h2 class="h2">{{ s.heading | escape }}</h2>
+      </div>
+    {%- endif -%}
+    <div class="promo-grid" style="--promo-cols: {{ cols }}; --promo-gap-d: {{ s.gap_desktop }}px; --promo-gap-m: {{ s.gap_mobile }}px;">
+      {%- for block in section.blocks -%}
+        {%- liquid
+          assign b = block.settings
+          case b.position
+            when 'top'
+              assign v = 'flex-start'
+            when 'middle'
+              assign v = 'center'
+            else
+              assign v = 'flex-end'
+          endcase
+          case b.alignment
+            when 'left'
+              assign h = 'flex-start'
+            when 'right'
+              assign h = 'flex-end'
+            else
+              assign h = 'center'
+          endcase
+          assign ratio_d = s.ratio_desktop
+          assign ratio_m = s.ratio_mobile
+          if ratio_d == 'adapt' and b.image != blank
+            assign ratio_d = b.image.aspect_ratio
+          elsif ratio_d == 'adapt'
+            assign ratio_d = '3 / 4'
+          endif
+          assign mob = b.image_mobile | default: b.image
+          if ratio_m == 'adapt' and mob != blank
+            assign ratio_m = mob.aspect_ratio
+          elsif ratio_m == 'adapt'
+            assign ratio_m = '3 / 4'
+          endif
+          assign alt_text = b.image.alt | default: b.heading
+        -%}
+        <div class="promo hover-zoom" style="--promo-text: {{ b.text_color }}; --v-align: {{ v }}; --h-align: {{ h }}; --t-align: {{ b.alignment }}; --promo-h: {{ s.heading_size | divided_by: 10.0 }}rem;" {{ block.shopify_attributes }}>
+          {%- if b.link != blank -%}<a href="{{ b.link }}" class="promo__cover" aria-label="{{ b.heading | default: b.button_label | default: alt_text | escape }}"></a>{%- endif -%}
+          <div class="promo__media media" style="--ratio-d: {{ ratio_d }}; --ratio-m: {{ ratio_m }}; --overlay: {{ b.overlay | divided_by: 100.0 }};">
+            {%- if b.image != blank -%}
+              <picture>
+                {%- if b.image_mobile != blank -%}
+                  <source media="(max-width: 749px)" srcset="{{ b.image_mobile | image_url: width: 500 }} 500w, {{ b.image_mobile | image_url: width: 800 }} 800w, {{ b.image_mobile | image_url: width: 1100 }} 1100w" sizes="100vw">
+                {%- endif -%}
+                {{ b.image | image_url: width: 2400 | image_tag: loading: 'lazy', widths: '500, 750, 1000, 1400, 1800, 2400', sizes: img_sizes, alt: alt_text }}
+              </picture>
+            {%- else -%}
+              {%- assign ph = forloop.index | modulo: 4 | plus: 1 -%}
+              {{ 'lifestyle-' | append: ph | placeholder_svg_tag: 'placeholder-svg' }}
+            {%- endif -%}
+          </div>
+          {%- if b.heading != blank or b.text != blank or b.button_label != blank -%}
+            <div class="promo__content{% if b.content_below %} promo__content--below{% endif %}">
+              {%- if b.subheading != blank -%}<p class="label">{{ b.subheading | escape }}</p>{%- endif -%}
+              {%- if b.heading != blank -%}<h3 class="promo__heading">{{ b.heading | escape }}</h3>{%- endif -%}
+              {%- if b.text != blank -%}<div class="promo__text rte">{{ b.text }}</div>{%- endif -%}
+              {%- if b.button_label != blank -%}
+                <a href="{{ b.link | default: '#' }}" class="button {% if b.content_below %}button--secondary{% else %}{{ b.button_style }}{% endif %}" tabindex="-1">{{ b.button_label | escape }}</a>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        </div>
+      {%- endfor -%}
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Promotional images",
+  "tag": "section",
+  "class": "section-promo-images",
+  "max_blocks": 6,
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading" },
+    { "type": "range", "id": "columns_desktop", "label": "Images per row (desktop)", "min": 1, "max": 3, "step": 1, "default": 2, "info": "1 = full-width banner, 2 or 3 = side-by-side layouts. Mobile always stacks." },
+    { "type": "checkbox", "id": "full_width", "label": "Full width", "default": false },
+    {
+      "type": "select", "id": "ratio_desktop", "label": "Image ratio (desktop)", "default": "3 / 4",
+      "options": [ { "value": "adapt", "label": "Adapt to image" }, { "value": "2 / 3", "label": "Portrait 2:3" }, { "value": "3 / 4", "label": "Portrait 3:4" }, { "value": "1 / 1", "label": "Square" }, { "value": "4 / 3", "label": "Landscape 4:3" }, { "value": "16 / 9", "label": "Wide 16:9" }, { "value": "21 / 9", "label": "Banner 21:9" } ]
+    },
+    {
+      "type": "select", "id": "ratio_mobile", "label": "Image ratio (mobile)", "default": "3 / 4",
+      "options": [ { "value": "adapt", "label": "Adapt to image" }, { "value": "2 / 3", "label": "Portrait 2:3" }, { "value": "3 / 4", "label": "Portrait 3:4" }, { "value": "1 / 1", "label": "Square" }, { "value": "4 / 3", "label": "Landscape 4:3" }, { "value": "16 / 9", "label": "Wide 16:9" } ]
+    },
+    { "type": "range", "id": "heading_size", "label": "Heading size (desktop)", "min": 20, "max": 64, "step": 2, "unit": "px", "default": 32 },
+    { "type": "range", "id": "gap_desktop", "label": "Gap (desktop)", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 20 },
+    { "type": "range", "id": "gap_mobile", "label": "Gap (mobile)", "min": 0, "max": 24, "step": 2, "unit": "px", "default": 10 },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "image",
+      "name": "Image",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Desktop image" },
+        { "type": "image_picker", "id": "image_mobile", "label": "Mobile image" },
+        { "type": "range", "id": "overlay", "label": "Overlay opacity", "min": 0, "max": 80, "step": 5, "unit": "%", "default": 10 },
+        { "type": "text", "id": "subheading", "label": "Subheading" },
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Luxury Formals" },
+        { "type": "richtext", "id": "text", "label": "Text" },
+        { "type": "text", "id": "button_label", "label": "Button label", "default": "Discover" },
+        { "type": "url", "id": "link", "label": "Link" },
+        {
+          "type": "select", "id": "button_style", "label": "Button style", "default": "button--light",
+          "options": [ { "value": "button--light", "label": "Solid light" }, { "value": "button--outline-light", "label": "Outline light" }, { "value": "", "label": "Solid dark" } ]
+        },
+        { "type": "color", "id": "text_color", "label": "Text color", "default": "#FFFFFF" },
+        { "type": "checkbox", "id": "content_below", "label": "Show text below image", "default": false },
+        { "type": "select", "id": "position", "label": "Text position", "default": "bottom", "options": [ { "value": "top", "label": "Top" }, { "value": "middle", "label": "Middle" }, { "value": "bottom", "label": "Bottom" } ] },
+        { "type": "select", "id": "alignment", "label": "Text alignment", "default": "center", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }, { "value": "right", "label": "Right" } ] }
+      ]
+    }
+  ],
+  "presets": [
+    { "name": "Two promotional images", "blocks": [ { "type": "image", "settings": { "heading": "Luxury Formals" } }, { "type": "image", "settings": { "heading": "Luxury Pret" } } ] },
+    { "name": "Three promotional images", "settings": { "columns_desktop": 3 }, "blocks": [ { "type": "image", "settings": { "heading": "Stitched" } }, { "type": "image", "settings": { "heading": "Unstitched" } }, { "type": "image", "settings": { "heading": "Accessories" } } ] },
+    { "name": "Full-width banner", "settings": { "columns_desktop": 1, "full_width": true, "ratio_desktop": "21 / 9", "ratio_mobile": "3 / 4" }, "blocks": [ { "type": "image", "settings": { "heading": "The Wedding Edit", "position": "middle" } } ] }
+  ]
+}
+{% endschema %}

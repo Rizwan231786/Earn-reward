@@ -1,0 +1,190 @@
+{%- liquid
+  assign s = section.settings
+  assign block_count = section.blocks.size
+  assign cols = s.columns_desktop
+-%}
+<footer
+  class="footer{% unless s.show_desktop %} hide-desktop{% endunless %}"
+  style="--footer-cols: {{ cols }}; --pt-d: {{ s.padding_top_desktop }}px; --pb-d: {{ s.padding_bottom_desktop }}px; --pt-m: {{ s.padding_top_mobile }}px; --pb-m: {{ s.padding_bottom_mobile }}px;"
+  {{ section.shopify_attributes }}
+>
+  <div class="page-width">
+    {%- if block_count > 0 -%}
+      <div class="footer__top">
+        {%- for block in section.blocks -%}
+          {%- assign b = block.settings -%}
+          {%- case block.type -%}
+            {%- when 'brand' -%}
+              <div class="footer__block footer__block--brand{% if b.span > 1 %} footer__block--wide{% endif %}" style="--wide-span: {{ b.span }};" {{ block.shopify_attributes }}>
+                {%- if b.show_logo -%}
+                  {%- assign flogo = settings.logo -%}
+                  {%- if b.use_light_logo and settings.logo_inverse != blank -%}{%- assign flogo = settings.logo_inverse -%}{%- endif -%}
+                  {%- if flogo != blank -%}
+                    {%- assign flogo_w = b.logo_width | times: 2 -%}
+                    {%- assign flogo_style = '--footer-logo-w: ' | append: b.logo_width | append: 'px' -%}
+                    {{ flogo | image_url: width: flogo_w | image_tag: class: 'footer__logo', loading: 'lazy', style: flogo_style, alt: shop.name }}
+                  {%- else -%}
+                    <p class="header__logo-text">{{ shop.name }}</p>
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if b.heading != blank -%}<h2 class="footer__heading">{{ b.heading | escape }}</h2>{%- endif -%}
+                {%- if b.text != blank -%}<div class="footer__text rte">{{ b.text }}</div>{%- endif -%}
+                {%- if b.show_contact -%}
+                  <div class="footer__contact">
+                    {%- if settings.store_phone != blank -%}
+                      <a href="tel:{{ settings.store_phone | remove: ' ' }}">{% render 'icon', name: 'phone', size: 16 %}{{ settings.store_phone }}</a>
+                    {%- endif -%}
+                    {%- if settings.whatsapp_number != blank -%}
+                      <a href="https://wa.me/{{ settings.whatsapp_number | remove: '+' | remove: ' ' }}" target="_blank" rel="noopener">{% render 'icon', name: 'whatsapp', size: 16 %}{{ 'general.contact.whatsapp' | t }}</a>
+                    {%- endif -%}
+                    {%- if b.email != blank -%}
+                      <a href="mailto:{{ b.email }}">{% render 'icon', name: 'mail', size: 16 %}{{ b.email }}</a>
+                    {%- endif -%}
+                    {%- if b.address != blank -%}
+                      <span>{% render 'icon', name: 'pin', size: 16 %}{{ b.address | escape }}</span>
+                    {%- endif -%}
+                  </div>
+                {%- endif -%}
+                {%- if b.show_social -%}{% render 'social-icons' %}{%- endif -%}
+              </div>
+
+            {%- when 'menu' -%}
+              <div class="footer__block" {{ block.shopify_attributes }}>
+                <details class="footer-accordion" data-footer-accordion open>
+                  <summary>
+                    <h2 class="footer__heading">{{ b.heading | default: b.menu.title | escape }}</h2>
+                    {% render 'icon', name: 'chevron-down', size: 16 %}
+                  </summary>
+                  {%- if b.menu != blank -%}
+                    <ul class="footer__list list-unstyled" role="list">
+                      {%- for link in b.menu.links -%}
+                        <li><a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a></li>
+                      {%- endfor -%}
+                    </ul>
+                  {%- endif -%}
+                </details>
+              </div>
+
+            {%- when 'text' -%}
+              <div class="footer__block" {{ block.shopify_attributes }}>
+                <details class="footer-accordion" data-footer-accordion open>
+                  <summary>
+                    <h2 class="footer__heading">{{ b.heading | escape }}</h2>
+                    {% render 'icon', name: 'chevron-down', size: 16 %}
+                  </summary>
+                  <div class="footer__text rte footer__list">{{ b.text }}</div>
+                </details>
+              </div>
+
+            {%- when 'newsletter' -%}
+              <div class="footer__block footer__block--newsletter{% if b.span > 1 %} footer__block--wide{% endif %}" style="--wide-span: {{ b.span }};" {{ block.shopify_attributes }}>
+                {%- if b.heading != blank -%}<h2 class="footer__heading">{{ b.heading | escape }}</h2>{%- endif -%}
+                {%- if b.text != blank -%}<div class="footer__text rte">{{ b.text }}</div>{%- endif -%}
+                {% render 'newsletter-form', form_id: 'FooterNewsletter', section_id: section.id %}
+              </div>
+          {%- endcase -%}
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+
+    <div class="footer__bottom">
+      <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | link_to: routes.root_url }}.{% if s.copyright_text != blank %} {{ s.copyright_text | escape }}{% endif %}{% if s.show_powered_by %} {{ powered_by_link }}{% endif %}</p>
+      {%- if s.show_localization -%}
+        {% render 'localization-form', form_id: 'FooterLocalization' %}
+      {%- endif -%}
+      {%- if s.show_payment_icons and shop.enabled_payment_types.size > 0 -%}
+        <ul class="footer__payment list-unstyled" role="list" aria-label="{{ 'sections.footer.payment' | t }}">
+          {%- for type in shop.enabled_payment_types -%}
+            <li>{{ type | payment_type_svg_tag: class: 'payment-icon' }}</li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+      {%- if s.show_policies -%}
+        <ul class="footer__localization list-unstyled" role="list">
+          {%- for policy in shop.policies -%}
+            {%- if policy != blank -%}<li><a href="{{ policy.url }}" class="link--plain">{{ policy.title | escape }}</a></li>{%- endif -%}
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+    </div>
+  </div>
+</footer>
+
+{% schema %}
+{
+  "name": "Footer",
+  "class": "section-footer",
+  "max_blocks": 8,
+  "settings": [
+    { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 6, "step": 1, "default": 4 },
+    { "type": "text", "id": "copyright_text", "label": "Text after copyright" },
+    { "type": "checkbox", "id": "show_powered_by", "label": "Show \"Powered by Shopify\"", "default": false },
+    { "type": "checkbox", "id": "show_payment_icons", "label": "Show payment icons", "default": true, "info": "Icons reflect the payment methods enabled in your store." },
+    { "type": "checkbox", "id": "show_localization", "label": "Show country / language selector", "default": true, "info": "Appears when you sell in multiple markets or languages." },
+    { "type": "checkbox", "id": "show_policies", "label": "Show policy links", "default": true, "info": "Policies are edited in Settings > Policies." },
+    { "type": "header", "content": "Spacing" },
+    { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 64 },
+    { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 24 },
+    { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+    { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
+    { "type": "checkbox", "id": "show_desktop", "label": "Show footer", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "brand",
+      "name": "Brand & contact",
+      "limit": 1,
+      "settings": [
+        { "type": "checkbox", "id": "show_logo", "label": "Show logo", "default": true },
+        { "type": "checkbox", "id": "use_light_logo", "label": "Use light logo", "default": false },
+        { "type": "range", "id": "logo_width", "label": "Logo width", "min": 60, "max": 280, "step": 5, "unit": "px", "default": 140 },
+        { "type": "text", "id": "heading", "label": "Heading" },
+        { "type": "richtext", "id": "text", "label": "Description" },
+        { "type": "checkbox", "id": "show_contact", "label": "Show contact details", "default": true, "info": "Phone and WhatsApp come from Theme settings > Pakistan store options." },
+        { "type": "text", "id": "email", "label": "Email" },
+        { "type": "text", "id": "address", "label": "Address" },
+        { "type": "checkbox", "id": "show_social", "label": "Show social icons", "default": true },
+        { "type": "range", "id": "span", "label": "Column width (desktop)", "min": 1, "max": 2, "step": 1, "default": 1 }
+      ]
+    },
+    {
+      "type": "menu",
+      "name": "Menu",
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "info": "Defaults to the menu name." },
+        { "type": "link_list", "id": "menu", "label": "Menu", "default": "footer" }
+      ]
+    },
+    {
+      "type": "text",
+      "name": "Text",
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Customer care" },
+        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Share your customer care hours and how to reach you.</p>" }
+      ]
+    },
+    {
+      "type": "newsletter",
+      "name": "Newsletter",
+      "limit": 1,
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Join our newsletter" },
+        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Be first to hear about new collections and exclusive offers.</p>" },
+        { "type": "range", "id": "span", "label": "Column width (desktop)", "min": 1, "max": 2, "step": 1, "default": 1 }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Footer",
+      "blocks": [
+        { "type": "brand" },
+        { "type": "menu" },
+        { "type": "text" },
+        { "type": "newsletter" }
+      ]
+    }
+  ],
+  "enabled_on": { "groups": ["footer"] }
+}
+{% endschema %}

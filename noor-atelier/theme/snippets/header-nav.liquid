@@ -1,0 +1,129 @@
+{%- comment -%}
+  Desktop navigation with dropdowns and mega menus.
+  Params: menu (linklist), section (header section), highlight_handles (array)
+{%- endcomment -%}
+<ul class="main-nav list-unstyled" role="list">
+  {%- for link in menu.links -%}
+    {%- liquid
+      assign mega_block = nil
+      for block in section.blocks
+        assign block_handle = block.settings.menu_item | handle
+        if block_handle == link.handle
+          assign mega_block = block
+        endif
+      endfor
+      assign is_mega = false
+      if link.levels > 1
+        assign is_mega = true
+      elsif mega_block and mega_block.settings.force_mega and link.links != blank
+        assign is_mega = true
+      endif
+      assign highlight = false
+      if highlight_handles contains link.handle
+        assign highlight = true
+      endif
+    -%}
+    <li class="main-nav__item{% if link.links != blank and is_mega == false %} main-nav__item--dropdown{% endif %}"{% if link.links != blank %} data-nav-item{% endif %}>
+      <a
+        href="{{ link.url }}"
+        class="main-nav__link{% if highlight %} main-nav__link--highlight{% endif %}"
+        {% if link.current or link.child_active %}aria-current="page"{% endif %}
+        {% if link.links != blank %}aria-haspopup="true" aria-expanded="false"{% endif %}
+      >
+        {{- link.title | escape -}}
+        {%- if link.links != blank -%}{% render 'icon', name: 'chevron-down', size: 12 %}{%- endif -%}
+      </a>
+
+      {%- if link.links != blank -%}
+        {%- if is_mega -%}
+          {%- liquid
+            assign has_promo = false
+            if mega_block
+              if mega_block.settings.image_1 != blank or mega_block.settings.image_2 != blank or mega_block.settings.collection != blank or mega_block.settings.products.size > 0
+                assign has_promo = true
+              endif
+            endif
+          -%}
+          <div class="mega-menu" data-panel>
+            <div class="page-width mega-menu__inner{% if has_promo %} mega-menu__inner--has-promo{% endif %}">
+              <div class="mega-menu__columns">
+                {%- if link.levels > 1 -%}
+                  {%- for child in link.links -%}
+                    <div class="mega-menu__column">
+                      <a href="{{ child.url }}" class="mega-menu__heading"{% if child.current %} aria-current="page"{% endif %}>{{ child.title | escape }}</a>
+                      {%- if child.links != blank -%}
+                        <ul class="mega-menu__list list-unstyled" role="list">
+                          {%- for grandchild in child.links -%}
+                            <li><a href="{{ grandchild.url }}"{% if grandchild.current %} aria-current="page"{% endif %}>{{ grandchild.title | escape }}</a></li>
+                          {%- endfor -%}
+                        </ul>
+                      {%- endif -%}
+                    </div>
+                  {%- endfor -%}
+                {%- else -%}
+                  <div class="mega-menu__column">
+                    <a href="{{ link.url }}" class="mega-menu__heading">{{ link.title | escape }}</a>
+                    <ul class="mega-menu__list list-unstyled" role="list">
+                      {%- for child in link.links -%}
+                        <li><a href="{{ child.url }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+                      {%- endfor -%}
+                    </ul>
+                  </div>
+                {%- endif -%}
+              </div>
+
+              {%- if has_promo -%}
+                <div class="mega-menu__promos">
+                  {%- if mega_block.settings.products.size > 0 -%}
+                    <div class="mega-menu__products">
+                      {%- for product in mega_block.settings.products -%}
+                        {% render 'product-card', product: product, show_quick_add: false, sizes: '160px', lazy: true %}
+                      {%- endfor -%}
+                    </div>
+                  {%- endif -%}
+                  {%- if mega_block.settings.collection != blank -%}
+                    {%- assign mc = mega_block.settings.collection -%}
+                    <a href="{{ mc.url }}" class="mega-menu__promo hover-zoom">
+                      <span class="media media--ratio" style="--ratio: 3 / 4;">
+                        {%- if mc.featured_image -%}
+                          {{ mc.featured_image | image_url: width: 600 | image_tag: loading: 'lazy', widths: '300, 450, 600', sizes: '300px' }}
+                        {%- else -%}
+                          {{ 'collection-1' | placeholder_svg_tag: 'placeholder-svg' }}
+                        {%- endif -%}
+                      </span>
+                      <span class="mega-menu__promo-label">{{ mc.title | escape }}</span>
+                    </a>
+                  {%- endif -%}
+                  {%- if mega_block.settings.image_1 != blank -%}
+                    <a href="{{ mega_block.settings.link_1 | default: link.url }}" class="mega-menu__promo hover-zoom">
+                      <span class="media media--ratio" style="--ratio: 3 / 4;">
+                        {{ mega_block.settings.image_1 | image_url: width: 600 | image_tag: loading: 'lazy', widths: '300, 450, 600', sizes: '300px' }}
+                      </span>
+                      {%- if mega_block.settings.label_1 != blank -%}<span class="mega-menu__promo-label">{{ mega_block.settings.label_1 | escape }}</span>{%- endif -%}
+                    </a>
+                  {%- endif -%}
+                  {%- if mega_block.settings.image_2 != blank -%}
+                    <a href="{{ mega_block.settings.link_2 | default: link.url }}" class="mega-menu__promo hover-zoom">
+                      <span class="media media--ratio" style="--ratio: 3 / 4;">
+                        {{ mega_block.settings.image_2 | image_url: width: 600 | image_tag: loading: 'lazy', widths: '300, 450, 600', sizes: '300px' }}
+                      </span>
+                      {%- if mega_block.settings.label_2 != blank -%}<span class="mega-menu__promo-label">{{ mega_block.settings.label_2 | escape }}</span>{%- endif -%}
+                    </a>
+                  {%- endif -%}
+                </div>
+              {%- endif -%}
+            </div>
+          </div>
+        {%- else -%}
+          <div class="dropdown-menu" data-panel>
+            <ul class="list-unstyled" role="list">
+              {%- for child in link.links -%}
+                <li><a href="{{ child.url }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+              {%- endfor -%}
+            </ul>
+          </div>
+        {%- endif -%}
+      {%- endif -%}
+    </li>
+  {%- endfor -%}
+</ul>

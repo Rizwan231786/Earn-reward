@@ -1,0 +1,84 @@
+<div {% render 'section-attrs', section: section, class: 'main-order', reveal: false %}>
+  <div class="page-width">
+    <div class="customer customer--wide">
+      <a href="{{ routes.account_url }}" class="link-button">{{ 'customer.account.return' | t }}</a>
+      <h1 class="h1">{{ 'customer.order.title' | t: name: order.name }}</h1>
+      {%- assign order_date = order.created_at | time_tag: format: 'date' -%}
+      <p class="subtitle">{{ 'customer.order.date_html' | t: date: order_date }}</p>
+      {%- if order.cancelled -%}
+        <p class="form-message form-message--error">{%- assign cancel_date = order.cancelled_at | time_tag: format: 'date' -%}{{ 'customer.order.cancelled_html' | t: date: cancel_date, cancel_reason: order.cancel_reason_label }}</p>
+      {%- endif -%}
+      <div class="table-wrap">
+        <table class="customer-table" role="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'customer.order.product' | t }}</th>
+              <th scope="col">{{ 'customer.order.price' | t }}</th>
+              <th scope="col">{{ 'customer.order.quantity' | t }}</th>
+              <th scope="col">{{ 'customer.order.total' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {%- for line_item in order.line_items -%}
+              <tr>
+                <td data-label="{{ 'customer.order.product' | t }}">
+                  <a href="{{ line_item.url }}" class="link">{{ line_item.title | escape }}</a>
+                  {%- if line_item.fulfillment -%}
+                    <div class="caption">{%- assign ful_date = line_item.fulfillment.created_at | time_tag: format: 'date' -%}{{ 'customer.order.fulfilled_at_html' | t: date: ful_date }}
+                      {%- if line_item.fulfillment.tracking_url -%} <a href="{{ line_item.fulfillment.tracking_url }}" class="link">{{ 'customer.order.track_shipment' | t }}</a>{%- endif -%}
+                    </div>
+                  {%- endif -%}
+                </td>
+                <td data-label="{{ 'customer.order.price' | t }}">{{ line_item.final_price | money }}</td>
+                <td data-label="{{ 'customer.order.quantity' | t }}">{{ line_item.quantity }}</td>
+                <td data-label="{{ 'customer.order.total' | t }}">{{ line_item.final_line_price | money }}</td>
+              </tr>
+            {%- endfor -%}
+          </tbody>
+          <tfoot>
+            <tr><td colspan="3" data-label="{{ 'customer.order.subtotal' | t }}">{{ 'customer.order.subtotal' | t }}</td><td>{{ order.line_items_subtotal_price | money }}</td></tr>
+            {%- for discount in order.cart_level_discount_applications -%}
+              <tr><td colspan="3" data-label="{{ 'customer.order.discount' | t }}">{{ discount.title | escape }}</td><td>-{{ discount.total_allocated_amount | money }}</td></tr>
+            {%- endfor -%}
+            {%- for shipping_method in order.shipping_methods -%}
+              <tr><td colspan="3" data-label="{{ 'customer.order.shipping' | t }}">{{ 'customer.order.shipping' | t }} ({{ shipping_method.title | escape }})</td><td>{{ shipping_method.price | money }}</td></tr>
+            {%- endfor -%}
+            {%- for tax_line in order.tax_lines -%}
+              <tr><td colspan="3" data-label="{{ 'customer.order.tax' | t }}">{{ tax_line.title | escape }} ({{ tax_line.rate_percentage }}%)</td><td>{{ tax_line.price | money }}</td></tr>
+            {%- endfor -%}
+            <tr><td colspan="3" data-label="{{ 'customer.order.total' | t }}"><strong>{{ 'customer.order.total' | t }}</strong></td><td><strong>{{ order.total_net_amount | money_with_currency }}</strong></td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="contact-layout">
+        <div>
+          <h2 class="h4">{{ 'customer.order.billing_address' | t }}</h2>
+          <p class="caption">{{ 'customer.order.payment_status' | t }}: {{ order.financial_status_label }}</p>
+          {{ order.billing_address | format_address }}
+        </div>
+        <div>
+          <h2 class="h4">{{ 'customer.order.shipping_address' | t }}</h2>
+          <p class="caption">{{ 'customer.order.fulfillment_status' | t }}: {{ order.fulfillment_status_label }}</p>
+          {{ order.shipping_address | format_address }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Customer order",
+  "tag": "section",
+  "class": "section-main-order",
+  "settings": [ { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 56 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 56 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true } ]
+}
+{% endschema %}

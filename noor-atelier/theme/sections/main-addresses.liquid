@@ -1,0 +1,62 @@
+{%- comment -%} Classic customer accounts: address book. Forms submit natively to Shopify. {%- endcomment -%}
+<div {% render 'section-attrs', section: section, class: 'main-addresses', reveal: false %}>
+  <div class="page-width">
+    <div class="customer customer--wide">
+      <a href="{{ routes.account_url }}" class="link-button">{{ 'customer.account.return' | t }}</a>
+      <h1 class="h1">{{ 'customer.addresses.title' | t }}</h1>
+
+      <details class="accordion">
+        <summary><span class="accordion__title">{{ 'customer.addresses.add_new' | t }}</span>{% render 'icon', name: 'plus', size: 16 %}</summary>
+        <div class="accordion__content">
+          {%- form 'customer_address', customer.new_address -%}
+            {% render 'address-fields', form: form, prefix: 'AddressNew', is_new: true %}
+            <button type="submit" class="button">{{ 'customer.addresses.add' | t }}</button>
+          {%- endform -%}
+        </div>
+      </details>
+
+      {%- paginate customer.addresses by 10 -%}
+        <ul class="grid list-unstyled" role="list" style="--cols-d: 2; --cols-m: 1; margin-block-start: 2.4rem;">
+          {%- for address in customer.addresses -%}
+            <li style="border: var(--border-width) solid var(--color-border); padding: 2rem;">
+              {%- if address == customer.default_address -%}<p class="label">{{ 'customer.addresses.default' | t }}</p>{%- endif -%}
+              {{ address | format_address }}
+              <details class="accordion" style="margin-block-start: 1.6rem;">
+                <summary><span class="accordion__title">{{ 'customer.addresses.edit' | t }}</span>{% render 'icon', name: 'plus', size: 16 %}</summary>
+                <div class="accordion__content">
+                  {%- form 'customer_address', address -%}
+                    {%- assign edit_prefix = 'AddressEdit-' | append: address.id -%}
+                    {% render 'address-fields', form: form, prefix: edit_prefix, is_new: false %}
+                    <button type="submit" class="button">{{ 'customer.addresses.update' | t }}</button>
+                  {%- endform -%}
+                </div>
+              </details>
+              <form action="{{ address.url }}" method="post" style="margin-block-start: 1rem;" onsubmit="return confirm({{ 'customer.addresses.delete_confirm' | t | json | escape }});">
+                <input type="hidden" name="_method" value="delete">
+                <button type="submit" class="link-button">{{ 'customer.addresses.delete' | t }}</button>
+              </form>
+            </li>
+          {%- endfor -%}
+        </ul>
+        {% render 'pagination', paginate: paginate, mode: 'pages' %}
+      {%- endpaginate -%}
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Customer addresses",
+  "tag": "section",
+  "class": "section-main-addresses",
+  "settings": [ { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 56 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 56 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true } ]
+}
+{% endschema %}

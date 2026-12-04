@@ -1,0 +1,118 @@
+{%- comment -%}
+  Shopify storefront filtering (Search & Discovery compatible).
+  Renders filter groups only; the <form> lives in the section so toolbar controls can join it.
+  Params: results (collection or search object), form_id, open_count (number of groups open by default)
+{%- endcomment -%}
+{%- liquid
+  assign open_limit = open_count | default: 3
+  assign size_labels = 'size,sizes,size (stitched)' | split: ','
+-%}
+{%- for filter in results.filters -%}
+  {%- liquid
+    assign active_count = filter.active_values.size
+    if filter.type == 'price_range'
+      if filter.min_value.value != null or filter.max_value.value != null
+        assign active_count = 1
+      endif
+    endif
+    assign label_down = filter.label | downcase
+    assign is_open = false
+    if forloop.index <= open_limit or active_count > 0
+      assign is_open = true
+    endif
+  -%}
+  <details class="facet" {% if is_open %}open{% endif %} data-facet="{{ filter.param_name | escape }}">
+    <summary>
+      <span>{{ filter.label | escape }}{% if active_count > 0 %} ({{ active_count }}){% endif %}</span>
+      {% render 'icon', name: 'chevron-down', size: 14 %}
+    </summary>
+    {%- case filter.type -%}
+      {%- when 'list', 'boolean' -%}
+        {%- if filter.presentation == 'swatch' -%}
+          <ul class="facet__list facet__list--swatch list-unstyled" role="list">
+            {%- for value in filter.values -%}
+              {%- liquid
+                assign swatch_style = ''
+                if value.swatch.image
+                  assign sw_url = value.swatch.image | image_url: width: 60
+                  assign swatch_style = 'background-image: url(' | append: sw_url | append: ');'
+                elsif value.swatch.color
+                  assign swatch_style = '--swatch: ' | append: value.swatch.color | append: ';'
+                endif
+                assign input_id = form_id | append: '-' | append: filter.param_name | handle | append: '-' | append: forloop.index
+              -%}
+              <li>
+                <label class="facet-swatch" for="{{ input_id }}" title="{{ value.label | escape }} ({{ value.count }})">
+                  <input type="checkbox" id="{{ input_id }}" name="{{ value.param_name }}" value="{{ value.value }}" {% if value.active %}checked{% endif %} {% if value.count == 0 and value.active == false %}disabled{% endif %}>
+                  <span style="{{ swatch_style }}"></span>
+                  <span class="visually-hidden">{{ value.label | escape }} ({{ value.count }})</span>
+                </label>
+              </li>
+            {%- endfor -%}
+          </ul>
+        {%- elsif size_labels contains label_down -%}
+          <ul class="facet__list facet__list--pills list-unstyled" role="list">
+            {%- for value in filter.values -%}
+              {%- assign input_id = form_id | append: '-' | append: filter.param_name | handle | append: '-' | append: forloop.index -%}
+              <li>
+                <label class="facet-pill" for="{{ input_id }}">
+                  <input type="checkbox" id="{{ input_id }}" name="{{ value.param_name }}" value="{{ value.value }}" {% if value.active %}checked{% endif %} {% if value.count == 0 and value.active == false %}disabled{% endif %}>
+                  <span>{{ value.label | escape }}</span>
+                </label>
+              </li>
+            {%- endfor -%}
+          </ul>
+        {%- else -%}
+          <ul class="facet__list list-unstyled" role="list">
+            {%- for value in filter.values -%}
+              {%- assign input_id = form_id | append: '-' | append: filter.param_name | handle | append: '-' | append: forloop.index -%}
+              <li>
+                <label class="facet-checkbox{% if value.count == 0 and value.active == false %} facet-checkbox--disabled{% endif %}" for="{{ input_id }}">
+                  <input type="checkbox" id="{{ input_id }}" name="{{ value.param_name }}" value="{{ value.value }}" {% if value.active %}checked{% endif %} {% if value.count == 0 and value.active == false %}disabled{% endif %}>
+                  <span>{{ value.label | escape }}</span>
+                  <span class="facet-checkbox__count">({{ value.count }})</span>
+                </label>
+              </li>
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+      {%- when 'price_range' -%}
+        {%- liquid
+          assign currency_symbol = cart.currency.symbol
+          assign max_price = filter.range_max | money_without_currency | remove: ',' | remove: '.00'
+        -%}
+        <div class="facet-price">
+          <div class="field">
+            <label class="field__label" for="{{ form_id }}-price-min">{{ 'products.facets.from' | t }}</label>
+            <span class="facet-price__currency" aria-hidden="true">{{ currency_symbol }}</span>
+            <input
+              class="field__input"
+              type="number"
+              inputmode="decimal"
+              id="{{ form_id }}-price-min"
+              name="{{ filter.min_value.param_name }}"
+              {% if filter.min_value.value %}value="{{ filter.min_value.value | money_without_currency | remove: ',' }}"{% endif %}
+              placeholder="0"
+              min="0"
+              max="{{ max_price }}"
+            >
+          </div>
+          <div class="field">
+            <label class="field__label" for="{{ form_id }}-price-max">{{ 'products.facets.to' | t }}</label>
+            <span class="facet-price__currency" aria-hidden="true">{{ currency_symbol }}</span>
+            <input
+              class="field__input"
+              type="number"
+              inputmode="decimal"
+              id="{{ form_id }}-price-max"
+              name="{{ filter.max_value.param_name }}"
+              {% if filter.max_value.value %}value="{{ filter.max_value.value | money_without_currency | remove: ',' }}"{% endif %}
+              placeholder="{{ max_price }}"
+              min="0"
+              max="{{ max_price }}"
+            >
+          </div>
+        </div>
+    {%- endcase -%}
+  </details>
+{%- endfor -%}

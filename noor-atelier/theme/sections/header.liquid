@@ -1,0 +1,291 @@
+{%- liquid
+  assign s = section.settings
+  assign menu = s.menu
+  assign is_transparent = false
+  if s.transparent_home and request.page_type == 'index'
+    assign is_transparent = true
+  endif
+  assign highlight_handles = s.highlight_items | downcase | split: ','
+-%}
+<style>
+  .section-header-wrapper {
+    --logo-w-d: {{ s.logo_width_desktop }}px;
+    --logo-w-m: {{ s.logo_width_mobile }}px;
+    --header-h-d: {{ s.height_desktop | divided_by: 10.0 }}rem;
+    --header-h-m: {{ s.height_mobile | divided_by: 10.0 }}rem;
+    --nav-size: {{ s.nav_font_size | divided_by: 10.0 }}rem;
+    --transparent-text: {{ s.transparent_text }};
+  }
+  {%- if s.padding_x_desktop > 0 -%}
+  @media (min-width: 990px) { .header-wrapper > .page-width { padding-inline: {{ s.padding_x_desktop }}px; max-width: none; } }
+  {%- endif -%}
+</style>
+
+<header-component
+  class="section-header-wrapper{% if s.sticky != 'none' %} is-sticky{% endif %}{% if is_transparent %} is-transparent{% endif %}"
+  data-sticky="{{ s.sticky }}"
+  {{ section.shopify_attributes }}
+>
+  <div class="header-wrapper{% if is_transparent %} header-wrapper--transparent{% endif %}{% unless s.show_border %} header-wrapper--no-border{% endunless %}">
+    <div class="page-width">
+      <header class="header header--logo-{{ s.logo_position }} header--nav-{{ s.nav_position }}">
+        <div class="header__left">
+          <button type="button" class="icon-button header__menu-toggle" aria-controls="MenuDrawer" aria-expanded="false" aria-label="{{ 'sections.header.menu' | t }}" data-menu-open>
+            {% render 'icon', name: 'menu', size: 22 %}
+          </button>
+          {%- if s.logo_position == 'center' -%}
+            <button type="button" class="icon-button header__desktop-only" aria-label="{{ 'general.search.search' | t }}" data-search-open aria-controls="SearchModal" aria-expanded="false">
+              {% render 'icon', name: 'search', size: 20 %}
+            </button>
+          {%- endif -%}
+          {%- if s.nav_position == 'inline' and s.logo_position == 'left' -%}
+            <nav class="header__inline-nav header__desktop-only" aria-label="{{ 'sections.header.main_navigation' | t }}">
+              {% render 'header-nav', menu: menu, section: section, highlight_handles: highlight_handles %}
+            </nav>
+          {%- endif -%}
+        </div>
+
+        {%- if request.page_type == 'index' -%}<h1 class="header__heading">{%- else -%}<div class="header__heading">{%- endif -%}
+          <a href="{{ routes.root_url }}" class="header__heading-link">
+            {%- if settings.logo != blank -%}
+              {%- assign logo_alt = settings.logo.alt | default: shop.name -%}
+              {%- assign logo_w2 = s.logo_width_desktop | times: 2 -%}
+              {%- capture logo_class -%}header__logo{% if is_transparent and settings.logo_inverse != blank %} header__logo--has-light{% endif %}{%- endcapture -%}
+              {{ settings.logo | image_url: width: logo_w2 | image_tag: class: logo_class, alt: logo_alt, widths: '120, 180, 240, 320, 400', sizes: '(min-width: 990px) 200px, 120px', loading: 'eager', fetchpriority: 'high' }}
+              {%- if is_transparent and settings.logo_inverse != blank -%}
+                {{ settings.logo_inverse | image_url: width: logo_w2 | image_tag: class: 'header__logo header__logo--light', alt: logo_alt, loading: 'eager' }}
+              {%- endif -%}
+            {%- else -%}
+              <span class="header__logo-text">{{ shop.name }}</span>
+            {%- endif -%}
+          </a>
+        {%- if request.page_type == 'index' -%}</h1>{%- else -%}</div>{%- endif -%}
+
+        <div class="header__right">
+          {%- if s.logo_position == 'left' -%}
+            <button type="button" class="icon-button header__desktop-only" aria-label="{{ 'general.search.search' | t }}" data-search-open aria-controls="SearchModal" aria-expanded="false">
+              {% render 'icon', name: 'search', size: 20 %}
+            </button>
+          {%- endif -%}
+          <button type="button" class="icon-button header__mobile-only" aria-label="{{ 'general.search.search' | t }}" data-search-open aria-controls="SearchModal" aria-expanded="false">
+            {% render 'icon', name: 'search', size: 20 %}
+          </button>
+          {%- if shop.customer_accounts_enabled and s.show_account -%}
+            <a href="{{ routes.account_url }}" class="icon-button header__desktop-only" aria-label="{% if customer %}{{ 'customer.account.title' | t }}{% else %}{{ 'customer.log_in' | t }}{% endif %}">
+              {% render 'icon', name: 'account', size: 20 %}
+            </a>
+          {%- endif -%}
+          <a href="{{ routes.cart_url }}" class="icon-button" id="CartIcon" data-cart-open aria-label="{{ 'sections.header.cart_count' | t: count: cart.item_count }}" aria-haspopup="dialog">
+            {% render 'icon', name: 'cart', size: 20 %}
+            <span class="header__icon-count" data-cart-count{% if cart.item_count == 0 %} hidden{% endif %} aria-hidden="true">{{ cart.item_count | at_most: 99 }}</span>
+          </a>
+        </div>
+      </header>
+    </div>
+
+    {%- if s.nav_position == 'below' or s.logo_position == 'center' -%}
+      <nav class="header__nav-row" aria-label="{{ 'sections.header.main_navigation' | t }}">
+        <div class="page-width">
+          {% render 'header-nav', menu: menu, section: section, highlight_handles: highlight_handles %}
+        </div>
+      </nav>
+    {%- endif -%}
+  </div>
+
+  {%- comment -%} Mobile menu drawer {%- endcomment -%}
+  <menu-drawer id="MenuDrawer" class="drawer menu-drawer" aria-hidden="true">
+    <div class="drawer__overlay" data-close></div>
+    <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="{{ 'sections.header.menu' | t }}" tabindex="-1">
+      <div class="drawer__header">
+        <span class="drawer__title">{{ 'sections.header.menu' | t }}</span>
+        <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+      </div>
+      <div class="drawer__body">
+        <div class="menu-drawer__levels">
+          <div class="menu-drawer__level" data-level="root">
+            <ul class="list-unstyled" role="list">
+              {%- for link in menu.links -%}
+                <li>
+                  {%- if link.links != blank -%}
+                    <button type="button" class="menu-drawer__link{% if highlight_handles contains link.handle %} main-nav__link--highlight{% endif %}" data-submenu="MenuDrawer-{{ link.handle }}-{{ forloop.index }}" aria-expanded="false">
+                      {{ link.title | escape }} {% render 'icon', name: 'chevron-right', size: 16 %}
+                    </button>
+                  {%- else -%}
+                    <a href="{{ link.url }}" class="menu-drawer__link{% if highlight_handles contains link.handle %} main-nav__link--highlight{% endif %}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+                  {%- endif -%}
+                </li>
+              {%- endfor -%}
+            </ul>
+            <div class="menu-drawer__utility">
+              {%- if shop.customer_accounts_enabled -%}
+                <a href="{{ routes.account_url }}">{% render 'icon', name: 'account', size: 18 %}{% if customer %}{{ 'customer.account.title' | t }}{% else %}{{ 'customer.log_in' | t }}{% endif %}</a>
+              {%- endif -%}
+              {%- if settings.store_phone != blank -%}
+                <a href="tel:{{ settings.store_phone | remove: ' ' }}">{% render 'icon', name: 'phone', size: 18 %}{{ settings.store_phone }}</a>
+              {%- endif -%}
+              {%- if settings.whatsapp_number != blank -%}
+                <a href="https://wa.me/{{ settings.whatsapp_number | remove: '+' | remove: ' ' }}" target="_blank" rel="noopener">{% render 'icon', name: 'whatsapp', size: 18 %}{{ 'general.contact.whatsapp' | t }}</a>
+              {%- endif -%}
+            </div>
+            {%- if s.show_localization_drawer -%}
+              <div class="menu-drawer__utility">{% render 'localization-form', form_id: 'DrawerLocalization' %}</div>
+            {%- endif -%}
+          </div>
+
+          {%- for link in menu.links -%}
+            {%- if link.links != blank -%}
+              {%- assign parent_index = forloop.index -%}
+              <div class="menu-drawer__level menu-drawer__level--sub" id="MenuDrawer-{{ link.handle }}-{{ forloop.index }}" aria-label="{{ link.title | escape }}">
+                <button type="button" class="menu-drawer__back" data-back>{% render 'icon', name: 'chevron-left', size: 16 %} {{ link.title | escape }}</button>
+                <ul class="list-unstyled" role="list">
+                  {%- for child in link.links -%}
+                    <li>
+                      {%- if child.links != blank -%}
+                        <button type="button" class="menu-drawer__link" data-submenu="MenuDrawer-{{ link.handle }}-{{ parent_index }}-{{ forloop.index }}" aria-expanded="false">
+                          {{ child.title | escape }} {% render 'icon', name: 'chevron-right', size: 16 %}
+                        </button>
+                      {%- else -%}
+                        <a href="{{ child.url }}" class="menu-drawer__link"{% if child.current %} aria-current="page"{% endif %}>{{ child.title | escape }}</a>
+                      {%- endif -%}
+                    </li>
+                  {%- endfor -%}
+                  <li><a href="{{ link.url }}" class="menu-drawer__link menu-drawer__view-all">{{ 'sections.header.view_all' | t: title: link.title }}</a></li>
+                </ul>
+                {%- for block in section.blocks -%}
+                  {%- assign block_handle = block.settings.menu_item | handle -%}
+                  {%- if block_handle == link.handle and block.settings.show_on_mobile -%}
+                    <div class="menu-drawer__promos">
+                      {%- if block.settings.image_1 != blank -%}
+                        <a href="{{ block.settings.link_1 | default: link.url }}" class="mega-menu__promo">
+                          <span class="media media--ratio" style="--ratio: 3 / 4;">{{ block.settings.image_1 | image_url: width: 400 | image_tag: loading: 'lazy', widths: '200, 300, 400', sizes: '45vw' }}</span>
+                          {%- if block.settings.label_1 != blank -%}<span class="mega-menu__promo-label">{{ block.settings.label_1 | escape }}</span>{%- endif -%}
+                        </a>
+                      {%- endif -%}
+                      {%- if block.settings.image_2 != blank -%}
+                        <a href="{{ block.settings.link_2 | default: link.url }}" class="mega-menu__promo">
+                          <span class="media media--ratio" style="--ratio: 3 / 4;">{{ block.settings.image_2 | image_url: width: 400 | image_tag: loading: 'lazy', widths: '200, 300, 400', sizes: '45vw' }}</span>
+                          {%- if block.settings.label_2 != blank -%}<span class="mega-menu__promo-label">{{ block.settings.label_2 | escape }}</span>{%- endif -%}
+                        </a>
+                      {%- endif -%}
+                    </div>
+                  {%- endif -%}
+                {%- endfor -%}
+              </div>
+
+              {%- for child in link.links -%}
+                {%- if child.links != blank -%}
+                  <div class="menu-drawer__level menu-drawer__level--sub" id="MenuDrawer-{{ link.handle }}-{{ parent_index }}-{{ forloop.index }}" aria-label="{{ child.title | escape }}">
+                    <button type="button" class="menu-drawer__back" data-back>{% render 'icon', name: 'chevron-left', size: 16 %} {{ child.title | escape }}</button>
+                    <ul class="list-unstyled" role="list">
+                      {%- for grandchild in child.links -%}
+                        <li><a href="{{ grandchild.url }}" class="menu-drawer__link"{% if grandchild.current %} aria-current="page"{% endif %}>{{ grandchild.title | escape }}</a></li>
+                      {%- endfor -%}
+                      <li><a href="{{ child.url }}" class="menu-drawer__link menu-drawer__view-all">{{ 'sections.header.view_all' | t: title: child.title }}</a></li>
+                    </ul>
+                  </div>
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endif -%}
+          {%- endfor -%}
+        </div>
+      </div>
+    </div>
+  </menu-drawer>
+
+  {%- comment -%} Search overlay {%- endcomment -%}
+  <search-modal id="SearchModal" class="search-modal" aria-hidden="true">
+    <div class="search-modal__overlay" data-close></div>
+    <div class="search-modal__panel" role="dialog" aria-modal="true" aria-label="{{ 'general.search.search' | t }}">
+      <div class="page-width">
+        <form action="{{ routes.search_url }}" method="get" role="search" class="search-modal__form">
+          <predictive-search class="search-field" data-enabled="{{ settings.predictive_search_enabled }}">
+            {% render 'icon', name: 'search', size: 20 %}
+            <label for="SearchModalInput" class="visually-hidden">{{ 'general.search.search' | t }}</label>
+            <input
+              id="SearchModalInput"
+              type="search"
+              name="q"
+              value="{{ search.terms | escape }}"
+              placeholder="{{ 'general.search.placeholder' | t }}"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="PredictiveSearchResults"
+              aria-autocomplete="list"
+            >
+            <input type="hidden" name="options[prefix]" value="last">
+            <button type="button" class="icon-button" data-clear hidden aria-label="{{ 'general.search.clear' | t }}">{% render 'icon', name: 'close', size: 18 %}</button>
+          </predictive-search>
+          <button type="submit" class="visually-hidden">{{ 'general.search.submit' | t }}</button>
+          <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+        </form>
+        <div class="search-modal__results" id="PredictiveSearchResults" role="listbox" aria-label="{{ 'general.search.results_label' | t }}"></div>
+      </div>
+    </div>
+  </search-modal>
+</header-component>
+
+{% schema %}
+{
+  "name": "Header",
+  "class": "section-site-header",
+  "max_blocks": 12,
+  "settings": [
+    { "type": "link_list", "id": "menu", "label": "Main menu", "default": "main-menu", "info": "Supports three levels. Items with sub-sub-links open as a mega menu." },
+    {
+      "type": "select", "id": "logo_position", "label": "Logo position (desktop)", "default": "center",
+      "options": [ { "value": "center", "label": "Center" }, { "value": "left", "label": "Left" } ]
+    },
+    {
+      "type": "select", "id": "nav_position", "label": "Desktop navigation", "default": "below",
+      "options": [ { "value": "below", "label": "Row below logo" }, { "value": "inline", "label": "Inline with logo (logo left only)" } ]
+    },
+    { "type": "text", "id": "highlight_items", "label": "Highlighted menu items", "default": "sale", "info": "Comma-separated menu item handles shown in the sale color, e.g. sale" },
+    { "type": "range", "id": "nav_font_size", "label": "Navigation font size", "min": 10, "max": 16, "step": 1, "unit": "px", "default": 12 },
+    { "type": "header", "content": "Logo size" },
+    { "type": "range", "id": "logo_width_desktop", "label": "Logo width (desktop)", "min": 60, "max": 320, "step": 5, "unit": "px", "default": 170 },
+    { "type": "range", "id": "logo_width_mobile", "label": "Logo width (mobile)", "min": 50, "max": 200, "step": 5, "unit": "px", "default": 110 },
+    { "type": "header", "content": "Layout" },
+    { "type": "range", "id": "height_desktop", "label": "Header height (desktop)", "min": 50, "max": 140, "step": 2, "unit": "px", "default": 84 },
+    { "type": "range", "id": "height_mobile", "label": "Header height (mobile)", "min": 44, "max": 90, "step": 2, "unit": "px", "default": 60 },
+    { "type": "range", "id": "padding_x_desktop", "label": "Horizontal padding (desktop)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0, "info": "0 uses the page content width." },
+    {
+      "type": "select", "id": "sticky", "label": "Sticky header", "default": "always",
+      "options": [ { "value": "none", "label": "None" }, { "value": "always", "label": "Always" }, { "value": "scroll-up", "label": "On scroll up" } ]
+    },
+    { "type": "checkbox", "id": "show_border", "label": "Show bottom border", "default": true },
+    { "type": "checkbox", "id": "show_account", "label": "Show account icon", "default": true },
+    { "type": "checkbox", "id": "show_localization_drawer", "label": "Show country / language selector in mobile menu", "default": false },
+    { "type": "header", "content": "Transparent header" },
+    { "type": "checkbox", "id": "transparent_home", "label": "Transparent over homepage hero", "default": false, "info": "Best with a full-width slideshow as the first homepage section." },
+    { "type": "color", "id": "transparent_text", "label": "Transparent header text & icons", "default": "#FFFFFF" }
+  ],
+  "blocks": [
+    {
+      "type": "mega_menu",
+      "name": "Mega menu content",
+      "settings": [
+        { "type": "text", "id": "menu_item", "label": "Menu item", "info": "Title of the top-level menu item this content belongs to, e.g. Luxury Pret" },
+        { "type": "checkbox", "id": "force_mega", "label": "Always show as mega menu", "default": true },
+        { "type": "checkbox", "id": "show_on_mobile", "label": "Show images in mobile menu", "default": true },
+        { "type": "header", "content": "Image 1" },
+        { "type": "image_picker", "id": "image_1", "label": "Image" },
+        { "type": "text", "id": "label_1", "label": "Caption" },
+        { "type": "url", "id": "link_1", "label": "Link" },
+        { "type": "header", "content": "Image 2" },
+        { "type": "image_picker", "id": "image_2", "label": "Image" },
+        { "type": "text", "id": "label_2", "label": "Caption" },
+        { "type": "url", "id": "link_2", "label": "Link" },
+        { "type": "header", "content": "Featured collection" },
+        { "type": "collection", "id": "collection", "label": "Collection", "info": "Shown as an image tile using the collection image." },
+        { "type": "header", "content": "Featured products" },
+        { "type": "product_list", "id": "products", "label": "Products", "limit": 4 }
+      ]
+    }
+  ],
+  "enabled_on": { "groups": ["header"] }
+}
+{% endschema %}

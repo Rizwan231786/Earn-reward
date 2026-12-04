@@ -1,0 +1,97 @@
+{%- comment -%}
+  Product media gallery: swipe on mobile, thumbnails / stacked on desktop, lightbox zoom.
+  Params: product, section_id, layout ('thumbs-left' | 'thumbs-bottom' | 'stacked'),
+          ratio (CSS ratio string or 'natural'), enable_zoom (bool), eager (bool), sizes
+{%- endcomment -%}
+{%- liquid
+  assign gallery_ratio = ratio | default: '2 / 3'
+  if gallery_ratio == 'natural' and product.featured_media
+    assign gallery_ratio = product.featured_media.aspect_ratio | append: ''
+  elsif gallery_ratio == 'natural'
+    assign gallery_ratio = '2 / 3'
+  endif
+  assign selected_media = product.selected_or_first_available_variant.featured_media | default: product.featured_media
+  assign img_sizes = sizes | default: '(min-width: 990px) 55vw, 100vw'
+  assign media_count = product.media.size
+-%}
+<product-gallery class="gallery gallery--{{ layout | default: 'thumbs-left' }}" data-section="{{ section_id }}" style="--gallery-ratio: {{ gallery_ratio }};" data-zoom="{{ enable_zoom }}">
+  {%- if media_count > 1 and layout != 'stacked' -%}
+    <div class="gallery__thumbs" role="group" aria-label="{{ 'products.product.media.thumbnails' | t }}">
+      {%- for media in product.media -%}
+        <button type="button" class="gallery__thumb media" data-thumb="{{ media.id }}" aria-label="{{ 'products.product.media.load_media' | t: index: forloop.index }}"{% if media.id == selected_media.id %} aria-current="true"{% endif %}>
+          {{ media.preview_image | image_url: width: 180 | image_tag: loading: 'lazy', widths: '90, 180', sizes: '84px', alt: '' }}
+        </button>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+
+  <div class="gallery__main-wrap">
+    <ul class="gallery__main list-unstyled" role="list" data-gallery-track aria-label="{{ 'products.product.media.gallery' | t }}">
+      {%- if media_count == 0 -%}
+        <li class="gallery__item"><div class="media">{{ 'product-1' | placeholder_svg_tag: 'placeholder-svg' }}</div></li>
+      {%- endif -%}
+      {%- for media in product.media -%}
+        {%- liquid
+          assign is_first = false
+          if media.id == selected_media.id
+            assign is_first = true
+          endif
+          assign loading = 'lazy'
+          if eager and forloop.first
+            assign loading = 'eager'
+          endif
+          assign media_alt = media.alt | default: product.title
+        -%}
+        <li class="gallery__item" data-media-id="{{ media.id }}" data-index="{{ forloop.index0 }}"{% if is_first %} data-selected{% endif %}>
+          {%- case media.media_type -%}
+            {%- when 'image' -%}
+              <div class="media" {% if enable_zoom %}data-zoom-trigger role="button" tabindex="0" aria-label="{{ 'products.product.media.zoom' | t: index: forloop.index }}"{% endif %}>
+                {%- if eager and forloop.first -%}
+                  {{ media | image_url: width: 1800 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '375, 550, 750, 1000, 1250, 1500, 1800', sizes: img_sizes, alt: media_alt }}
+                {%- else -%}
+                  {{ media | image_url: width: 1800 | image_tag: loading: loading, widths: '375, 550, 750, 1000, 1250, 1500, 1800', sizes: img_sizes, alt: media_alt }}
+                {%- endif -%}
+              </div>
+            {%- when 'video', 'external_video' -%}
+              <div class="media media--video" data-deferred-media>
+                <button type="button" class="media__poster" data-media-play aria-label="{{ 'products.product.media.play_video' | t }}">
+                  {{ media.preview_image | image_url: width: 1200 | image_tag: loading: 'lazy', widths: '550, 750, 1000, 1200', sizes: img_sizes, alt: media_alt }}
+                  <span class="media__play">{% render 'icon', name: 'play', size: 24 %}</span>
+                </button>
+                <template>
+                  {%- if media.media_type == 'video' -%}
+                    {{ media | video_tag: autoplay: true, controls: true, playsinline: true, image_size: '1200x' }}
+                  {%- else -%}
+                    {{ media | external_video_url: autoplay: true | external_video_tag }}
+                  {%- endif -%}
+                </template>
+              </div>
+            {%- when 'model' -%}
+              <div class="media media--model" data-deferred-media>
+                <button type="button" class="media__poster" data-media-play aria-label="{{ 'products.product.media.view_3d' | t }}">
+                  {{ media.preview_image | image_url: width: 1200 | image_tag: loading: 'lazy', alt: media_alt }}
+                  <span class="media__play">{% render 'icon', name: 'eye', size: 24 %}</span>
+                </button>
+                <template>{{ media | model_viewer_tag: image_size: '1200x', reveal: 'interaction', toggleable: true }}</template>
+              </div>
+          {%- endcase -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+    {%- if media_count > 1 -%}
+      <div class="gallery__arrows">
+        <button type="button" class="icon-button" data-prev aria-label="{{ 'accessibility.previous' | t }}">{% render 'icon', name: 'chevron-left' %}</button>
+        <button type="button" class="icon-button" data-next aria-label="{{ 'accessibility.next' | t }}">{% render 'icon', name: 'chevron-right' %}</button>
+      </div>
+      <span class="gallery__counter" aria-hidden="true"><span data-current>1</span> / {{ media_count }}</span>
+    {%- endif -%}
+  </div>
+
+  {%- if media_count > 1 -%}
+    <div class="gallery__dots" aria-hidden="true">
+      {%- for media in product.media -%}
+        <button type="button" data-dot="{{ forloop.index0 }}" tabindex="-1"{% if forloop.first %} aria-current="true"{% endif %}><span></span></button>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+</product-gallery>

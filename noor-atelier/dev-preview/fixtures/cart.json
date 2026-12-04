@@ -1,0 +1,20 @@
+{
+ "sections": {
+  "main": {
+   "type": "main-cart",
+   "settings": {}
+  },
+  "recommendations": {
+   "type": "featured-collection",
+   "settings": {
+    "heading": "You may also like",
+    "layout": "carousel",
+    "collection": "new-arrivals"
+   }
+  }
+ },
+ "order": [
+  "main",
+  "recommendations"
+ ]
+}
