@@ -1,0 +1,59 @@
+{%- comment -%}
+  Price display.
+  Params: product (required), variant (optional, defaults to selected/first available),
+          class (optional), show_badge (bool), use_variant (bool – show exact variant price, no "From")
+{%- endcomment -%}
+{%- liquid
+  if use_variant
+    assign target = variant | default: product.selected_or_first_available_variant
+  else
+    assign target = product
+  endif
+  if use_variant
+    assign price = target.price
+    assign compare_at = target.compare_at_price
+    assign varies = false
+  else
+    assign price = product.price_min
+    assign compare_at = product.compare_at_price_min
+    assign varies = product.price_varies
+  endif
+  assign on_sale = false
+  if compare_at > price
+    assign on_sale = true
+  endif
+  assign unit_variant = product.selected_or_first_available_variant
+  if use_variant
+    assign unit_variant = target
+  endif
+-%}
+<div class="price{% if on_sale %} price--on-sale{% endif %}{% if class %} {{ class }}{% endif %}" data-price>
+  {%- if on_sale -%}
+    <span class="visually-hidden">{{ 'products.product.price.sale_price' | t }}</span>
+  {%- else -%}
+    <span class="visually-hidden">{{ 'products.product.price.regular_price' | t }}</span>
+  {%- endif -%}
+  <span class="price__current">
+    {%- if varies -%}
+      {%- assign money_price = price | money -%}
+      {{ 'products.product.price.from_price' | t: price: money_price }}
+    {%- else -%}
+      {{ price | money }}
+    {%- endif -%}
+  </span>
+  {%- if on_sale -%}
+    <span class="visually-hidden">{{ 'products.product.price.regular_price' | t }}</span>
+    <s class="price__compare">{{ compare_at | money }}</s>
+    {%- if show_badge -%}
+      {%- assign pct = compare_at | minus: price | times: 100.0 | divided_by: compare_at | round -%}
+      <span class="price__badge">{{ 'products.product.save_percent' | t: percent: pct }}</span>
+    {%- endif -%}
+  {%- endif -%}
+  {%- if unit_variant.unit_price_measurement -%}
+    <span class="price__unit">
+      {{- unit_variant.unit_price | money -}}/
+      {%- if unit_variant.unit_price_measurement.reference_value != 1 -%}{{ unit_variant.unit_price_measurement.reference_value }}{%- endif -%}
+      {{- unit_variant.unit_price_measurement.reference_unit -}}
+    </span>
+  {%- endif -%}
+</div>

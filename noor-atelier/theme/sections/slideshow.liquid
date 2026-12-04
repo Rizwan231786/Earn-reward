@@ -1,0 +1,249 @@
+{%- liquid
+  assign s = section.settings
+  assign slide_count = section.blocks.size
+  assign is_above_fold = false
+  if section.index <= 2
+    assign is_above_fold = true
+  endif
+-%}
+<div
+  {% render 'section-attrs', section: section, class: 'slideshow-section', reveal: false %}
+>
+  <slide-show
+    class="slideshow{% if s.height == 'adapt' %} slideshow--adapt{% endif %}{% if s.full_width == false %} page-width{% endif %}"
+    style="--h-d: {{ s.height_desktop }}vh; --h-m: {{ s.height_mobile }}vh;{% if s.height == 'adapt' %}{% assign first = section.blocks.first.settings %}{% if first.image != blank %} --ratio-d: {{ first.image.aspect_ratio }};{% endif %}{% if first.image_mobile != blank %} --ratio-m: {{ first.image_mobile.aspect_ratio }};{% elsif first.image != blank %} --ratio-m: {{ first.image.aspect_ratio }};{% endif %}{% endif %}"
+    data-autoplay="{{ s.autoplay }}"
+    data-speed="{{ s.speed | times: 1000 }}"
+    role="region"
+    aria-roledescription="{{ 'sections.slideshow.carousel' | t }}"
+    aria-label="{{ s.accessibility_label | escape }}"
+  >
+    <div class="slideshow__track" data-track aria-live="{% if s.autoplay %}off{% else %}polite{% endif %}">
+      {%- for block in section.blocks -%}
+        {%- liquid
+          assign b = block.settings
+          case b.position_desktop
+            when 'top-left'
+              assign v_d = 'flex-start'
+              assign h_d = 'flex-start'
+            when 'top-center'
+              assign v_d = 'flex-start'
+              assign h_d = 'center'
+            when 'top-right'
+              assign v_d = 'flex-start'
+              assign h_d = 'flex-end'
+            when 'middle-left'
+              assign v_d = 'center'
+              assign h_d = 'flex-start'
+            when 'middle-center'
+              assign v_d = 'center'
+              assign h_d = 'center'
+            when 'middle-right'
+              assign v_d = 'center'
+              assign h_d = 'flex-end'
+            when 'bottom-left'
+              assign v_d = 'flex-end'
+              assign h_d = 'flex-start'
+            when 'bottom-right'
+              assign v_d = 'flex-end'
+              assign h_d = 'flex-end'
+            else
+              assign v_d = 'flex-end'
+              assign h_d = 'center'
+          endcase
+          case b.position_mobile
+            when 'top'
+              assign v_m = 'flex-start'
+            when 'middle'
+              assign v_m = 'center'
+            else
+              assign v_m = 'flex-end'
+          endcase
+          case b.align_mobile
+            when 'left'
+              assign h_m = 'flex-start'
+            when 'right'
+              assign h_m = 'flex-end'
+            else
+              assign h_m = 'center'
+          endcase
+          assign eager = false
+          if forloop.first and is_above_fold
+            assign eager = true
+          endif
+          assign mobile_img = b.image_mobile | default: b.image
+        -%}
+        <div
+          class="slideshow__slide"
+          id="Slide-{{ section.id }}-{{ forloop.index }}"
+          role="group"
+          aria-roledescription="{{ 'sections.slideshow.slide' | t }}"
+          aria-label="{{ forloop.index }} / {{ slide_count }}"
+          style="--overlay: {{ b.overlay | divided_by: 100.0 }}; --slide-text: {{ b.text_color }}; --v-d: {{ v_d }}; --h-d-align: {{ h_d }}; --ta-d: {{ b.align_desktop }}; --v-m: {{ v_m }}; --h-m-align: {{ h_m }}; --ta-m: {{ b.align_mobile }}; --slide-h-d: {{ b.heading_size_desktop | divided_by: 10.0 }}rem; --slide-h-m: {{ b.heading_size_mobile | divided_by: 10.0 }}rem;"
+          data-slide="{{ forloop.index0 }}"
+          {{ block.shopify_attributes }}
+        >
+          <div class="slideshow__media">
+            {%- if b.video != blank -%}
+              {{ b.video | video_tag: autoplay: true, loop: true, muted: true, playsinline: true, controls: false, image_size: '1920x', class: 'slideshow__video' }}
+            {%- elsif b.image != blank -%}
+              {%- liquid
+                assign fp_d = b.image.presentation.focal_point | default: 'center'
+                assign alt_text = b.image.alt | default: b.heading
+                assign style_d = 'object-position: ' | append: fp_d
+              -%}
+              <picture>
+                {%- if b.image_mobile != blank -%}
+                  <source media="(max-width: 749px)" srcset="{{ mobile_img | image_url: width: 500 }} 500w, {{ mobile_img | image_url: width: 750 }} 750w, {{ mobile_img | image_url: width: 1100 }} 1100w" sizes="100vw" width="{{ mobile_img.width }}" height="{{ mobile_img.height }}">
+                {%- endif -%}
+                {%- if eager -%}
+                  {{ b.image | image_url: width: 3000 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '750, 1100, 1500, 1800, 2200, 2600, 3000', sizes: '100vw', alt: alt_text, style: style_d }}
+                {%- else -%}
+                  {{ b.image | image_url: width: 3000 | image_tag: loading: 'lazy', widths: '750, 1100, 1500, 1800, 2200, 2600, 3000', sizes: '100vw', alt: alt_text, style: style_d }}
+                {%- endif -%}
+              </picture>
+            {%- else -%}
+              {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder-svg' }}
+            {%- endif -%}
+          </div>
+          {%- if b.link != blank and b.button_label == blank -%}
+            <a href="{{ b.link }}" class="slideshow__link-cover" aria-label="{{ b.heading | default: b.subheading | escape }}"></a>
+          {%- endif -%}
+          <div class="slideshow__content page-width">
+            <div class="slideshow__box">
+              {%- if b.subheading != blank -%}<p class="slideshow__sub">{{ b.subheading | escape }}</p>{%- endif -%}
+              {%- if b.heading != blank -%}
+                {%- if forloop.first and section.index == 1 -%}
+                  <h2 class="slideshow__heading">{{ b.heading | escape }}</h2>
+                {%- else -%}
+                  <p class="slideshow__heading h0">{{ b.heading | escape }}</p>
+                {%- endif -%}
+              {%- endif -%}
+              {%- if b.button_label != blank or b.button_label_2 != blank -%}
+                <div class="slideshow__buttons">
+                  {%- if b.button_label != blank -%}
+                    <a href="{{ b.link | default: '#' }}" class="button {{ b.button_style }}">{{ b.button_label | escape }}</a>
+                  {%- endif -%}
+                  {%- if b.button_label_2 != blank -%}
+                    <a href="{{ b.link_2 | default: '#' }}" class="button {{ b.button_style }}">{{ b.button_label_2 | escape }}</a>
+                  {%- endif -%}
+                </div>
+              {%- endif -%}
+            </div>
+          </div>
+        </div>
+      {%- endfor -%}
+    </div>
+
+    {%- if slide_count > 1 -%}
+      {%- if s.show_arrows -%}
+        <button type="button" class="slideshow__arrow slideshow__arrow--prev" data-prev aria-label="{{ 'sections.slideshow.previous_slide' | t }}" style="color: {{ s.controls_color }};">{% render 'icon', name: 'chevron-left', size: 28 %}</button>
+        <button type="button" class="slideshow__arrow slideshow__arrow--next" data-next aria-label="{{ 'sections.slideshow.next_slide' | t }}" style="color: {{ s.controls_color }};">{% render 'icon', name: 'chevron-right', size: 28 %}</button>
+      {%- endif -%}
+      <div class="slideshow__controls" style="color: {{ s.controls_color }};">
+        {%- if s.show_dots -%}
+          <div class="slideshow__dots">
+            {%- for block in section.blocks -%}
+              <button type="button" class="slideshow__dot" data-dot="{{ forloop.index0 }}" aria-label="{{ 'sections.slideshow.load_slide' | t: index: forloop.index, count: slide_count }}" aria-controls="Slide-{{ section.id }}-{{ forloop.index }}"{% if forloop.first %} aria-current="true"{% endif %}><span></span></button>
+            {%- endfor -%}
+          </div>
+        {%- endif -%}
+        {%- if s.autoplay -%}
+          <button type="button" class="slideshow__pause" data-pause aria-label="{{ 'sections.slideshow.pause' | t }}" data-label-pause="{{ 'sections.slideshow.pause' | t }}" data-label-play="{{ 'sections.slideshow.play' | t }}">
+            <span data-icon-pause>{% render 'icon', name: 'pause', size: 14 %}</span>
+            <span data-icon-play hidden>{% render 'icon', name: 'play', size: 14 %}</span>
+          </button>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+  </slide-show>
+</div>
+
+{% schema %}
+{
+  "name": "Hero slideshow",
+  "tag": "section",
+  "class": "section-slideshow",
+  "max_blocks": 8,
+  "settings": [
+    { "type": "checkbox", "id": "full_width", "label": "Full width", "default": true },
+    {
+      "type": "select", "id": "height", "label": "Height", "default": "fixed",
+      "options": [ { "value": "adapt", "label": "Adapt to first image" }, { "value": "fixed", "label": "Fixed (viewport height)" } ]
+    },
+    { "type": "range", "id": "height_desktop", "label": "Height (desktop)", "min": 40, "max": 100, "step": 5, "unit": "vh", "default": 85 },
+    { "type": "range", "id": "height_mobile", "label": "Height (mobile)", "min": 40, "max": 100, "step": 5, "unit": "vh", "default": 75 },
+    { "type": "checkbox", "id": "autoplay", "label": "Auto-rotate slides", "default": true },
+    { "type": "range", "id": "speed", "label": "Change slides every", "min": 3, "max": 10, "step": 1, "unit": "s", "default": 6 },
+    { "type": "checkbox", "id": "show_arrows", "label": "Show arrows", "default": true },
+    { "type": "checkbox", "id": "show_dots", "label": "Show pagination dots", "default": true },
+    { "type": "color", "id": "controls_color", "label": "Controls color", "default": "#FFFFFF" },
+    { "type": "text", "id": "accessibility_label", "label": "Slideshow description", "default": "Featured collections", "info": "Read by screen readers." },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 0 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 0 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "slide",
+      "name": "Slide",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Desktop image", "info": "2880 x 1400px recommended. Set a focal point in the image editor." },
+        { "type": "image_picker", "id": "image_mobile", "label": "Mobile image", "info": "1100 x 1650px portrait recommended." },
+        { "type": "video", "id": "video", "label": "Video", "info": "Shopify-hosted video. Plays muted and looped instead of the images." },
+        { "type": "range", "id": "overlay", "label": "Overlay opacity", "min": 0, "max": 80, "step": 5, "unit": "%", "default": 15 },
+        { "type": "header", "content": "Content" },
+        { "type": "text", "id": "subheading", "label": "Subheading", "default": "New collection" },
+        { "type": "text", "id": "heading", "label": "Heading", "default": "The Festive Edit" },
+        { "type": "range", "id": "heading_size_desktop", "label": "Heading size (desktop)", "min": 24, "max": 96, "step": 2, "unit": "px", "default": 56 },
+        { "type": "range", "id": "heading_size_mobile", "label": "Heading size (mobile)", "min": 20, "max": 56, "step": 2, "unit": "px", "default": 32 },
+        { "type": "color", "id": "text_color", "label": "Text color", "default": "#FFFFFF" },
+        { "type": "text", "id": "button_label", "label": "Button label", "default": "Shop now" },
+        { "type": "url", "id": "link", "label": "Button link", "info": "Without a button label, the whole slide links here." },
+        { "type": "text", "id": "button_label_2", "label": "Second button label" },
+        { "type": "url", "id": "link_2", "label": "Second button link" },
+        {
+          "type": "select", "id": "button_style", "label": "Button style", "default": "button--light",
+          "options": [ { "value": "button--light", "label": "Solid light" }, { "value": "button--outline-light", "label": "Outline light" }, { "value": "", "label": "Solid dark" }, { "value": "button--secondary", "label": "Outline dark" } ]
+        },
+        { "type": "header", "content": "Layout" },
+        {
+          "type": "select", "id": "position_desktop", "label": "Content position (desktop)", "default": "bottom-center",
+          "options": [
+            { "value": "top-left", "label": "Top left" }, { "value": "top-center", "label": "Top center" }, { "value": "top-right", "label": "Top right" },
+            { "value": "middle-left", "label": "Middle left" }, { "value": "middle-center", "label": "Middle center" }, { "value": "middle-right", "label": "Middle right" },
+            { "value": "bottom-left", "label": "Bottom left" }, { "value": "bottom-center", "label": "Bottom center" }, { "value": "bottom-right", "label": "Bottom right" }
+          ]
+        },
+        {
+          "type": "select", "id": "align_desktop", "label": "Text alignment (desktop)", "default": "center",
+          "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }, { "value": "right", "label": "Right" } ]
+        },
+        {
+          "type": "select", "id": "position_mobile", "label": "Content position (mobile)", "default": "bottom",
+          "options": [ { "value": "top", "label": "Top" }, { "value": "middle", "label": "Middle" }, { "value": "bottom", "label": "Bottom" } ]
+        },
+        {
+          "type": "select", "id": "align_mobile", "label": "Text alignment (mobile)", "default": "center",
+          "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }, { "value": "right", "label": "Right" } ]
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hero slideshow",
+      "blocks": [
+        { "type": "slide", "settings": { "subheading": "New collection", "heading": "The Festive Edit" } },
+        { "type": "slide", "settings": { "subheading": "Luxury pret", "heading": "Crafted for Every Occasion" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

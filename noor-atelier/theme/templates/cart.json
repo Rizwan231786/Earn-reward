@@ -1,0 +1,19 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-cart",
+      "settings": {}
+    },
+    "recommendations": {
+      "type": "featured-collection",
+      "settings": {
+        "heading": "You may also like",
+        "layout": "carousel"
+      }
+    }
+  },
+  "order": [
+    "main",
+    "recommendations"
+  ]
+}

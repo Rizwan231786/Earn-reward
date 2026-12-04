@@ -1,0 +1,22 @@
+{%- comment -%}
+  Quick view / quick add content. Fetched with /products/<handle>?section_id=quick-view
+  and injected into the <quick-view-modal> in layout/theme.liquid.
+{%- endcomment -%}
+{%- if product -%}
+  {%- assign qv_id = 'qv-' | append: product.id -%}
+  <product-info class="product" data-section="{{ qv_id }}" data-url="{{ product.url }}" data-handle="{{ product.handle }}" data-update-url="false">
+    <div class="product__media">
+      {% render 'product-gallery', product: product, section_id: qv_id, layout: 'thumbs-bottom', ratio: '2 / 3', enable_zoom: false, eager: true, sizes: '(min-width: 750px) 50vw, 100vw' %}
+    </div>
+    <div class="product__info">
+      {%- if settings.card_show_vendor -%}<p class="product__vendor">{{ product.vendor | escape }}</p>{%- endif -%}
+      <h2 class="product__title">{{ product.title | escape }}</h2>
+      <div data-price-wrapper data-show-badge="true">
+        {% render 'price', product: product, use_variant: true, class: 'price--large', show_badge: true %}
+      </div>
+      {% render 'product-variant-picker', product: product, section_id: qv_id, picker_type: 'buttons' %}
+      {% render 'product-buy-buttons', product: product, section_id: qv_id, show_quantity: true, show_dynamic_checkout: false %}
+      <a href="{{ product.url }}" class="link-button">{{ 'products.product.view_full_details' | t }}</a>
+    </div>
+  </product-info>
+{%- endif -%}

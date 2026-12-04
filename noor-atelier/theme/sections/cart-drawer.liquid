@@ -1,0 +1,67 @@
+{%- comment -%}
+  AJAX cart drawer. Rendered once from layout/theme.liquid and re-rendered
+  through the Section Rendering API (?sections=cart-drawer) after each cart change.
+{%- endcomment -%}
+<cart-drawer id="CartDrawer" class="drawer drawer--right" aria-hidden="true">
+  <div class="drawer__overlay" data-close></div>
+  <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="CartDrawer-Title" tabindex="-1">
+    <div class="drawer__header">
+      <h2 class="drawer__title" id="CartDrawer-Title">{{ 'cart.general.title' | t }} <span data-cart-drawer-count data-count="{{ cart.item_count }}">({{ cart.item_count }})</span></h2>
+      <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+    </div>
+    <div class="cart-drawer__inner" data-cart-drawer-inner style="display: contents;">
+      <div class="drawer__body">
+        {%- if cart.item_count == 0 -%}
+          <div class="cart-drawer__empty">
+            <p class="h3">{{ 'cart.general.empty' | t }}</p>
+            {%- if settings.cart_empty_collection != blank -%}
+              <a href="{{ settings.cart_empty_collection.url }}" class="button">{{ 'cart.general.continue_shopping' | t }}</a>
+            {%- else -%}
+              <a href="{{ routes.all_products_collection_url }}" class="button">{{ 'cart.general.continue_shopping' | t }}</a>
+            {%- endif -%}
+            {%- if shop.customer_accounts_enabled and customer == null -%}
+              <p class="caption">{{ 'cart.general.login_prompt_html' | t: link: routes.account_login_url }}</p>
+            {%- endif -%}
+          </div>
+        {%- else -%}
+          <ul class="cart-items list-unstyled" role="list" aria-label="{{ 'cart.general.title' | t }}">
+            {%- for item in cart.items -%}
+              {% render 'cart-line', item: item, index: forloop.index %}
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+      </div>
+
+      {%- if cart.item_count > 0 -%}
+        <div class="drawer__footer">
+          <form action="{{ routes.cart_url }}" method="post" class="cart-summary" id="CartDrawer-Form" novalidate>
+            {%- if settings.cart_show_note -%}
+              <details class="cart-note">
+                <summary>{{ 'cart.general.note' | t }}</summary>
+                <label for="CartDrawer-Note" class="visually-hidden">{{ 'cart.general.note' | t }}</label>
+                <textarea id="CartDrawer-Note" class="field__input" name="note" data-cart-note>{{ cart.note }}</textarea>
+              </details>
+            {%- endif -%}
+            {%- if cart.cart_level_discount_applications.size > 0 -%}
+              <ul class="cart-summary__discounts list-unstyled" role="list">
+                {%- for discount in cart.cart_level_discount_applications -%}
+                  <li class="cart-summary__row"><span>{{ discount.title | escape }}</span><span>-{{ discount.total_allocated_amount | money }}</span></li>
+                {%- endfor -%}
+              </ul>
+            {%- endif -%}
+            <div class="cart-summary__row">
+              <span class="cart-summary__subtotal">{{ 'cart.general.subtotal' | t }}</span>
+              <span class="cart-summary__total">{{ cart.total_price | money_with_currency }}</span>
+            </div>
+            {%- if settings.cart_info_text != blank -%}<div class="cart-summary__info rte">{{ settings.cart_info_text }}</div>{%- endif -%}
+            {%- if settings.cod_notice_enabled and settings.cod_notice_text != blank -%}
+              <p class="cod-notice">{% render 'icon', name: 'cash', size: 18 %}{{ settings.cod_notice_text | escape }}</p>
+            {%- endif -%}
+            <button type="submit" name="checkout" class="button button--full"{% if cart.empty? %} disabled{% endif %}>{{ 'cart.general.checkout' | t }}</button>
+            <a href="{{ routes.cart_url }}" class="button button--secondary button--full">{{ 'cart.general.view_cart' | t }}</a>
+          </form>
+        </div>
+      {%- endif -%}
+    </div>
+  </div>
+</cart-drawer>

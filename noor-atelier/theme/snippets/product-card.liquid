@@ -1,0 +1,180 @@
+{%- comment -%}
+  Reusable product card. All data comes from the Shopify product object.
+  Params:
+    product          – product object (blank renders an editor-only placeholder)
+    sizes            – sizes attribute for responsive images
+    lazy             – boolean, lazy-load images (default true)
+    show_quick_add   – boolean override (defaults to theme setting)
+    placeholder_index– number used for placeholder art
+{%- endcomment -%}
+{%- liquid
+  assign img_sizes = sizes | default: '(min-width: 990px) 25vw, 50vw'
+  assign quick_add = settings.card_show_quick_add
+  if show_quick_add == false
+    assign quick_add = false
+  endif
+  assign loading = 'lazy'
+  if lazy == false
+    assign loading = 'eager'
+  endif
+-%}
+{%- if product == blank or product.id == blank -%}
+  {%- if request.design_mode -%}
+    {%- assign ph = placeholder_index | default: 1 | modulo: 6 | plus: 1 -%}
+    <div class="card card--placeholder">
+      <div class="card__media">{{ 'product-' | append: ph | placeholder_svg_tag: 'placeholder-svg' }}</div>
+      <div class="card__info">
+        <h3 class="card__title">{{ 'products.product.placeholder_title' | t }}</h3>
+        <p class="caption">{{ 'products.product.placeholder_hint' | t }}</p>
+      </div>
+    </div>
+  {%- endif -%}
+{%- else -%}
+  {%- liquid
+    assign first_image = product.featured_media.preview_image
+    assign second_image = nil
+    if settings.card_show_secondary and product.media.size > 1
+      assign second_image = product.media[1].preview_image
+    endif
+    assign variant = product.selected_or_first_available_variant
+    assign on_sale = false
+    if product.compare_at_price > product.price
+      assign on_sale = true
+    endif
+
+    assign is_new = false
+    if settings.badge_show_new
+      assign tag_new = settings.badge_new_tag | downcase | strip
+      for tag in product.tags
+        assign t_down = tag | downcase
+        if t_down == tag_new and tag_new != blank
+          assign is_new = true
+        endif
+      endfor
+      if product.published_at
+        assign new_seconds = settings.badge_new_days | times: 86400
+        assign published = product.published_at | date: '%s' | plus: 0
+        assign now_s = 'now' | date: '%s' | plus: 0
+        assign age = now_s | minus: published
+        if age < new_seconds
+          assign is_new = true
+        endif
+      endif
+    endif
+
+    assign swatch_names = settings.card_swatch_option_names | downcase | split: ','
+    assign color_option = nil
+    for option in product.options_with_values
+      assign oname = option.name | downcase | strip
+      for sname in swatch_names
+        assign sclean = sname | strip
+        if sclean == oname
+          assign color_option = option
+        endif
+      endfor
+    endfor
+
+    assign single_variant = product.has_only_default_variant
+    assign card_ratio_style = ''
+    if settings.card_image_ratio == 'natural' and first_image
+      assign card_ratio_style = '--natural-ratio: ' | append: first_image.aspect_ratio
+    endif
+  -%}
+  <div class="card" data-product-card>
+    <div class="card__media{% if settings.card_image_ratio == 'natural' %} card__media--natural{% endif %}{% if second_image %} card__media--has-secondary{% endif %}"{% if card_ratio_style != '' %} style="{{ card_ratio_style }}"{% endif %}>
+      {%- if first_image -%}
+        {%- assign card_alt = first_image.alt | default: product.title -%}
+        {{ first_image | image_url: width: 900 | image_tag: class: 'card__image--primary', loading: loading, widths: '240, 360, 480, 600, 720, 900', sizes: img_sizes, alt: card_alt }}
+        {%- if second_image -%}
+          {{ second_image | image_url: width: 900 | image_tag: class: 'card__image--secondary', loading: 'lazy', widths: '240, 360, 480, 600, 720, 900', sizes: img_sizes, alt: '' }}
+        {%- endif -%}
+      {%- else -%}
+        {{ 'product-1' | placeholder_svg_tag: 'placeholder-svg' }}
+      {%- endif -%}
+
+      <div class="card__badges">
+        {%- if product.available == false and settings.badge_show_soldout -%}
+          <span class="badge badge--soldout">{{ 'products.product.sold_out' | t }}</span>
+        {%- elsif on_sale and settings.badge_show_sale -%}
+          {%- if settings.badge_sale_style == 'percent' -%}
+            {%- assign pct = product.compare_at_price | minus: product.price | times: 100.0 | divided_by: product.compare_at_price | round -%}
+            <span class="badge badge--sale">-{{ pct }}%</span>
+          {%- else -%}
+            <span class="badge badge--sale">{{ 'products.product.on_sale' | t }}</span>
+          {%- endif -%}
+        {%- endif -%}
+        {%- if is_new and product.available -%}
+          <span class="badge badge--new">{{ 'products.product.new' | t }}</span>
+        {%- endif -%}
+      </div>
+
+      {%- if quick_add and product.available -%}
+        <div class="card__actions">
+          {%- if single_variant -%}
+            <product-form class="card__action-form" data-section-id="card">
+              {%- form 'product', product, class: 'card__quick-form', novalidate: 'novalidate' -%}
+                <input type="hidden" name="id" value="{{ variant.id }}">
+                <input type="hidden" name="quantity" value="1">
+                <button type="submit" name="add" class="card__action" aria-label="{{ 'products.product.add_to_cart' | t }}: {{ product.title | escape }}">
+                  {% render 'icon', name: 'cart', size: 16 %}<span class="card__action-text">{{ 'products.product.quick_add' | t }}</span>
+                </button>
+              {%- endform -%}
+            </product-form>
+          {%- else -%}
+            <button type="button" class="card__action" data-quick-view="{{ product.url | within: collection }}" aria-label="{{ 'products.product.choose_options' | t }}: {{ product.title | escape }}" aria-haspopup="dialog">
+              {% render 'icon', name: 'plus', size: 16 %}<span class="card__action-text">{{ 'products.product.quick_add' | t }}</span>
+            </button>
+          {%- endif -%}
+          <button type="button" class="card__action card__action--icon" data-quick-view="{{ product.url | within: collection }}" aria-label="{{ 'products.product.quick_view' | t }}: {{ product.title | escape }}" aria-haspopup="dialog">
+            {% render 'icon', name: 'eye', size: 18 %}
+          </button>
+        </div>
+      {%- endif -%}
+    </div>
+
+    <div class="card__info">
+      {%- if settings.card_show_vendor -%}
+        <span class="card__vendor">{{ product.vendor | escape }}</span>
+      {%- endif -%}
+      <h3 class="card__title">
+        <a href="{{ product.url | within: collection }}" class="card__link">{{ product.title | escape }}</a>
+      </h3>
+      {%- if settings.card_show_rating and product.metafields.reviews.rating.value != blank -%}
+        {%- assign rating = product.metafields.reviews.rating.value -%}
+        <div class="card__rating" aria-label="{{ 'products.product.rating_label' | t: rating: rating.rating, max: rating.scale_max }}">
+          {% render 'icon', name: 'star', size: 12 %}{{ rating.rating | round: 1 }}
+          {%- if product.metafields.reviews.rating_count -%}<span>({{ product.metafields.reviews.rating_count }})</span>{%- endif -%}
+        </div>
+      {%- endif -%}
+      {% render 'price', product: product %}
+      {%- if settings.card_show_swatches and color_option and color_option.values.size > 1 -%}
+        <div class="card__swatches" role="list" aria-label="{{ color_option.name | escape }}">
+          {%- for value in color_option.values limit: 5 -%}
+            {%- liquid
+              assign swatch_style = ''
+              if value.swatch.image
+                assign swatch_url = value.swatch.image | image_url: width: 40
+                assign swatch_style = 'background-image: url(' | append: swatch_url | append: ');'
+              elsif value.swatch.color
+                assign swatch_style = '--swatch: ' | append: value.swatch.color | append: ';'
+              else
+                assign value_handle = value.name | handle
+                assign swatch_style = '--swatch: ' | append: value_handle | append: ';'
+              endif
+              assign swatch_img = ''
+              if value.variant.featured_media
+                assign swatch_img = value.variant.featured_media.preview_image | image_url: width: 600
+              endif
+            -%}
+            <span role="listitem">
+              <button type="button" class="swatch" style="{{ swatch_style }}" title="{{ value.name | escape }}" aria-label="{{ value.name | escape }}" {% if swatch_img != '' %}data-swatch-image="{{ swatch_img }}"{% endif %}></button>
+            </span>
+          {%- endfor -%}
+          {%- if color_option.values.size > 5 -%}
+            <span class="swatch swatch--more" role="listitem">+{{ color_option.values.size | minus: 5 }}</span>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+    </div>
+  </div>
+{%- endif -%}

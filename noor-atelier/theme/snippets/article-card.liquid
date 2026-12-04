@@ -1,0 +1,23 @@
+{%- comment -%} Params: article, show_date, show_author, show_excerpt, ratio {%- endcomment -%}
+<article class="article-card" style="--ratio: {{ ratio | default: '4 / 3' }};">
+  <a href="{{ article.url }}" class="article-card__media media hover-zoom" tabindex="-1" aria-hidden="true">
+    {%- if article.image -%}
+      {{ article.image | image_url: width: 1000 | image_tag: loading: 'lazy', widths: '375, 550, 750, 1000', sizes: '(min-width: 990px) 33vw, (min-width: 750px) 50vw, 100vw', alt: article.title }}
+    {%- else -%}
+      {{ 'image' | placeholder_svg_tag: 'placeholder-svg' }}
+    {%- endif -%}
+  </a>
+  {%- if show_date or show_author -%}
+    <p class="article-card__meta">
+      {%- if show_date -%}{{ article.published_at | time_tag: format: 'date' }}{%- endif -%}
+      {%- if show_date and show_author %} &middot; {% endif -%}
+      {%- if show_author -%}{{ article.author | escape }}{%- endif -%}
+    </p>
+  {%- endif -%}
+  <h3 class="article-card__title"><a href="{{ article.url }}">{{ article.title | escape }}</a></h3>
+  {%- if show_excerpt -%}
+    <p class="article-card__excerpt">
+      {%- if article.excerpt.size > 0 -%}{{ article.excerpt | strip_html | truncatewords: 26 }}{%- else -%}{{ article.content | strip_html | truncatewords: 26 }}{%- endif -%}
+    </p>
+  {%- endif -%}
+</article>

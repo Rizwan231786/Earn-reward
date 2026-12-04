@@ -1,0 +1,151 @@
+{%- liquid
+  assign s = section.settings
+  assign form_id = 'SearchFacets-' | append: section.id
+  assign sort_by = search.sort_by | default: search.default_sort_by
+  assign has_filters = false
+  if search.performed and s.enable_filtering and search.filters.size > 0
+    assign has_filters = true
+  endif
+  assign encoded_terms = search.terms | url_encode
+  assign clear_url = routes.search_url | append: '?q=' | append: encoded_terms | append: '&options%5Bprefix%5D=last'
+  if search.types.size == 1
+    assign clear_url = clear_url | append: '&type=' | append: search.types.first
+  endif
+-%}
+<div {% render 'section-attrs', section: section, class: 'main-search', reveal: false %}>
+  <div class="page-width">
+    <div class="page-header">
+      <h1 class="h1">
+        {%- if search.performed -%}{{ 'general.search.results_for' | t: terms: search.terms }}{%- else -%}{{ 'general.search.title' | t }}{%- endif -%}
+      </h1>
+    </div>
+    <form action="{{ routes.search_url }}" method="get" role="search" class="search-page__form">
+      <div class="search-field">
+        {% render 'icon', name: 'search', size: 20 %}
+        <label for="SearchPageInput" class="visually-hidden">{{ 'general.search.search' | t }}</label>
+        <input id="SearchPageInput" type="search" name="q" value="{{ search.terms | escape }}" placeholder="{{ 'general.search.placeholder' | t }}" autocomplete="off">
+        <input type="hidden" name="options[prefix]" value="last">
+        <button type="submit" class="icon-button" aria-label="{{ 'general.search.submit' | t }}">{% render 'icon', name: 'arrow-right', size: 18 %}</button>
+      </div>
+    </form>
+  </div>
+
+  {%- if search.performed -%}
+    <facet-filters class="page-width" data-section="{{ section.id }}" data-url="{{ routes.search_url }}" data-form="{{ form_id }}" style="--cols-d: {{ s.columns_desktop }}; --cols-t: 3; --cols-m: {{ s.columns_mobile }};">
+      <div class="facets-toolbar">
+        <div class="facets-toolbar__group">
+          {%- if has_filters -%}
+            <button type="button" class="facets-toolbar__button facets-toolbar__filter-toggle" data-filter-open aria-controls="FacetsDrawer-{{ section.id }}" aria-expanded="false">
+              {% render 'icon', name: 'filter', size: 18 %} {{ 'products.facets.filter' | t }}
+            </button>
+          {%- endif -%}
+          <span class="facets-toolbar__count" data-product-count>{{ 'general.search.results_count' | t: count: search.results_count }}</span>
+        </div>
+        {%- if s.enable_sorting -%}
+          <div class="facets-sort">
+            <label for="SortBy-{{ section.id }}">{{ 'products.facets.sort_by' | t }}</label>
+            <div class="select">
+              <select id="SortBy-{{ section.id }}" class="select__select" name="sort_by" form="{{ form_id }}" data-sort>
+                {%- for option in search.sort_options -%}
+                  <option value="{{ option.value | escape }}"{% if option.value == sort_by %} selected{% endif %}>{{ option.name | escape }}</option>
+                {%- endfor -%}
+              </select>
+              {% render 'icon', name: 'chevron-down', size: 14 %}
+            </div>
+          </div>
+        {%- endif -%}
+      </div>
+
+      <div class="collection-layout{% if has_filters and s.filter_layout == 'sidebar' %} collection-layout--sidebar{% endif %}">
+        <div id="FacetsDrawer-{{ section.id }}" class="drawer facets-panel" data-facets-drawer aria-hidden="true"{% unless has_filters %} hidden{% endunless %}>
+          <div class="drawer__overlay" data-close></div>
+          <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="{{ 'products.facets.filter' | t }}" tabindex="-1">
+            <div class="drawer__header">
+              <h2 class="drawer__title">{{ 'products.facets.filter' | t }}</h2>
+              <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+            </div>
+            <div class="drawer__body facets-drawer">
+              <form id="{{ form_id }}" action="{{ routes.search_url }}" method="get" data-facets-form>
+                <input type="hidden" name="q" value="{{ search.terms | escape }}">
+                <input type="hidden" name="options[prefix]" value="last">
+                {%- if search.types.size == 1 -%}<input type="hidden" name="type" value="{{ search.types.first }}">{%- endif -%}
+                <div data-facets-content>
+                  {%- if has_filters -%}{% render 'facets', results: search, form_id: form_id, open_count: 3 %}{%- endif -%}
+                </div>
+              </form>
+            </div>
+            <div class="drawer__footer facets-drawer__footer">
+              <a href="{{ clear_url }}" class="button button--secondary" data-facet-link>{{ 'products.facets.clear_all' | t }}</a>
+              <button type="button" class="button" data-close>{{ 'products.facets.show_results' | t }}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="product-grid-container" data-results>
+          {%- paginate search.results by s.per_page -%}
+            {% render 'active-facets', results: search, clear_url: clear_url %}
+            {%- if search.results_count == 0 -%}
+              <div class="collection-empty">
+                <p class="h3">{{ 'general.search.no_results_html' | t: terms: search.terms }}</p>
+                <p class="subtitle">{{ 'general.search.no_results_hint' | t }}</p>
+                <a href="{{ routes.all_products_collection_url }}" class="button">{{ 'cart.general.continue_shopping' | t }}</a>
+              </div>
+            {%- else -%}
+              <ul class="grid list-unstyled" role="list" data-product-grid>
+                {%- for item in search.results -%}
+                  <li>
+                    {%- case item.object_type -%}
+                      {%- when 'product' -%}
+                        {% render 'product-card', product: item, sizes: '(min-width: 990px) 25vw, 50vw' %}
+                      {%- when 'article' -%}
+                        <a href="{{ item.url }}" class="search-result-card">
+                          <span class="media media--ratio" style="--ratio: var(--card-ratio);">
+                            {%- if item.image -%}{{ item.image | image_url: width: 600 | image_tag: loading: 'lazy', widths: '300, 450, 600', sizes: '(min-width: 990px) 25vw, 50vw' }}{%- else -%}{{ 'image' | placeholder_svg_tag: 'placeholder-svg' }}{%- endif -%}
+                          </span>
+                          <span class="search-result-card__type">{{ 'general.search.article' | t }}</span>
+                          <span class="card__title">{{ item.title | escape }}</span>
+                        </a>
+                      {%- when 'page' -%}
+                        <a href="{{ item.url }}" class="search-result-card" style="padding: 2rem; border: var(--border-width) solid var(--color-border); height: 100%;">
+                          <span class="search-result-card__type">{{ 'general.search.page' | t }}</span>
+                          <span class="card__title">{{ item.title | escape }}</span>
+                          <span class="caption">{{ item.content | strip_html | truncatewords: 20 }}</span>
+                        </a>
+                    {%- endcase -%}
+                  </li>
+                {%- endfor -%}
+              </ul>
+              {% render 'pagination', paginate: paginate, mode: s.pagination_type %}
+            {%- endif -%}
+          {%- endpaginate -%}
+        </div>
+      </div>
+    </facet-filters>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Search results",
+  "tag": "section",
+  "class": "section-main-search",
+  "settings": [
+    { "type": "range", "id": "per_page", "label": "Results per page", "min": 8, "max": 48, "step": 4, "default": 24 },
+    { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 5, "step": 1, "default": 4 },
+    { "type": "range", "id": "columns_mobile", "label": "Columns (mobile)", "min": 1, "max": 2, "step": 1, "default": 2 },
+    { "type": "checkbox", "id": "enable_filtering", "label": "Enable filtering", "default": true },
+    { "type": "select", "id": "filter_layout", "label": "Desktop filter layout", "default": "drawer", "options": [ { "value": "sidebar", "label": "Sidebar" }, { "value": "drawer", "label": "Drawer" } ] },
+    { "type": "checkbox", "id": "enable_sorting", "label": "Enable sorting", "default": true },
+    { "type": "select", "id": "pagination_type", "label": "Pagination", "default": "pages", "options": [ { "value": "pages", "label": "Page numbers" }, { "value": "load_more", "label": "Load more button" } ] },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ]
+}
+{% endschema %}

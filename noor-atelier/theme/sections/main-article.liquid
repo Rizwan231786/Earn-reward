@@ -1,0 +1,100 @@
+{%- assign s = section.settings -%}
+<div {% render 'section-attrs', section: section, class: 'main-article' %}>
+  <article class="page-width">
+    <div class="article">
+      <header class="article__header">
+        {%- if s.show_date or s.show_author -%}
+          <p class="article-card__meta">
+            {%- if s.show_date -%}{{ article.published_at | time_tag: format: 'date' }}{%- endif -%}
+            {%- if s.show_date and s.show_author %} &middot; {% endif -%}
+            {%- if s.show_author -%}{{ article.author | escape }}{%- endif -%}
+          </p>
+        {%- endif -%}
+        <h1 class="h1">{{ article.title | escape }}</h1>
+      </header>
+      {%- if article.image and s.show_image -%}
+        <div class="article__hero media">
+          {{ article.image | image_url: width: 2000 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '750, 1100, 1500, 2000', sizes: '(min-width: 990px) 780px, 100vw', alt: article.title }}
+        </div>
+      {%- endif -%}
+      <div class="rte">{{ article.content }}</div>
+
+      <footer class="article__footer">
+        {%- if article.tags.size > 0 -%}
+          <div class="product__tags">
+            {%- for tag in article.tags -%}<a href="{{ blog.url }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a>{%- endfor -%}
+          </div>
+        {%- endif -%}
+        {%- assign share_url = request.origin | append: article.url | url_encode -%}
+        <div class="product__share">
+          <span>{{ 'general.social.share' | t }}</span>
+          <a href="https://www.facebook.com/sharer/sharer.php?u={{ share_url }}" target="_blank" rel="noopener">Facebook</a>
+          <a href="https://wa.me/?text={{ article.title | url_encode }}%20{{ share_url }}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <a href="{{ blog.url }}" class="link-button">{% render 'icon', name: 'chevron-left', size: 14 %} {{ 'blogs.article.back_to_blog' | t: title: blog.title }}</a>
+
+        {%- if blog.comments_enabled? -%}
+          <section aria-labelledby="Comments-heading">
+            <h2 class="h3" id="Comments-heading">{{ 'blogs.article.comments' | t: count: article.comments_count }}</h2>
+            {%- paginate article.comments by 20 -%}
+              {%- for comment in article.comments -%}
+                <div class="comment">
+                  <div class="rte">{{ comment.content }}</div>
+                  <p class="comment__meta">{{ comment.author | escape }} &middot; {{ comment.created_at | time_tag: format: 'date' }}</p>
+                </div>
+              {%- endfor -%}
+              {% render 'pagination', paginate: paginate, mode: 'pages' %}
+            {%- endpaginate -%}
+            {%- form 'new_comment', article, class: 'form-grid form-grid--2' -%}
+              <h3 class="h4 field--full" style="margin-block-start: 2.4rem;">{{ 'blogs.article.leave_comment' | t }}</h3>
+              {%- if form.posted_successfully? -%}
+                <p class="form-message form-message--success field--full" role="status">
+                  {%- if blog.moderated? -%}{{ 'blogs.article.success_moderated' | t }}{%- else -%}{{ 'blogs.article.success' | t }}{%- endif -%}
+                </p>
+              {%- elsif form.errors -%}
+                <div class="form-message form-message--error field--full" role="alert">{{ form.errors | default_errors }}</div>
+              {%- endif -%}
+              <div class="field">
+                <label class="field__label" for="CommentForm-author">{{ 'blogs.article.name' | t }} *</label>
+                <input class="field__input" type="text" name="comment[author]" id="CommentForm-author" value="{{ form.author }}" required autocomplete="name">
+              </div>
+              <div class="field">
+                <label class="field__label" for="CommentForm-email">{{ 'blogs.article.email' | t }} *</label>
+                <input class="field__input" type="email" name="comment[email]" id="CommentForm-email" value="{{ form.email }}" required autocomplete="email" spellcheck="false" autocapitalize="off">
+              </div>
+              <div class="field field--full">
+                <label class="field__label" for="CommentForm-body">{{ 'blogs.article.message' | t }} *</label>
+                <textarea class="field__input" name="comment[body]" id="CommentForm-body" required>{{ form.body }}</textarea>
+              </div>
+              {%- if blog.moderated? -%}<p class="caption field--full">{{ 'blogs.article.moderated' | t }}</p>{%- endif -%}
+              <div class="field--full"><button type="submit" class="button">{{ 'blogs.article.post' | t }}</button></div>
+            {%- endform -%}
+          </section>
+        {%- endif -%}
+      </footer>
+    </div>
+  </article>
+  <script type="application/ld+json">{{ article | structured_data }}</script>
+</div>
+
+{% schema %}
+{
+  "name": "Blog post",
+  "tag": "section",
+  "class": "section-main-article",
+  "settings": [
+    { "type": "checkbox", "id": "show_image", "label": "Show featured image", "default": true },
+    { "type": "checkbox", "id": "show_date", "label": "Show date", "default": true },
+    { "type": "checkbox", "id": "show_author", "label": "Show author", "default": false },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 48 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 32 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ]
+}
+{% endschema %}

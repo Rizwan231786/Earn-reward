@@ -1,0 +1,41 @@
+{%- assign s = section.settings -%}
+<div {% render 'section-attrs', section: section, class: 'main-page' %}>
+  <div class="page-width{% if s.narrow %} page-width--narrow{% endif %}">
+    {%- if s.show_policy_nav and shop.policies.size > 0 -%}
+      <nav class="policy-nav" aria-label="{{ 'general.policies' | t }}">
+        {%- for policy in shop.policies -%}
+          {%- if policy != blank -%}<a href="{{ policy.url }}">{{ policy.title | escape }}</a>{%- endif -%}
+        {%- endfor -%}
+      </nav>
+    {%- endif -%}
+    {%- if s.show_title -%}
+      <div class="page-header">
+        <h1 class="h1">{{ page.title | escape }}</h1>
+      </div>
+    {%- endif -%}
+    <div class="rte">{{ page.content }}</div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Page content",
+  "tag": "section",
+  "class": "section-main-page",
+  "settings": [
+    { "type": "paragraph", "content": "Content is edited in Online Store > Pages." },
+    { "type": "checkbox", "id": "show_title", "label": "Show page title", "default": true },
+    { "type": "checkbox", "id": "narrow", "label": "Narrow reading width", "default": true },
+    { "type": "checkbox", "id": "show_policy_nav", "label": "Show links to store policies", "default": false, "info": "Useful for policy and terms pages." },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 48 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 32 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ]
+}
+{% endschema %}

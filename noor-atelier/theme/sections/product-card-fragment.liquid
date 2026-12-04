@@ -1,0 +1,8 @@
+{%- comment -%}
+  Renders a single product card for the current product.
+  Fetched with /products/<handle>?section_id=product-card-fragment
+  by the "Recently viewed" section so cards stay identical to Liquid-rendered cards.
+{%- endcomment -%}
+{%- if product -%}
+  {% render 'product-card', product: product, sizes: '(min-width: 990px) 20vw, 45vw' %}
+{%- endif -%}

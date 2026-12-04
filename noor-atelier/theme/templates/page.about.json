@@ -1,0 +1,44 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {}
+    },
+    "story": {
+      "type": "image-with-text",
+      "settings": {
+        "subheading": "Our story",
+        "heading": "Heritage, reimagined",
+        "button_label": ""
+      }
+    },
+    "values": {
+      "type": "rich-text",
+      "blocks": {
+        "heading_1": {
+          "type": "heading",
+          "settings": {
+            "heading": "Our promise",
+            "size": "h2"
+          }
+        },
+        "text_2": {
+          "type": "text",
+          "settings": {
+            "text": "<p>Describe your craftsmanship, sourcing and commitment to customers.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "heading_1",
+        "text_2"
+      ],
+      "settings": {}
+    }
+  },
+  "order": [
+    "main",
+    "story",
+    "values"
+  ]
+}

@@ -1,0 +1,22 @@
+{%- comment -%}
+  Outputs class + style attributes for a section wrapper from the shared
+  "Spacing & visibility" settings (padding per device, visibility, background).
+  Usage: <div {% render 'section-attrs', section: section, class: 'my-class' %}>
+{%- endcomment -%}
+{%- liquid
+  assign s = section.settings
+  assign classes = 'section ' | append: class
+  if s.background == 'alt'
+    assign classes = classes | append: ' section--alt'
+  endif
+  if s.show_desktop == false
+    assign classes = classes | append: ' hide-desktop'
+  endif
+  if s.show_mobile == false
+    assign classes = classes | append: ' hide-mobile'
+  endif
+  if settings.animations_reveal and reveal != false
+    assign classes = classes | append: ' reveal'
+  endif
+-%}
+class="{{ classes | strip }}" style="--pt-d: {{ s.padding_top_desktop | default: 0 }}px; --pb-d: {{ s.padding_bottom_desktop | default: 0 }}px; --pt-m: {{ s.padding_top_mobile | default: 0 }}px; --pb-m: {{ s.padding_bottom_mobile | default: 0 }}px;{% if s.custom_bg != blank and s.background == 'custom' %} background: {{ s.custom_bg }};{% endif %}{{ style }}"

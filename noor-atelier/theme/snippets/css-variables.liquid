@@ -1,0 +1,96 @@
+{%- comment -%}
+  Emits the global design system as CSS custom properties from Theme settings.
+{%- endcomment -%}
+{%- liquid
+  assign heading_font = settings.type_heading_font
+  assign body_font = settings.type_body_font
+  assign body_font_bold = body_font | font_modify: 'weight', 'bolder'
+  assign body_font_medium = body_font | font_modify: 'weight', '500'
+  assign body_font_italic = body_font | font_modify: 'style', 'italic'
+
+  case settings.card_image_ratio
+    when 'portrait'
+      assign card_ratio = '2 / 3'
+    when 'tall'
+      assign card_ratio = '3 / 4'
+    when 'square'
+      assign card_ratio = '1 / 1'
+    else
+      assign card_ratio = 'auto'
+  endcase
+
+  if settings.ui_uppercase
+    assign ui_transform = 'uppercase'
+  else
+    assign ui_transform = 'none'
+  endif
+  if settings.heading_uppercase
+    assign heading_transform = 'uppercase'
+  else
+    assign heading_transform = 'none'
+  endif
+-%}
+<style>
+  {{ heading_font | font_face: font_display: 'swap' }}
+  {{ body_font | font_face: font_display: 'swap' }}
+  {{ body_font_bold | font_face: font_display: 'swap' }}
+  {{ body_font_medium | font_face: font_display: 'swap' }}
+  {{ body_font_italic | font_face: font_display: 'swap' }}
+
+  :root {
+    --font-heading: {{ heading_font.family }}, {{ heading_font.fallback_families }};
+    --font-heading-weight: {{ heading_font.weight }};
+    --font-heading-style: {{ heading_font.style }};
+    --font-body: {{ body_font.family }}, {{ body_font.fallback_families }};
+    --font-body-weight: {{ body_font.weight }};
+    --font-body-weight-medium: {% if body_font_medium %}{{ body_font_medium.weight }}{% else %}{{ body_font.weight | plus: 100 }}{% endif %};
+    --font-body-weight-bold: {% if body_font_bold %}{{ body_font_bold.weight }}{% else %}{{ body_font.weight | plus: 300 | at_most: 900 }}{% endif %};
+    --heading-scale: {{ settings.heading_scale | divided_by: 100.0 }};
+    --body-scale: {{ settings.body_scale | divided_by: 100.0 }};
+    --heading-transform: {{ heading_transform }};
+    --heading-tracking: {{ settings.heading_letter_spacing | divided_by: 100.0 }}em;
+    --ui-transform: {{ ui_transform }};
+    --ui-tracking: {{ settings.ui_letter_spacing | divided_by: 100.0 }}em;
+
+    --color-bg: {{ settings.color_background }};
+    --color-bg-alt: {{ settings.color_background_alt }};
+    --color-text: {{ settings.color_text }};
+    --color-text-rgb: {{ settings.color_text.red }}, {{ settings.color_text.green }}, {{ settings.color_text.blue }};
+    --color-text-secondary: {{ settings.color_text_secondary }};
+    --color-accent: {{ settings.color_accent }};
+    --color-border: {{ settings.color_border }};
+    --color-button: {{ settings.color_button }};
+    --color-button-text: {{ settings.color_button_text }};
+    --color-button-secondary: {{ settings.color_button_secondary }};
+    --color-header-bg: {{ settings.color_header_bg }};
+    --color-header-text: {{ settings.color_header_text }};
+    --color-footer-bg: {{ settings.color_footer_bg }};
+    --color-footer-text: {{ settings.color_footer_text }};
+    --color-sale: {{ settings.color_sale }};
+    --color-badge-new: {{ settings.color_badge_new }};
+    --color-success: {{ settings.color_success }};
+    --color-error: {{ settings.color_error }};
+    --color-overlay: rgba(0, 0, 0, 0.45);
+
+    --page-width: {{ settings.page_width }}px;
+    --gutter-desktop: {{ settings.page_gutter_desktop }}px;
+    --gutter-mobile: {{ settings.page_gutter_mobile }}px;
+    --spacing-sections: {{ settings.spacing_sections }}px;
+    --grid-gap-desktop: {{ settings.grid_gap_desktop }}px;
+    --grid-gap-mobile: {{ settings.grid_gap_mobile }}px;
+
+    --button-radius: {{ settings.button_radius }}px;
+    --button-height: {{ settings.button_height }}px;
+    --input-radius: {{ settings.input_radius }}px;
+    --card-radius: {{ settings.card_radius }}px;
+    --border-width: {{ settings.border_width }}px;
+    --card-ratio: {{ card_ratio }};
+    --card-text-align: {{ settings.card_text_align }};
+
+    --duration-short: 150ms;
+    --duration-default: 300ms;
+    --duration-long: 600ms;
+    --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --header-height: 64px;
+  }
+</style>

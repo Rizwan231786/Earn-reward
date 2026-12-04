@@ -1,0 +1,38 @@
+{%- assign s = section.settings -%}
+<div {% render 'section-attrs', section: section, class: 'main-404' %}>
+  <div class="page-width">
+    <div class="error-page">
+      <p class="error-page__code" aria-hidden="true">404</p>
+      <h1 class="h2">{{ 'templates.404.title' | t }}</h1>
+      <p class="subtitle">{{ 'templates.404.subtext' | t }}</p>
+      <form action="{{ routes.search_url }}" method="get" role="search" class="search-page__form" style="width: 100%;">
+        <div class="search-field">
+          {% render 'icon', name: 'search', size: 20 %}
+          <label for="NotFoundSearch" class="visually-hidden">{{ 'general.search.search' | t }}</label>
+          <input id="NotFoundSearch" type="search" name="q" placeholder="{{ 'general.search.placeholder' | t }}">
+        </div>
+      </form>
+      <a href="{{ s.button_link | default: routes.all_products_collection_url }}" class="button">{{ 'cart.general.continue_shopping' | t }}</a>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "404 page",
+  "tag": "section",
+  "class": "section-main-404",
+  "settings": [
+    { "type": "url", "id": "button_link", "label": "Button link" },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ]
+}
+{% endschema %}

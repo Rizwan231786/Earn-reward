@@ -1,0 +1,190 @@
+{%- liquid
+  assign s = section.settings
+  assign form_id = 'FacetsForm-' | append: section.id
+  assign sort_by = collection.sort_by | default: collection.default_sort_by
+  assign has_filters = false
+  if s.enable_filtering and collection.filters.size > 0
+    assign has_filters = true
+  endif
+  assign card_sizes = '(min-width: 990px) calc(100vw / ' | append: s.columns_desktop | append: '), 50vw'
+  assign banner_image = collection.image
+  if s.banner_image != blank
+    assign banner_image = s.banner_image
+  endif
+  assign show_banner_image = false
+  if s.show_image and banner_image != blank
+    assign show_banner_image = true
+  endif
+-%}
+
+{%- comment -%} Banner {%- endcomment -%}
+<div
+  class="collection-banner{% unless show_banner_image %} collection-banner--plain{% endunless %}"
+  style="--overlay: {{ s.overlay | divided_by: 100.0 }}; --banner-text: {{ s.banner_text_color }}; --banner-h-d: {{ s.banner_height_desktop }}px; --banner-h-m: {{ s.banner_height_mobile }}px;"
+>
+  {%- if show_banner_image -%}
+    <div class="collection-banner__media">
+      {{ banner_image | image_url: width: 2800 | image_tag: loading: 'eager', fetchpriority: 'high', widths: '750, 1100, 1500, 2000, 2800', sizes: '100vw', alt: collection.title }}
+    </div>
+  {%- endif -%}
+  <div class="collection-banner__content page-width">
+    {%- if s.show_breadcrumbs -%}
+      <nav class="breadcrumbs" aria-label="{{ 'general.breadcrumbs' | t }}">
+        <a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a><span aria-hidden="true">/</span>
+        <a href="{{ routes.collections_url }}">{{ 'collections.general.title' | t }}</a><span aria-hidden="true">/</span>
+        <span aria-current="page">{{ collection.title | escape }}</span>
+      </nav>
+    {%- endif -%}
+    <h1 class="h1">{{ collection.title | escape }}</h1>
+    {%- if s.show_description and collection.description != blank -%}
+      <div class="collection-banner__description rte">{{ collection.description }}</div>
+    {%- endif -%}
+  </div>
+</div>
+
+<div {% render 'section-attrs', section: section, class: 'main-collection', reveal: false %}>
+  <facet-filters
+    class="page-width"
+    data-section="{{ section.id }}"
+    data-url="{{ collection.url }}"
+    data-form="{{ form_id }}"
+    style="--cols-d: {{ s.columns_desktop }}; --cols-t: 3; --cols-m: {{ s.columns_mobile }};"
+  >
+    <div class="facets-toolbar" style="--sticky-top: var(--header-offset, 0px);">
+      <div class="facets-toolbar__group">
+        {%- if has_filters -%}
+          <button type="button" class="facets-toolbar__button facets-toolbar__filter-toggle" data-filter-open aria-controls="FacetsDrawer-{{ section.id }}" aria-expanded="false">
+            {% render 'icon', name: 'filter', size: 18 %} {{ 'products.facets.filter' | t }}
+          </button>
+        {%- endif -%}
+        {%- if s.show_count -%}
+          <span class="facets-toolbar__count" data-product-count>{{ 'products.facets.product_count' | t: count: collection.products_count }}</span>
+        {%- endif -%}
+      </div>
+      <div class="facets-toolbar__group">
+        {%- if s.enable_sorting -%}
+          <div class="facets-sort">
+            <label for="SortBy-{{ section.id }}">{{ 'products.facets.sort_by' | t }}</label>
+            <div class="select">
+              <select id="SortBy-{{ section.id }}" class="select__select" name="sort_by" form="{{ form_id }}" data-sort>
+                {%- for option in collection.sort_options -%}
+                  <option value="{{ option.value | escape }}"{% if option.value == sort_by %} selected{% endif %}>{{ option.name | escape }}</option>
+                {%- endfor -%}
+              </select>
+              {% render 'icon', name: 'chevron-down', size: 14 %}
+            </div>
+          </div>
+        {%- endif -%}
+        {%- if s.show_density -%}
+          <div class="grid-density" role="group" aria-label="{{ 'products.facets.grid_density' | t }}">
+            <button type="button" data-density="small" aria-pressed="false" aria-label="{{ 'products.facets.density_more' | t }}">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="4" height="4"/><rect x="6" width="4" height="4"/><rect x="12" width="4" height="4"/><rect y="6" width="4" height="4"/><rect x="6" y="6" width="4" height="4"/><rect x="12" y="6" width="4" height="4"/><rect y="12" width="4" height="4"/><rect x="6" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/></svg>
+            </button>
+            <button type="button" data-density="large" aria-pressed="false" aria-label="{{ 'products.facets.density_less' | t }}">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="7" height="7"/><rect x="9" width="7" height="7"/><rect y="9" width="7" height="7"/><rect x="9" y="9" width="7" height="7"/></svg>
+            </button>
+          </div>
+        {%- endif -%}
+      </div>
+    </div>
+
+    <div class="collection-layout{% if has_filters and s.filter_layout == 'sidebar' %} collection-layout--sidebar{% endif %}">
+      {%- if has_filters -%}
+        <div id="FacetsDrawer-{{ section.id }}" class="drawer facets-panel" data-facets-drawer aria-hidden="true">
+          <div class="drawer__overlay" data-close></div>
+          <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="{{ 'products.facets.filter' | t }}" tabindex="-1">
+            <div class="drawer__header">
+              <h2 class="drawer__title">{{ 'products.facets.filter' | t }}</h2>
+              <button type="button" class="icon-button" data-close aria-label="{{ 'accessibility.close' | t }}">{% render 'icon', name: 'close' %}</button>
+            </div>
+            <div class="drawer__body facets-drawer">
+              <form id="{{ form_id }}" class="facets-form" action="{{ collection.url }}" method="get" data-facets-form>
+                <div data-facets-content>
+                  {% render 'facets', results: collection, form_id: form_id, open_count: s.open_filters %}
+                </div>
+                <noscript><button type="submit" class="button button--full" style="margin-block: 2rem;">{{ 'products.facets.apply' | t }}</button></noscript>
+              </form>
+            </div>
+            <div class="drawer__footer facets-drawer__footer">
+              <a href="{{ collection.url }}?sort_by={{ sort_by }}" class="button button--secondary" data-facet-link data-clear-all>{{ 'products.facets.clear_all' | t }}</a>
+              <button type="button" class="button" data-close>{{ 'products.facets.show_results' | t }}</button>
+            </div>
+          </div>
+        </div>
+      {%- endif -%}
+
+      <div class="product-grid-container" data-results>
+        {%- paginate collection.products by s.products_per_page -%}
+          {% render 'active-facets', results: collection, clear_url: collection.url %}
+          {%- if collection.products.size == 0 -%}
+            <div class="collection-empty">
+              {%- if collection.filters.size > 0 and collection.products_count > 0 -%}
+                <p class="h3">{{ 'products.facets.no_matches' | t }}</p>
+                <a href="{{ collection.url }}" class="button button--secondary" data-facet-link>{{ 'products.facets.clear_all' | t }}</a>
+              {%- else -%}
+                <p class="h3">{{ 'collections.general.no_matches' | t }}</p>
+                <a href="{{ routes.all_products_collection_url }}" class="button">{{ 'cart.general.continue_shopping' | t }}</a>
+              {%- endif -%}
+            </div>
+          {%- else -%}
+            <ul class="grid list-unstyled" role="list" id="ProductGrid-{{ section.id }}" data-product-grid>
+              {%- for product in collection.products -%}
+                {%- assign lazy = true -%}
+                {%- if forloop.index <= 4 and show_banner_image == false -%}{%- assign lazy = false -%}{%- endif -%}
+                <li>{% render 'product-card', product: product, sizes: card_sizes, lazy: lazy %}</li>
+              {%- endfor -%}
+            </ul>
+            {% render 'pagination', paginate: paginate, mode: s.pagination_type %}
+          {%- endif -%}
+        {%- endpaginate -%}
+      </div>
+    </div>
+  </facet-filters>
+</div>
+
+{% schema %}
+{
+  "name": "Product grid",
+  "tag": "section",
+  "class": "section-main-collection",
+  "settings": [
+    { "type": "header", "content": "Banner" },
+    { "type": "checkbox", "id": "show_image", "label": "Show collection image", "default": true },
+    { "type": "image_picker", "id": "banner_image", "label": "Fallback banner image", "info": "Used when the collection has no image." },
+    { "type": "range", "id": "banner_height_desktop", "label": "Banner height (desktop)", "min": 200, "max": 700, "step": 20, "unit": "px", "default": 360 },
+    { "type": "range", "id": "banner_height_mobile", "label": "Banner height (mobile)", "min": 140, "max": 500, "step": 20, "unit": "px", "default": 220 },
+    { "type": "range", "id": "overlay", "label": "Image overlay", "min": 0, "max": 80, "step": 5, "unit": "%", "default": 25 },
+    { "type": "color", "id": "banner_text_color", "label": "Banner text over image", "default": "#FFFFFF" },
+    { "type": "checkbox", "id": "show_description", "label": "Show collection description", "default": true },
+    { "type": "checkbox", "id": "show_breadcrumbs", "label": "Show breadcrumbs", "default": true },
+    { "type": "header", "content": "Product grid" },
+    { "type": "range", "id": "products_per_page", "label": "Products per page", "min": 8, "max": 48, "step": 4, "default": 24 },
+    { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 5, "step": 1, "default": 4 },
+    { "type": "range", "id": "columns_mobile", "label": "Columns (mobile)", "min": 1, "max": 2, "step": 1, "default": 2 },
+    { "type": "checkbox", "id": "show_density", "label": "Show grid density switch", "default": true },
+    { "type": "checkbox", "id": "show_count", "label": "Show product count", "default": true },
+    {
+      "type": "select", "id": "pagination_type", "label": "Pagination", "default": "load_more",
+      "options": [ { "value": "pages", "label": "Page numbers" }, { "value": "load_more", "label": "Load more button" } ]
+    },
+    { "type": "header", "content": "Filtering & sorting" },
+    { "type": "paragraph", "content": "Choose filters with the Shopify Search & Discovery app." },
+    { "type": "checkbox", "id": "enable_filtering", "label": "Enable filtering", "default": true },
+    {
+      "type": "select", "id": "filter_layout", "label": "Desktop filter layout", "default": "drawer",
+      "options": [ { "value": "sidebar", "label": "Sidebar" }, { "value": "drawer", "label": "Drawer" } ]
+    },
+    { "type": "range", "id": "open_filters", "label": "Filter groups open by default", "min": 0, "max": 10, "step": 1, "default": 3 },
+    { "type": "checkbox", "id": "enable_sorting", "label": "Enable sorting", "default": true },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 0 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ]
+}
+{% endschema %}

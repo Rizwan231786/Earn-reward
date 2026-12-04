@@ -1,0 +1,37 @@
+{%- comment -%} Params: results (collection or search), clear_url {%- endcomment -%}
+{%- liquid
+  assign has_active = false
+  for filter in results.filters
+    if filter.active_values.size > 0
+      assign has_active = true
+    endif
+    if filter.type == 'price_range'
+      if filter.min_value.value != null or filter.max_value.value != null
+        assign has_active = true
+      endif
+    endif
+  endfor
+-%}
+{%- if has_active -%}
+  <div class="active-facets" aria-label="{{ 'products.facets.active' | t }}">
+    {%- for filter in results.filters -%}
+      {%- for value in filter.active_values -%}
+        <a href="{{ value.url_to_remove }}" class="active-facets__pill" data-facet-link>
+          {{ filter.label | escape }}: {{ value.label | escape }}
+          {% render 'icon', name: 'close', size: 12 %}<span class="visually-hidden">{{ 'products.facets.remove' | t }}</span>
+        </a>
+      {%- endfor -%}
+      {%- if filter.type == 'price_range' -%}
+        {%- if filter.min_value.value != null or filter.max_value.value != null -%}
+          <a href="{{ filter.url_to_remove }}" class="active-facets__pill" data-facet-link>
+            {%- if filter.min_value.value -%}{{ filter.min_value.value | money }}{%- else -%}{{ 0 | money }}{%- endif -%}
+            &ndash;
+            {%- if filter.max_value.value -%}{{ filter.max_value.value | money }}{%- else -%}{{ filter.range_max | money }}{%- endif -%}
+            {% render 'icon', name: 'close', size: 12 %}<span class="visually-hidden">{{ 'products.facets.remove' | t }}</span>
+          </a>
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+    <a href="{{ clear_url }}" class="active-facets__clear" data-facet-link>{{ 'products.facets.clear_all' | t }}</a>
+  </div>
+{%- endif -%}

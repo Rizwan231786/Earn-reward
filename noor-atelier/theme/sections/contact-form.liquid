@@ -1,0 +1,91 @@
+{%- assign s = section.settings -%}
+<div {% render 'section-attrs', section: section, class: 'contact-section' %}>
+  <div class="page-width">
+    {%- if s.heading != blank -%}
+      <div class="page-header"><h2 class="h1">{{ s.heading | escape }}</h2></div>
+    {%- endif -%}
+    <div class="contact-layout">
+      <div class="contact-info">
+        {%- if s.text != blank -%}<div class="rte">{{ s.text }}</div>{%- endif -%}
+        {%- if settings.store_phone != blank -%}
+          <p class="contact-info__item">{% render 'icon', name: 'phone', size: 20 %}<a href="tel:{{ settings.store_phone | remove: ' ' }}">{{ settings.store_phone }}</a></p>
+        {%- endif -%}
+        {%- if settings.whatsapp_number != blank -%}
+          <p class="contact-info__item">{% render 'icon', name: 'whatsapp', size: 20 %}<a href="https://wa.me/{{ settings.whatsapp_number | remove: '+' | remove: ' ' }}?text={{ settings.whatsapp_message | url_encode }}" target="_blank" rel="noopener">{{ 'general.contact.whatsapp' | t }}</a></p>
+        {%- endif -%}
+        {%- if s.email != blank -%}
+          <p class="contact-info__item">{% render 'icon', name: 'mail', size: 20 %}<a href="mailto:{{ s.email }}">{{ s.email }}</a></p>
+        {%- endif -%}
+        {%- if s.address != blank -%}
+          <div class="contact-info__item">{% render 'icon', name: 'pin', size: 20 %}<div class="rte">{{ s.address }}</div></div>
+        {%- endif -%}
+        {%- if s.show_social -%}{% render 'social-icons' %}{%- endif -%}
+      </div>
+
+      <div>
+        {%- form 'contact', id: 'ContactForm', class: 'form-grid form-grid--2' -%}
+          {%- if form.posted_successfully? -%}
+            <p class="form-message form-message--success field--full" role="status" tabindex="-1" autofocus>{{ 'templates.contact.form.post_success' | t }}</p>
+          {%- elsif form.errors -%}
+            <div class="form-message form-message--error field--full" role="alert">
+              <p>{{ 'templates.contact.form.error_heading' | t }}</p>
+              {{ form.errors | default_errors }}
+            </div>
+          {%- endif -%}
+          <div class="field">
+            <label class="field__label" for="ContactForm-name">{{ 'templates.contact.form.name' | t }}</label>
+            <input class="field__input" type="text" id="ContactForm-name" name="contact[{{ 'templates.contact.form.name' | t }}]" value="{% if form.name %}{{ form.name }}{% elsif customer %}{{ customer.name }}{% endif %}" autocomplete="name">
+          </div>
+          <div class="field">
+            <label class="field__label" for="ContactForm-email">{{ 'templates.contact.form.email' | t }} <span aria-hidden="true">*</span></label>
+            <input class="field__input" type="email" id="ContactForm-email" name="contact[email]" value="{% if form.email %}{{ form.email }}{% elsif customer %}{{ customer.email }}{% endif %}" autocomplete="email" spellcheck="false" autocapitalize="off" required aria-required="true"{% if form.errors contains 'email' %} aria-invalid="true"{% endif %}>
+          </div>
+          <div class="field field--full">
+            <label class="field__label" for="ContactForm-phone">{{ 'templates.contact.form.phone' | t }}</label>
+            <input class="field__input" type="tel" id="ContactForm-phone" name="contact[{{ 'templates.contact.form.phone' | t }}]" value="{% if form.phone %}{{ form.phone }}{% elsif customer %}{{ customer.phone }}{% endif %}" autocomplete="tel" pattern="[0-9\-\+\s\(\)]*" placeholder="+92">
+          </div>
+          {%- if s.show_order_field -%}
+            <div class="field field--full">
+              <label class="field__label" for="ContactForm-order">{{ 'templates.contact.form.order_number' | t }}</label>
+              <input class="field__input" type="text" id="ContactForm-order" name="contact[{{ 'templates.contact.form.order_number' | t }}]">
+            </div>
+          {%- endif -%}
+          <div class="field field--full">
+            <label class="field__label" for="ContactForm-body">{{ 'templates.contact.form.comment' | t }}</label>
+            <textarea class="field__input" id="ContactForm-body" name="contact[{{ 'templates.contact.form.comment' | t }}]" rows="6">{{ form.body }}</textarea>
+          </div>
+          <div class="field--full">
+            <button type="submit" class="button">{{ 'templates.contact.form.send' | t }}</button>
+          </div>
+        {%- endform -%}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Contact form",
+  "tag": "section",
+  "class": "section-contact-form",
+  "settings": [
+    { "type": "paragraph", "content": "Messages are sent to your store's sender email set in Settings > Notifications." },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Get in touch" },
+    { "type": "richtext", "id": "text", "label": "Introduction", "default": "<p>Questions about an order, sizing or styling? Send us a message and our team will reply.</p>" },
+    { "type": "text", "id": "email", "label": "Customer care email" },
+    { "type": "richtext", "id": "address", "label": "Address" },
+    { "type": "checkbox", "id": "show_social", "label": "Show social icons", "default": true },
+    { "type": "checkbox", "id": "show_order_field", "label": "Show order number field", "default": true },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 48 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 80 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 32 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 48 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "presets": [ { "name": "Contact form" } ]
+}
+{% endschema %}

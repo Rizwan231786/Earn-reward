@@ -1,0 +1,32 @@
+{%- comment -%}
+  Shopify customer newsletter signup (creates/updates a customer with marketing consent).
+  Params: form_id (unique), button_label (optional)
+{%- endcomment -%}
+{%- form 'customer', id: form_id, class: 'newsletter-form' -%}
+  <input type="hidden" name="contact[tags]" value="newsletter">
+  <div class="newsletter-form__field">
+    <label class="visually-hidden" for="{{ form_id }}-email">{{ 'newsletter.label' | t }}</label>
+    <input
+      id="{{ form_id }}-email"
+      type="email"
+      name="contact[email]"
+      value="{{ form.email }}"
+      autocomplete="email"
+      autocapitalize="off"
+      spellcheck="false"
+      required
+      placeholder="{{ 'newsletter.label' | t }}"
+      {% if form.errors %}aria-invalid="true" aria-describedby="{{ form_id }}-error"{% elsif form.posted_successfully? %}aria-describedby="{{ form_id }}-success"{% endif %}
+    >
+    <button type="submit" class="newsletter-form__button" name="commit">
+      {%- if button_label != blank -%}{{ button_label | escape }}{%- else -%}{{ 'newsletter.button' | t }}{%- endif -%}
+      {% render 'icon', name: 'arrow-right', size: 16 %}
+    </button>
+  </div>
+  {%- if form.errors -%}
+    <p class="form-message form-message--error" id="{{ form_id }}-error" role="alert">{{ form.errors.translated_fields.email | capitalize }} {{ form.errors.messages.email }}</p>
+  {%- endif -%}
+  {%- if form.posted_successfully? -%}
+    <p class="form-message form-message--success" id="{{ form_id }}-success" role="status" tabindex="-1" autofocus>{{ 'newsletter.success' | t }}</p>
+  {%- endif -%}
+{%- endform -%}

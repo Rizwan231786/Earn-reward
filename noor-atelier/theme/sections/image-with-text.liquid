@@ -1,0 +1,110 @@
+{%- liquid
+  assign s = section.settings
+  case s.image_width
+    when 'small'
+      assign cols = '2fr 3fr'
+    when 'large'
+      assign cols = '3fr 2fr'
+    else
+      assign cols = '1fr 1fr'
+  endcase
+  if s.layout == 'image_right' and s.image_width == 'small'
+    assign cols = '3fr 2fr'
+  elsif s.layout == 'image_right' and s.image_width == 'large'
+    assign cols = '2fr 3fr'
+  endif
+  case s.text_align
+    when 'center'
+      assign align = 'center'
+    when 'right'
+      assign align = 'flex-end'
+    else
+      assign align = 'flex-start'
+  endcase
+  case s.text_align_mobile
+    when 'center'
+      assign align_m = 'center'
+    when 'right'
+      assign align_m = 'flex-end'
+    else
+      assign align_m = 'flex-start'
+  endcase
+-%}
+<div {% render 'section-attrs', section: section, class: 'image-with-text-section' %}>
+  <div class="page-width">
+    <div
+      class="image-with-text{% if s.layout == 'image_right' %} image-with-text--reverse{% endif %} image-with-text--center-content"
+      style="--iwt-cols: {{ cols }}; --iwt-gap: {{ s.gap }}px; --ratio: {{ s.image_ratio }}; --align: {{ align }}; --talign: {{ s.text_align }}; --align-m: {{ align_m }}; --talign-m: {{ s.text_align_mobile }};{% if s.text_color != blank %} color: {{ s.text_color }};{% endif %}"
+    >
+      <div class="image-with-text__media media hover-zoom">
+        {%- if s.image != blank -%}
+          {%- assign alt_text = s.image.alt | default: s.heading -%}
+          <picture>
+            {%- if s.image_mobile != blank -%}
+              <source media="(max-width: 749px)" srcset="{{ s.image_mobile | image_url: width: 500 }} 500w, {{ s.image_mobile | image_url: width: 800 }} 800w, {{ s.image_mobile | image_url: width: 1100 }} 1100w" sizes="100vw">
+            {%- endif -%}
+            {{ s.image | image_url: width: 1800 | image_tag: loading: 'lazy', widths: '500, 750, 1000, 1400, 1800', sizes: '(min-width: 750px) 50vw, 100vw', alt: alt_text }}
+          </picture>
+        {%- else -%}
+          {{ 'image' | placeholder_svg_tag: 'placeholder-svg' }}
+        {%- endif -%}
+      </div>
+      <div class="image-with-text__content">
+        {%- if s.subheading != blank -%}<p class="label section-header__eyebrow">{{ s.subheading | escape }}</p>{%- endif -%}
+        {%- if s.heading != blank -%}<h2 class="h1">{{ s.heading | escape }}</h2>{%- endif -%}
+        {%- if s.text != blank -%}<div class="rte">{{ s.text }}</div>{%- endif -%}
+        {%- if s.button_label != blank -%}
+          <a href="{{ s.button_link | default: '#' }}" class="button{% if s.button_secondary %} button--secondary{% endif %}">{{ s.button_label | escape }}</a>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Image with text",
+  "tag": "section",
+  "class": "section-image-with-text",
+  "settings": [
+    { "type": "image_picker", "id": "image", "label": "Image" },
+    { "type": "image_picker", "id": "image_mobile", "label": "Mobile image" },
+    {
+      "type": "select", "id": "image_ratio", "label": "Image ratio", "default": "4 / 5",
+      "options": [ { "value": "2 / 3", "label": "Portrait 2:3" }, { "value": "4 / 5", "label": "Portrait 4:5" }, { "value": "1 / 1", "label": "Square" }, { "value": "4 / 3", "label": "Landscape 4:3" }, { "value": "16 / 9", "label": "Wide 16:9" } ]
+    },
+    {
+      "type": "select", "id": "layout", "label": "Image position (desktop)", "default": "image_left",
+      "options": [ { "value": "image_left", "label": "Image left" }, { "value": "image_right", "label": "Image right" } ]
+    },
+    {
+      "type": "select", "id": "image_width", "label": "Image width (desktop)", "default": "medium",
+      "options": [ { "value": "small", "label": "Small" }, { "value": "medium", "label": "Half" }, { "value": "large", "label": "Large" } ]
+    },
+    { "type": "range", "id": "gap", "label": "Gap between image and text (desktop)", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 64 },
+    { "type": "header", "content": "Text" },
+    { "type": "text", "id": "subheading", "label": "Subheading", "default": "Our story" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Heritage, reimagined" },
+    { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Tell customers about your brand, craftsmanship and the people behind every piece.</p>" },
+    { "type": "text", "id": "button_label", "label": "Button label", "default": "Read more" },
+    { "type": "url", "id": "button_link", "label": "Button link" },
+    { "type": "checkbox", "id": "button_secondary", "label": "Use outline button", "default": true },
+    { "type": "select", "id": "text_align", "label": "Text alignment (desktop)", "default": "left", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }, { "value": "right", "label": "Right" } ] },
+    { "type": "select", "id": "text_align_mobile", "label": "Text alignment (mobile)", "default": "center", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }, { "value": "right", "label": "Right" } ] },
+    { "type": "color", "id": "text_color", "label": "Text color", "info": "Leave empty to use the theme text color." },
+    { "type": "header", "content": "Spacing & visibility" },
+      { "type": "select", "id": "background", "label": "Background", "default": "alt", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
+      { "type": "color", "id": "custom_bg", "label": "Custom background color" },
+      { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },
+      { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 160, "step": 4, "unit": "px", "default": 64 },
+      { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+      { "type": "checkbox", "id": "show_desktop", "label": "Show on desktop and tablet", "default": true },
+      { "type": "checkbox", "id": "show_mobile", "label": "Show on mobile", "default": true }
+  ],
+  "presets": [
+    { "name": "Brand story" },
+    { "name": "Image with text", "settings": { "subheading": "", "heading": "Split image and text", "layout": "image_right" } }
+  ]
+}
+{% endschema %}

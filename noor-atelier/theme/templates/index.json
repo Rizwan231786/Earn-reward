@@ -1,0 +1,271 @@
+{
+  "sections": {
+    "slideshow": {
+      "type": "slideshow",
+      "blocks": {
+        "slide_1": {
+          "type": "slide",
+          "settings": {
+            "subheading": "New collection",
+            "heading": "The Festive Edit",
+            "button_label": "Shop now"
+          }
+        },
+        "slide_2": {
+          "type": "slide",
+          "settings": {
+            "subheading": "Luxury pret",
+            "heading": "Crafted for Every Occasion",
+            "button_label": "Explore"
+          }
+        }
+      },
+      "block_order": [
+        "slide_1",
+        "slide_2"
+      ],
+      "settings": {}
+    },
+    "categories": {
+      "type": "category-grid",
+      "blocks": {
+        "category_1": {
+          "type": "category",
+          "settings": {
+            "title": "Luxury Pret"
+          }
+        },
+        "category_2": {
+          "type": "category",
+          "settings": {
+            "title": "Luxury Formals"
+          }
+        },
+        "category_3": {
+          "type": "category",
+          "settings": {
+            "title": "Stitched"
+          }
+        },
+        "category_4": {
+          "type": "category",
+          "settings": {
+            "title": "Unstitched"
+          }
+        },
+        "category_5": {
+          "type": "category",
+          "settings": {
+            "title": "Luxe Edit"
+          }
+        },
+        "category_6": {
+          "type": "category",
+          "settings": {
+            "title": "Jewelry"
+          }
+        },
+        "category_7": {
+          "type": "category",
+          "settings": {
+            "title": "Accessories"
+          }
+        },
+        "category_8": {
+          "type": "category",
+          "settings": {
+            "title": "Kids"
+          }
+        }
+      },
+      "block_order": [
+        "category_1",
+        "category_2",
+        "category_3",
+        "category_4",
+        "category_5",
+        "category_6",
+        "category_7",
+        "category_8"
+      ],
+      "settings": {
+        "heading": "Shop by Category"
+      }
+    },
+    "new_arrivals": {
+      "type": "featured-collection",
+      "settings": {
+        "heading": "New Arrivals",
+        "subheading": "Just in",
+        "layout": "carousel"
+      }
+    },
+    "promo_two": {
+      "type": "promo-images",
+      "blocks": {
+        "image_1": {
+          "type": "image",
+          "settings": {
+            "heading": "Luxury Formals",
+            "button_label": "Discover"
+          }
+        },
+        "image_2": {
+          "type": "image",
+          "settings": {
+            "heading": "Luxury Pret",
+            "button_label": "Discover"
+          }
+        }
+      },
+      "block_order": [
+        "image_1",
+        "image_2"
+      ],
+      "settings": {
+        "columns_desktop": 2
+      }
+    },
+    "trending": {
+      "type": "product-tabs",
+      "blocks": {
+        "tab_1": {
+          "type": "tab",
+          "settings": {
+            "title": "Luxury Pret"
+          }
+        },
+        "tab_2": {
+          "type": "tab",
+          "settings": {
+            "title": "Formals"
+          }
+        },
+        "tab_3": {
+          "type": "tab",
+          "settings": {
+            "title": "Unstitched"
+          }
+        }
+      },
+      "block_order": [
+        "tab_1",
+        "tab_2",
+        "tab_3"
+      ],
+      "settings": {
+        "heading": "Trending Now"
+      }
+    },
+    "banner": {
+      "type": "promo-images",
+      "blocks": {
+        "image_1": {
+          "type": "image",
+          "settings": {
+            "heading": "The Wedding Edit",
+            "subheading": "Bridal & formals",
+            "button_label": "Shop the edit",
+            "position": "middle"
+          }
+        }
+      },
+      "block_order": [
+        "image_1"
+      ],
+      "settings": {
+        "columns_desktop": 1,
+        "full_width": true,
+        "ratio_desktop": "21 / 9",
+        "ratio_mobile": "3 / 4",
+        "padding_top_desktop": 0,
+        "padding_top_mobile": 0
+      }
+    },
+    "featured_collections": {
+      "type": "collection-list",
+      "blocks": {
+        "collection_1": {
+          "type": "collection",
+          "settings": {}
+        },
+        "collection_2": {
+          "type": "collection",
+          "settings": {}
+        },
+        "collection_3": {
+          "type": "collection",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "collection_1",
+        "collection_2",
+        "collection_3"
+      ],
+      "settings": {
+        "heading": "Featured Collections"
+      }
+    },
+    "brand_story": {
+      "type": "image-with-text",
+      "settings": {}
+    },
+    "social": {
+      "type": "social-gallery",
+      "blocks": {
+        "image_1": {
+          "type": "image",
+          "settings": {}
+        },
+        "image_2": {
+          "type": "image",
+          "settings": {}
+        },
+        "image_3": {
+          "type": "image",
+          "settings": {}
+        },
+        "image_4": {
+          "type": "image",
+          "settings": {}
+        },
+        "image_5": {
+          "type": "image",
+          "settings": {}
+        },
+        "image_6": {
+          "type": "image",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "image_1",
+        "image_2",
+        "image_3",
+        "image_4",
+        "image_5",
+        "image_6"
+      ],
+      "settings": {}
+    },
+    "newsletter": {
+      "type": "newsletter",
+      "settings": {
+        "background": "primary"
+      }
+    }
+  },
+  "order": [
+    "slideshow",
+    "categories",
+    "new_arrivals",
+    "promo_two",
+    "trending",
+    "banner",
+    "featured_collections",
+    "brand_story",
+    "social",
+    "newsletter"
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-product",
+      "blocks": {
+        "vendor_1": {
+          "type": "vendor",
+          "settings": {}
+        },
+        "title_2": {
+          "type": "title",
+          "settings": {}
+        },
+        "price_3": {
+          "type": "price",
+          "settings": {
+            "show_badge": true,
+            "show_tax_note": true
+          }
+        },
+        "rating_4": {
+          "type": "rating",
+          "settings": {}
+        },
+        "sku_5": {
+          "type": "sku",
+          "settings": {}
+        },
+        "variant_picker_6": {
+          "type": "variant_picker",
+          "settings": {
+            "picker_type": "buttons"
+          }
+        },
+        "size_chart_7": {
+          "type": "size_chart",
+          "settings": {
+            "label": "Size chart"
+          }
+        },
+        "availability_8": {
+          "type": "availability",
+          "settings": {}
+        },
+        "buy_buttons_9": {
+          "type": "buy_buttons",
+          "settings": {
+            "show_quantity": true,
+            "show_dynamic_checkout": true
+          }
+        },
+        "cod_notice_10": {
+          "type": "cod_notice",
+          "settings": {}
+        },
+        "whatsapp_11": {
+          "type": "whatsapp",
+          "settings": {
+            "label": "Ask on WhatsApp",
+            "message": "Hello, I would like to know more about:"
+          }
+        },
+        "trust_12": {
+          "type": "trust",
+          "settings": {}
+        },
+        "description_13": {
+          "type": "description",
+          "settings": {
+            "collapsible": true,
+            "heading": "Description",
+            "open": true
+          }
+        },
+        "collapsible_tab_14": {
+          "type": "collapsible_tab",
+          "settings": {
+            "heading": "Fabric & care",
+            "icon": "check",
+            "content": "<p>Connect this tab to a product metafield to show fabric and care details.</p>"
+          }
+        },
+        "collapsible_tab_15": {
+          "type": "collapsible_tab",
+          "settings": {
+            "heading": "Shipping & returns",
+            "icon": "truck",
+            "content": "<p>Add your shipping and exchange information, or choose a page to show here.</p>"
+          }
+        },
+        "share_16": {
+          "type": "share",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "vendor_1",
+        "title_2",
+        "price_3",
+        "rating_4",
+        "sku_5",
+        "variant_picker_6",
+        "size_chart_7",
+        "availability_8",
+        "buy_buttons_9",
+        "cod_notice_10",
+        "whatsapp_11",
+        "trust_12",
+        "description_13",
+        "collapsible_tab_14",
+        "collapsible_tab_15",
+        "share_16"
+      ],
+      "settings": {}
+    },
+    "complementary": {
+      "type": "product-recommendations",
+      "settings": {
+        "heading": "Complete the look",
+        "intent": "complementary",
+        "limit": 4
+      }
+    },
+    "recommendations": {
+      "type": "product-recommendations",
+      "settings": {
+        "heading": "You may also like",
+        "intent": "related"
+      }
+    },
+    "recently_viewed": {
+      "type": "recently-viewed",
+      "settings": {}
+    }
+  },
+  "order": [
+    "main",
+    "complementary",
+    "recommendations",
+    "recently_viewed"
+  ]
+}
