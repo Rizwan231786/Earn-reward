@@ -5,41 +5,59 @@
     "footer": {
       "type": "footer",
       "blocks": {
-        "brand_1": {
-          "type": "brand",
+        "wordmark": {
+          "type": "wordmark",
+          "settings": {}
+        },
+        "contact": {
+          "type": "contact",
           "settings": {
-            "text": "<p>Contemporary Pakistani fashion, crafted with heritage techniques.</p>"
+            "heading": "Contact"
           }
         },
-        "menu_2": {
+        "menu_info": {
           "type": "menu",
           "settings": {
-            "heading": "Shop",
-            "menu": "main-menu"
-          }
-        },
-        "menu_3": {
-          "type": "menu",
-          "settings": {
-            "heading": "Customer care",
+            "heading": "Information",
             "menu": "footer"
           }
         },
-        "newsletter_4": {
-          "type": "newsletter",
-          "settings": {}
+        "menu_care": {
+          "type": "text",
+          "settings": {
+            "heading": "Customer care",
+            "text": "<p>Add your customer care hours, exchange policy summary and how to reach you.</p>"
+          }
         }
       },
       "block_order": [
-        "brand_1",
-        "menu_2",
-        "menu_3",
-        "newsletter_4"
+        "wordmark",
+        "contact",
+        "menu_info",
+        "menu_care"
       ],
-      "settings": {}
+      "settings": {
+        "padding_top_desktop": 24,
+        "padding_top_mobile": 8
+      }
+    },
+    "newsletter": {
+      "type": "newsletter",
+      "settings": {
+        "heading": "Join our newsletter",
+        "text": "<p>Be the first to hear about new arrivals, private sales and styling notes.</p>",
+        "button_label": "Subscribe",
+        "background": "primary",
+        "alignment": "left",
+        "padding_top_desktop": 56,
+        "padding_bottom_desktop": 40,
+        "padding_top_mobile": 32,
+        "padding_bottom_mobile": 16
+      }
     }
   },
   "order": [
+    "newsletter",
     "footer"
   ]
 }

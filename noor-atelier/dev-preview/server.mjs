@@ -23,8 +23,12 @@ class Color extends Drop {
 }
 const FONTS = {
   playfair_display_n4: { family: '"Playfair Display"', fallback_families: 'serif', weight: 400, style: 'normal', 'system?': false },
-  jost_n4: { family: 'Jost', fallback_families: 'sans-serif', weight: 400, style: 'normal', 'system?': false }
+  jost_n4: { family: 'Jost', fallback_families: 'sans-serif', weight: 400, style: 'normal', 'system?': false },
+  montserrat_n4: { family: 'Montserrat', fallback_families: 'sans-serif', weight: 400, style: 'normal', 'system?': false, file: 400 },
+  montserrat_n5: { family: 'Montserrat', fallback_families: 'sans-serif', weight: 500, style: 'normal', 'system?': false, file: 500 }
 };
+// Stand-in for Shopify's font CDN: Montserrat from the @fontsource package (harness only).
+const FONT_WEIGHTS = { normal: 400, bold: 700, bolder: 700 };
 const schemaOf = (file) => { const m = read(file).match(/{%-?\s*schema\s*-?%}([\s\S]*?){%-?\s*endschema\s*-?%}/); return m ? JSON.parse(m[1]) : null; };
 
 function resolveSetting(def, value) {
@@ -54,7 +58,7 @@ function resolveSettings(defs = [], values = {}) {
 const globalSchema = readJSON('config/settings_schema.json');
 const themeSettings = () => resolveSettings(globalSchema.flatMap((g) => g.settings || []), {
   social_instagram: 'https://instagram.com/', social_facebook: 'https://facebook.com/',
-  store_phone: '+92 300 0000000', whatsapp_number: '923000000000', whatsapp_floating: true, cod_notice_enabled: true
+  store_phone: '+92 300 0000000', whatsapp_number: '923000000000', whatsapp_floating: true, cod_notice_enabled: true, wishlist_page: 'wishlist'
 });
 
 /* ---------------- translations ---------------- */
@@ -98,9 +102,14 @@ engine.registerFilter('t', function (key, ...args) { const vars = Object.fromEnt
 engine.registerFilter('asset_url', (f) => `/assets/${f}`);
 engine.registerFilter('shopify_asset_url', (f) => `/shopify-assets/${f}`);
 engine.registerFilter('stylesheet_tag', (u) => `<link rel="stylesheet" href="${u}">`);
-engine.registerFilter('font_face', () => '');
-engine.registerFilter('font_url', () => '');
-engine.registerFilter('font_modify', (f) => f);
+engine.registerFilter('font_face', (f) => (f && f.family === 'Montserrat' ? `@font-face { font-family: Montserrat; font-weight: ${f.weight}; font-style: ${f.style}; font-display: swap; src: url(/fonts/montserrat-latin-${f.weight}-${f.style}.woff2) format('woff2'); }` : ''));
+engine.registerFilter('font_url', (f) => (f && f.family === 'Montserrat' ? `/fonts/montserrat-latin-${f.weight}-${f.style}.woff2` : ''));
+engine.registerFilter('font_modify', (f, prop, val) => {
+  if (!f || f.family !== 'Montserrat') return f;
+  if (prop === 'weight') { const w = val === 'bolder' ? Math.min(f.weight + 300, 900) : val === 'lighter' ? Math.max(f.weight - 300, 100) : Number(val) || FONT_WEIGHTS[val] || f.weight; return { ...f, weight: w }; }
+  if (prop === 'style') return { ...f, style: val === 'normal' ? 'normal' : 'italic' };
+  return f;
+});
 engine.registerFilter('preload_tag', () => '');
 engine.registerFilter('json', (v) => JSON.stringify(v ?? null));
 engine.registerFilter('handle', (s) => String(s ?? '').toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
@@ -195,7 +204,7 @@ engine.registerTag('sections', class extends Tag {
   constructor(token, remain, liquid) { super(token, remain, liquid); this.name = token.args.trim().replace(/['"]/g, ''); }
   * render(ctx, emitter) {
     const group = readJSON(`sections/${this.name}.json`);
-    for (const key of group.order) emitter.write(yield renderSectionFile(group.sections[key].type, `sections--${this.name}__${key}`, group.sections[key], ctx.getAll()));
+    for (const key of group.order) if (!group.sections[key].disabled) emitter.write(yield renderSectionFile(group.sections[key].type, `sections--${this.name}__${key}`, group.sections[key], ctx.getAll()));
   }
 });
 engine.registerTag('layout', class extends Tag { * render() { return ''; } });
@@ -370,6 +379,10 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/assets/')) {
       const f = path.join(THEME, 'assets', path.basename(url.pathname));
       return send(res, 200, fs.readFileSync(f), f.endsWith('.css') ? 'text/css' : 'application/javascript');
+    }
+    if (url.pathname.startsWith('/fonts/')) {
+      const f = path.join(__dirname, 'node_modules/@fontsource/montserrat/files', path.basename(url.pathname));
+      return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'font/woff2') : send(res, 404, '');
     }
     if (url.pathname.startsWith('/mock-img/')) {
       const im = M.images.get(path.basename(url.pathname, '.svg'));

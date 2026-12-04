@@ -4,14 +4,14 @@
 -%}
 <div {% render 'section-attrs', section: section, class: 'product-tabs-section' %}>
   <div class="page-width">
-    {%- if s.heading != blank -%}
-      <div class="section-header section-header--center">
-        {%- if s.subheading != blank -%}<p class="label section-header__eyebrow">{{ s.subheading | escape }}</p>{%- endif -%}
-        <h2 class="h2">{{ s.heading | escape }}</h2>
+    {%- if s.heading != blank or s.subheading != blank -%}
+      <div class="section-header section-header--{{ s.heading_align }}">
+        {%- if s.subheading != blank -%}<p class="section-header__kicker">{{ s.subheading | escape }}</p>{%- endif -%}
+        {%- if s.heading != blank -%}<h2 class="section-title{% if s.heading_case == 'upper' %} section-title--upper{% endif %}">{{ s.heading | escape }}</h2>{%- endif -%}
       </div>
     {%- endif -%}
     {%- if section.blocks.size > 0 -%}
-      <tabs-component class="tabs">
+      <tabs-component class="tabs tabs--underline">
         <div class="tabs__list" role="tablist" aria-label="{{ s.heading | escape }}">
           {%- for block in section.blocks -%}
             {%- assign tab_title = block.settings.title | default: block.settings.collection.title | default: 'Tab' -%}
@@ -48,7 +48,7 @@
                 <button type="button" class="slider-button slider-button--next" data-next aria-label="{{ 'accessibility.next' | t }}">{% render 'icon', name: 'chevron-right' %}</button>
               </slider-component>
               {%- if s.show_view_all -%}
-                <div class="section-footer"><a href="{{ col.url }}" class="button button--secondary">{{ 'sections.featured_collection.view_all' | t }}</a></div>
+                <div class="section-footer"><a href="{{ col.url }}" class="button button--pill">{{ s.view_all_label | default: 'View all' | escape }}</a></div>
               {%- endif -%}
             {%- elsif request.design_mode -%}
               <ul class="grid list-unstyled" role="list" style="--cols-d: {{ s.columns_desktop }}; --cols-m: {{ s.columns_mobile }};">
@@ -70,11 +70,14 @@
   "max_blocks": 6,
   "settings": [
     { "type": "text", "id": "subheading", "label": "Subheading" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Trending Now" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Most Trending" },
+    { "type": "select", "id": "heading_case", "label": "Heading style", "default": "upper", "options": [ { "value": "sentence", "label": "As typed" }, { "value": "upper", "label": "Uppercase" } ] },
+    { "type": "select", "id": "heading_align", "label": "Heading alignment", "default": "center", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ] },
     { "type": "range", "id": "limit", "label": "Products per tab", "min": 2, "max": 16, "step": 1, "default": 8 },
     { "type": "range", "id": "columns_desktop", "label": "Products per row (desktop)", "min": 2, "max": 6, "step": 1, "default": 4 },
     { "type": "range", "id": "columns_mobile", "label": "Products per row (mobile)", "min": 1, "max": 2, "step": 1, "default": 2 },
     { "type": "checkbox", "id": "show_view_all", "label": "Show \"View all\" button", "default": true },
+    { "type": "text", "id": "view_all_label", "label": "Button label", "default": "View All Products" },
     { "type": "header", "content": "Spacing & visibility" },
       { "type": "select", "id": "background", "label": "Background", "default": "primary", "options": [ { "value": "primary", "label": "Primary" }, { "value": "alt", "label": "Secondary" }, { "value": "custom", "label": "Custom color" } ] },
       { "type": "color", "id": "custom_bg", "label": "Custom background color" },

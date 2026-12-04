@@ -19,7 +19,7 @@
 
 {%- comment -%} Banner {%- endcomment -%}
 <div
-  class="collection-banner{% unless show_banner_image %} collection-banner--plain{% endunless %}"
+  class="collection-banner collection-banner--{{ s.header_align }}{% unless show_banner_image %} collection-banner--plain{% endunless %}"
   style="--overlay: {{ s.overlay | divided_by: 100.0 }}; --banner-text: {{ s.banner_text_color }}; --banner-h-d: {{ s.banner_height_desktop }}px; --banner-h-m: {{ s.banner_height_mobile }}px;"
 >
   {%- if show_banner_image -%}
@@ -30,8 +30,7 @@
   <div class="collection-banner__content page-width">
     {%- if s.show_breadcrumbs -%}
       <nav class="breadcrumbs" aria-label="{{ 'general.breadcrumbs' | t }}">
-        <a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a><span aria-hidden="true">/</span>
-        <a href="{{ routes.collections_url }}">{{ 'collections.general.title' | t }}</a><span aria-hidden="true">/</span>
+        <a href="{{ routes.root_url }}">{{ 'general.home' | t }}</a>{% render 'icon', name: 'chevron-right', size: 12 %}
         <span aria-current="page">{{ collection.title | escape }}</span>
       </nav>
     {%- endif -%}
@@ -41,6 +40,18 @@
     {%- endif -%}
   </div>
 </div>
+
+{%- comment -%} Sub-collection links: a menu whose handle matches the collection handle (e.g. menu "luxury-formals") {%- endcomment -%}
+{%- assign sub_menu = linklists[collection.handle] -%}
+{%- if s.show_subcollections and sub_menu.links.size > 0 -%}
+  <nav class="page-width subcollections" aria-label="{{ sub_menu.title | escape }}">
+    <ul class="subcollections__list list-unstyled" role="list">
+      {%- for link in sub_menu.links -%}
+        <li><a href="{{ link.url }}" class="subcollections__pill"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a></li>
+      {%- endfor -%}
+    </ul>
+  </nav>
+{%- endif -%}
 
 <div {% render 'section-attrs', section: section, class: 'main-collection', reveal: false %}>
   <facet-filters
@@ -54,7 +65,7 @@
       <div class="facets-toolbar__group">
         {%- if has_filters -%}
           <button type="button" class="facets-toolbar__button facets-toolbar__filter-toggle" data-filter-open aria-controls="FacetsDrawer-{{ section.id }}" aria-expanded="false">
-            {% render 'icon', name: 'filter', size: 18 %} {{ 'products.facets.filter' | t }}
+            {% render 'icon', name: 'sliders', size: 20 %} {{ 'products.facets.show_filters' | t }}
           </button>
         {%- endif -%}
         {%- if s.show_count -%}
@@ -65,7 +76,8 @@
         {%- if s.enable_sorting -%}
           <div class="facets-sort">
             <label for="SortBy-{{ section.id }}">{{ 'products.facets.sort_by' | t }}</label>
-            <div class="select">
+            <div class="select facets-sort__select">
+              {% render 'icon', name: 'sort', size: 16 %}
               <select id="SortBy-{{ section.id }}" class="select__select" name="sort_by" form="{{ form_id }}" data-sort>
                 {%- for option in collection.sort_options -%}
                   <option value="{{ option.value | escape }}"{% if option.value == sort_by %} selected{% endif %}>{{ option.name | escape }}</option>
@@ -77,12 +89,9 @@
         {%- endif -%}
         {%- if s.show_density -%}
           <div class="grid-density" role="group" aria-label="{{ 'products.facets.grid_density' | t }}">
-            <button type="button" data-density="small" aria-pressed="false" aria-label="{{ 'products.facets.density_more' | t }}">
-              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="4" height="4"/><rect x="6" width="4" height="4"/><rect x="12" width="4" height="4"/><rect y="6" width="4" height="4"/><rect x="6" y="6" width="4" height="4"/><rect x="12" y="6" width="4" height="4"/><rect y="12" width="4" height="4"/><rect x="6" y="12" width="4" height="4"/><rect x="12" y="12" width="4" height="4"/></svg>
-            </button>
-            <button type="button" data-density="large" aria-pressed="false" aria-label="{{ 'products.facets.density_less' | t }}">
-              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect width="7" height="7"/><rect x="9" width="7" height="7"/><rect y="9" width="7" height="7"/><rect x="9" y="9" width="7" height="7"/></svg>
-            </button>
+            <button type="button" data-density="1" aria-pressed="false" aria-label="{{ 'products.facets.density_one' | t }}">{% render 'icon', name: 'grid-1', size: 20 %}</button>
+            <button type="button" data-density="2" aria-pressed="true" aria-label="{{ 'products.facets.density_two' | t }}">{% render 'icon', name: 'grid-2', size: 20 %}</button>
+            <button type="button" data-density="4" aria-pressed="false" aria-label="{{ 'products.facets.density_four' | t }}">{% render 'icon', name: 'grid-4', size: 20 %}</button>
           </div>
         {%- endif -%}
       </div>
@@ -150,7 +159,7 @@
   "class": "section-main-collection",
   "settings": [
     { "type": "header", "content": "Banner" },
-    { "type": "checkbox", "id": "show_image", "label": "Show collection image", "default": true },
+    { "type": "checkbox", "id": "show_image", "label": "Show collection image", "default": false },
     { "type": "image_picker", "id": "banner_image", "label": "Fallback banner image", "info": "Used when the collection has no image." },
     { "type": "range", "id": "banner_height_desktop", "label": "Banner height (desktop)", "min": 200, "max": 700, "step": 20, "unit": "px", "default": 360 },
     { "type": "range", "id": "banner_height_mobile", "label": "Banner height (mobile)", "min": 140, "max": 500, "step": 20, "unit": "px", "default": 220 },
@@ -158,6 +167,8 @@
     { "type": "color", "id": "banner_text_color", "label": "Banner text over image", "default": "#FFFFFF" },
     { "type": "checkbox", "id": "show_description", "label": "Show collection description", "default": true },
     { "type": "checkbox", "id": "show_breadcrumbs", "label": "Show breadcrumbs", "default": true },
+    { "type": "select", "id": "header_align", "label": "Title alignment", "default": "left", "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ] },
+    { "type": "checkbox", "id": "show_subcollections", "label": "Show sub-collection links", "default": true, "info": "Create a menu with the same handle as the collection (for example \"luxury-formals\") and its links appear as buttons under the title." },
     { "type": "header", "content": "Product grid" },
     { "type": "range", "id": "products_per_page", "label": "Products per page", "min": 8, "max": 48, "step": 4, "default": 24 },
     { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 5, "step": 1, "default": 4 },

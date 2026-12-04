@@ -40,7 +40,7 @@ Issues the checker found during development, all fixed:
 - an unused variable;
 - a dynamically built translation key.
 
-## 2. Functional tests: 30/30 passing
+## 2. Functional tests: 34/34 passing
 
 Run with `NODE_PATH=$(npm root -g) npm run test:functional` in `dev-preview/`.
 
@@ -53,7 +53,7 @@ Run with `NODE_PATH=$(npm root -g) npm run test:functional` in `dev-preview/`.
 | 5 | Cart drawer: focus moves into the drawer; Escape closes it; focus returns to the cart icon | Pass |
 | 6 | Quantity above stock → Shopify-style 422 error shown, nothing added | Pass |
 | 7 | Cart page: line rendered; quantity change re-renders totals (Rs.17,900) | Pass |
-| 8 | Quick add (single-variant product card) | Pass |
+| 8 | Wishlist: card heart saves to the browser, sets `aria-pressed`, updates the header count; the drawer and the wishlist page list the product; removing it shows the empty state | Pass |
 | 9 | Quick view modal: loads the product, selects a variant, adds to cart | Pass |
 | 10 | Predictive search: results appear; ArrowDown sets `aria-activedescendant` | Pass |
 | 11 | Collection filter (availability): count 12 → 11; URL updated | Pass |
@@ -61,7 +61,7 @@ Run with `NODE_PATH=$(npm root -g) npm run test:functional` in `dev-preview/`.
 | 13 | Load more (8 per page): 8 → 12 products | Pass |
 | 14 | Mega menu opens on hover | Pass |
 | 15 | Mega menu keyboard: ArrowDown opens it and focuses the first link; Escape closes it | Pass |
-| 16 | Mobile menu drawer opens; submenu and Back work | Pass |
+| 16 | Mobile menu drawer: tabs switch (one visible panel), accordions expand to show sub-links | Pass |
 | 17 | Slideshow: dot navigation changes slide | Pass |
 | 18 | Trending tabs: switching tab shows exactly one panel; `aria-selected` set | Pass |
 | 19 | Size chart modal opens with the page's table | Pass |
@@ -76,6 +76,10 @@ Run with `NODE_PATH=$(npm root -g) npm run test:functional` in `dev-preview/`.
 | 28 | Sold-out product: add button disabled | Pass |
 | 29 | 404 status and customer login form render | Pass |
 | 30 | Header: no gap above the hero; header stays stuck while scrolling | Pass |
+| 31 | Mobile bottom bar: Search, Favourite and My bag open the search modal, wishlist drawer and cart drawer; the bar is hidden on desktop | Pass |
+| 32 | Collection: 4-column density shows 4 columns and hides card details | Pass |
+| 33 | Product: quantity stepper increments; wishlist button toggles state and label; Shipping time row shows when it has a value | Pass |
+| 34 | Home: new sections render (collection carousels, category tiles, showcase, customer photos); tile links point to collections; Share copies the product link (clipboard fallback) | Pass |
 
 **Browser console during the run:** no JavaScript errors. Two network-status entries appeared, and both were expected:
 
@@ -110,7 +114,7 @@ Problems these checks found, all fixed:
 
 ## 4. Accessibility: axe-core
 
-Run with `npm run test:a11y`. Ten pages were scanned at 1280 px and 390 px, including Urdu.
+Run with `npm run test:a11y`. Ten pages were scanned at 1280 px and 390 px, including Urdu. **Final result after the redesign: 0 violations.**
 
 **Found and fixed:**
 
@@ -122,7 +126,15 @@ Run with `npm run test:a11y`. Ten pages were scanned at 1280 px and 390 px, incl
 | Heading levels skipped (h1 → h3) on the collection and blog grids | Visually hidden, translated `<h2>` added |
 | Invalid `role="listitem"` on gallery thumbnail buttons | Changed to a button group |
 
-**Remaining:** `image-redundant-alt`, minor, on 2 home-page images. A mock image's alt text repeats the caption next to it. The alt text comes from the merchant's image data, so merchants should write alt text that describes the image rather than repeating the title.
+**Found and fixed during the redesign:**
+
+| Problem | Fix |
+|---|---|
+| The lighter secondary gray (#8C8A99) failed contrast on tabs, breadcrumbs and captions | Default changed to #6E6C7A (5.1:1 on white) |
+| "Only 3 left" pill text failed contrast on its gray pill | Darker amber |
+| The newsletter (moved into the footer group) sat outside any landmark | It is now a labelled `<section>` |
+
+Merchants who change colors in Theme settings should keep secondary text at 4.5:1 or more.
 
 **Behavioural accessibility checks:** these are covered by the functional tests (#5, #10, #15, #26):
 
@@ -139,6 +151,12 @@ Run with `npm run test:a11y`. Ten pages were scanned at 1280 px and 390 px, incl
 | Mega menu focus failed: a running `visibility` transition left the panel hidden | Visibility now switches immediately on open and is delayed only on close |
 | Product recommendations never loaded: IntersectionObserver was watching an empty `display: none` element | Observer now watches the section wrapper |
 
+## 4b. Redesign checks (reference layout)
+
+- Screenshots at 390 px and 1440 px of the home, collection, filter drawer, product, menu drawer and wishlist were compared by eye with the merchant's reference screenshots.
+- The harness now loads Montserrat from the `@fontsource/montserrat` package to stand in for Shopify's font CDN, so screenshots use the real typeface. In a store, Shopify serves the font chosen in Theme settings.
+- Bugs found while doing this, all fixed: a footer schema class colliding with the `.section-footer` utility (footer squeezed to its content width), `ul[role=list]` padding overriding the carousel peek padding, and a stray duplicated CSS block.
+
 ## 5. Must be verified in a real Shopify store (not testable here)
 
 1. Uploading the ZIP: **Online Store → Themes → Add theme → Upload zip file**. Theme Check passing and the root structure make problems unlikely, but the upload itself was not done.
@@ -153,14 +171,16 @@ Run with `npm run test:a11y`. Ten pages were scanned at 1280 px and 390 px, incl
 10. Gift card page, password page with a real password, contact and newsletter submissions (captcha, emails).
 11. Lighthouse and Core Web Vitals on real Shopify hosting and CDN.
 12. Real devices and browsers: Safari/iOS, Firefox and Samsung Internet. Only Chromium was used here.
+13. **Wishlist:** product cards are fetched with `?section_id=product-card-fragment`; check that saved products still render if a product is unpublished (they are skipped).
+14. **Section groups:** the Newsletter section was moved into the footer group. Check that it appears and can be edited there in the theme editor.
 
 ## 6. Known limitations
 
 | Area | Limitation |
 |---|---|
-| **Reference site** | mariab.pk could not be reached from the build sandbox (DNS blocked). The design follows general, publicly known conventions of Pakistani luxury-fashion stores, not a live inspection. Nothing from that site was copied. |
-| **Wishlist** | Not included, because no real wishlist could be built without an app. Use a wishlist app if needed. |
-| **Instagram** | The Social gallery uses images you upload. There is **no live Instagram sync**; that needs an Instagram feed app. |
+| **Reference site** | mariab.pk blocks automated access (bot check), so it was not inspected live. The layout follows the merchant's own mobile screenshots of that site: spacing, layout patterns, Montserrat type and colors. No code, logo, name, images or text from that site were copied. Desktop layouts are extrapolated from the same design system and may differ from the real site. |
+| **Wishlist** | Built in and working, but stored **only in the shopper's browser on that device** (localStorage). It is not tied to a customer account, not synced between devices, and is lost if browser data is cleared. For account-based wishlists, use an app and turn the theme wishlist off. |
+| **Instagram** | The Social gallery and Customer photos sections use images you upload. There is **no live Instagram sync**; that needs an Instagram feed app. Customer photos has no like or comment counts, because there is no real data behind them. |
 | **Product ratings** | Ratings show only when a reviews app writes Shopify's standard `reviews.rating` metafield, for example Shopify Product Reviews, Judge.me or Loox. |
 | **Complementary products** | Need the Search & Discovery app, where you set the complementary products. Without it the section stays hidden. |
 | **Filters** | Need the Search & Discovery app, which is free, to choose which filters appear. |

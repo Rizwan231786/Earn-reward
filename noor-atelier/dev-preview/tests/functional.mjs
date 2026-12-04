@@ -108,14 +108,29 @@ await test('cart page: renders line, quantity change syncs totals', async () => 
   assert(after.includes('17,900') || after.includes('17900'), 'subtotal did not update to Rs.17,900');
   assert(before !== after, 'page did not change');
 });
-await test('quick add from product card', async () => {
-  await reset();
+await test('wishlist: heart on card saves, counts, persists, drawer + page list it', async () => {
   await go('/collections/all');
-  const f = page.locator('[data-product-card] product-form button[type=submit]').first();
-  await f.click({ force: true });
-  await page.waitForTimeout(1000);
-  const c = await cart();
-  assert(c.item_count === 1, `item_count ${c.item_count}`);
+  await page.evaluate(() => localStorage.removeItem('noor:wishlist'));
+  await go('/collections/all');
+  const heart = page.locator('[data-product-card] [data-wishlist-toggle]').first();
+  const handle = await heart.getAttribute('data-wishlist-toggle');
+  await heart.click();
+  assert((await heart.getAttribute('aria-pressed')) === 'true', 'aria-pressed not true');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('noor:wishlist')));
+  assert(stored.length === 1 && stored[0] === handle, `stored ${JSON.stringify(stored)}`);
+  assert((await page.locator('header-component [data-wishlist-count]').textContent()).trim() === '1', 'header count not 1');
+  await go('/');
+  await page.locator('header-component [data-wishlist-link]').click();
+  await page.waitForSelector('wishlist-drawer.is-open wishlist-items [data-product-card]', { timeout: 5000 });
+  const inDrawer = page.locator(`wishlist-drawer [data-wishlist-toggle="${handle}"]`);
+  assert((await inDrawer.getAttribute('aria-pressed')) === 'true', 'drawer card heart not pressed');
+  await page.keyboard.press('Escape');
+  await go('/pages/wishlist');
+  await page.waitForSelector('.wishlist-page [data-product-card]', { timeout: 5000 });
+  await page.locator(`.wishlist-page [data-wishlist-toggle="${handle}"]`).click();
+  await page.waitForTimeout(400);
+  assert(await page.locator('.wishlist-page [data-product-card]').count() === 0, 'card not removed');
+  assert(await page.locator('.wishlist-page [data-empty]').isVisible(), 'empty state not shown');
 });
 await test('quick view modal opens, selects variant, adds to cart', async () => {
   await reset();
@@ -183,16 +198,53 @@ await test('header: mega menu opens on hover', async () => {
   const panel = item.locator('.mega-menu, .main-nav__panel, [class*=dropdown], [class*=mega]').first();
   assert(await panel.isVisible(), 'mega panel not visible on hover');
 });
-await test('mobile: menu drawer opens and submenu navigates', async () => {
+await test('mobile: menu drawer tabs switch and accordions expand', async () => {
   await page.setViewportSize({ width: 390, height: 800 });
   await go('/');
-  await page.locator('[data-menu-open]').first().click();
+  await page.locator('header-component [data-menu-open]').first().click();
   await page.waitForTimeout(400);
-  const sub = page.locator('menu-drawer [data-submenu]').first();
-  assert(await sub.isVisible(), 'submenu trigger not visible');
-  await sub.click();
-  await page.waitForTimeout(400);
-  assert(await page.locator('menu-drawer [data-back]:visible').count() >= 1, 'back button not visible');
+  const tabs = page.locator('menu-drawer [role=tab]');
+  assert(await tabs.count() >= 2, 'menu tabs missing');
+  await tabs.nth(1).click();
+  assert((await tabs.nth(1).getAttribute('aria-selected')) === 'true', 'tab not selected');
+  assert(await page.locator('menu-drawer [role=tabpanel]:visible').count() === 1, 'expected one visible panel');
+  await tabs.nth(0).click();
+  const acc = page.locator('menu-drawer [role=tabpanel]:visible details.menu-list__item > summary').first();
+  await acc.click();
+  assert(await page.locator('menu-drawer [role=tabpanel]:visible details.menu-list__item[open] .menu-list__sub a').first().isVisible(), 'submenu links not visible');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+await test('mobile bottom nav: search, favourites and bag open their overlays', async () => {
+  await reset();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await go('/collections/all');
+  const nav = page.locator('nav.bottom-nav');
+  assert(await nav.isVisible(), 'bottom nav hidden');
+  await nav.locator('[data-search-open]').click();
+  await page.waitForTimeout(300);
+  assert(await page.locator('search-modal.is-open').count() === 1, 'search did not open');
+  await page.keyboard.press('Escape');
+  await nav.locator('[data-wishlist-open]').click();
+  await page.waitForTimeout(300);
+  assert(await page.locator('wishlist-drawer.is-open').count() === 1, 'wishlist drawer did not open');
+  await page.keyboard.press('Escape');
+  await nav.locator('[data-cart-open]').click();
+  await page.waitForTimeout(300);
+  assert(await page.locator('cart-drawer.is-open').count() === 1, 'cart drawer did not open');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert(!(await nav.isVisible()), 'bottom nav should be hidden on desktop');
+});
+await test('collection: 4-column density hides card details', async () => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await go('/collections/all');
+  await page.locator('[data-density="4"]').click();
+  const cols = await page.locator('[data-product-grid]').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  assert(cols === 4, `columns ${cols}`);
+  assert(!(await page.locator('[data-product-grid] .card__info').first().isVisible()), 'card info still visible');
+  await page.locator('[data-density="2"]').click();
+  await page.evaluate(() => localStorage.removeItem('noor:density'));
   await page.setViewportSize({ width: 1280, height: 900 });
 });
 await test('slideshow: next/dot changes active slide', async () => {
@@ -207,11 +259,11 @@ await test('slideshow: next/dot changes active slide', async () => {
 });
 await test('tabs: switching tab shows other panel', async () => {
   await go('/');
-  const tabs = page.locator('tabs-component [role=tab]');
+  const tabs = page.locator('.product-tabs-section tabs-component [role=tab]');
   assert(await tabs.count() >= 2, 'tabs missing');
   await tabs.nth(1).click();
   assert((await tabs.nth(1).getAttribute('aria-selected')) === 'true', 'aria-selected not set');
-  const panels = page.locator('tabs-component [role=tabpanel]:visible');
+  const panels = page.locator('.product-tabs-section tabs-component [role=tabpanel]:visible');
   assert(await panels.count() === 1, `visible panels ${await panels.count()}`);
 });
 await test('product: size chart modal opens with page content', async () => {
@@ -236,6 +288,37 @@ await test('recently viewed renders previously visited product', async () => {
   await page.locator('recently-viewed').scrollIntoViewIfNeeded().catch(() => {});
   await page.waitForTimeout(1500);
   assert(await page.locator('recently-viewed a[href*="mint-printed-silk"]').count() >= 1, 'mint not in recently viewed');
+});
+await test('product: quantity stepper and wishlist button work', async () => {
+  await go('/products/emerald-embroidered-formal');
+  await page.evaluate(() => localStorage.removeItem('noor:wishlist'));
+  await page.locator('.product__qty-row [name=plus]').click();
+  assert((await page.locator('.product__qty-row input').inputValue()) === '2', 'quantity not 2');
+  const heart = page.locator('.product__wishlist');
+  await heart.click();
+  assert((await heart.getAttribute('aria-pressed')) === 'true', 'wishlist not pressed');
+  const label = await heart.getAttribute('aria-label');
+  assert(/Remove/.test(label), `label ${label}`);
+  await heart.click();
+  assert((await heart.getAttribute('aria-pressed')) === 'false', 'wishlist not released');
+  assert(await page.locator('.product__info-row').isVisible(), 'shipping time row missing');
+});
+await test('home: new sections render; share button copies the product link', async () => {
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await go('/');
+  for (const sel of ['.collection-carousel-section .col-card', '.category-tiles .tile', '.showcase-section .showcase__link', '.ugc-section .ugc-card']) {
+    assert(await page.locator(sel).count() > 0, `missing ${sel}`);
+  }
+  const tile = await page.locator('.category-tiles .tile').first().getAttribute('href');
+  assert(/\/collections\//.test(tile), `tile href ${tile}`);
+  const share = page.locator('.ugc-section share-button').first();
+  await share.scrollIntoViewIfNeeded();
+  const url = await share.getAttribute('data-url');
+  await page.evaluate(() => { delete navigator.share; });
+  await share.locator('button').click();
+  await page.waitForTimeout(300);
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  assert(clip === url, `clipboard ${clip} vs ${url}`);
 });
 await test('product recommendations load', async () => {
   await go('/products/mint-printed-silk-co-ord');

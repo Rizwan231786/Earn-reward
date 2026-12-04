@@ -26,104 +26,106 @@
       ],
       "settings": {}
     },
-    "categories": {
-      "type": "category-grid",
+    "new_arrivals": {
+      "type": "collection-carousel",
       "blocks": {
-        "category_1": {
-          "type": "category",
+        "collection_1": {
+          "type": "collection",
           "settings": {
             "title": "Luxury Pret"
           }
         },
-        "category_2": {
-          "type": "category",
+        "collection_2": {
+          "type": "collection",
           "settings": {
             "title": "Luxury Formals"
           }
         },
-        "category_3": {
-          "type": "category",
-          "settings": {
-            "title": "Stitched"
-          }
-        },
-        "category_4": {
-          "type": "category",
+        "collection_3": {
+          "type": "collection",
           "settings": {
             "title": "Unstitched"
           }
         },
-        "category_5": {
-          "type": "category",
+        "collection_4": {
+          "type": "collection",
           "settings": {
-            "title": "Luxe Edit"
+            "title": "Stitched"
           }
         },
-        "category_6": {
-          "type": "category",
-          "settings": {
-            "title": "Jewelry"
-          }
-        },
-        "category_7": {
-          "type": "category",
-          "settings": {
-            "title": "Accessories"
-          }
-        },
-        "category_8": {
-          "type": "category",
+        "collection_5": {
+          "type": "collection",
           "settings": {
             "title": "Kids"
           }
         }
       },
       "block_order": [
-        "category_1",
-        "category_2",
-        "category_3",
-        "category_4",
-        "category_5",
-        "category_6",
-        "category_7",
-        "category_8"
+        "collection_1",
+        "collection_2",
+        "collection_3",
+        "collection_4",
+        "collection_5"
       ],
       "settings": {
-        "heading": "Shop by Category"
-      }
-    },
-    "new_arrivals": {
-      "type": "featured-collection",
-      "settings": {
         "heading": "New Arrivals",
-        "subheading": "Just in",
-        "layout": "carousel"
+        "card_style": "overlay",
+        "mobile_layout": "center",
+        "pagination": "none",
+        "padding_top_mobile": 32,
+        "padding_bottom_mobile": 16
       }
     },
-    "promo_two": {
-      "type": "promo-images",
+    "category_tiles": {
+      "type": "category-tiles",
       "blocks": {
-        "image_1": {
-          "type": "image",
+        "tile_1": {
+          "type": "tile",
           "settings": {
-            "heading": "Luxury Formals",
-            "button_label": "Discover"
+            "title": "Luxury Pret",
+            "mobile_width": "full",
+            "desktop_span": 2,
+            "desktop_ratio": "4 / 3"
           }
         },
-        "image_2": {
-          "type": "image",
+        "tile_2": {
+          "type": "tile",
           "settings": {
-            "heading": "Luxury Pret",
-            "button_label": "Discover"
+            "title": "Couture",
+            "mobile_width": "full",
+            "desktop_span": 2,
+            "desktop_ratio": "4 / 3"
+          }
+        },
+        "tile_3": {
+          "type": "tile",
+          "settings": {
+            "title": "Jewelry",
+            "mobile_width": "half",
+            "desktop_span": 2,
+            "desktop_ratio": "4 / 3"
+          }
+        },
+        "tile_4": {
+          "type": "tile",
+          "settings": {
+            "title": "Accessories",
+            "mobile_width": "half",
+            "desktop_span": 2,
+            "desktop_ratio": "4 / 3"
           }
         }
       },
       "block_order": [
-        "image_1",
-        "image_2"
+        "tile_1",
+        "tile_2",
+        "tile_3",
+        "tile_4"
       ],
       "settings": {
-        "columns_desktop": 2
+        "padding_top_mobile": 8,
+        "padding_bottom_mobile": 16,
+        "padding_top_desktop": 16
       }
     },
     "trending": {
@@ -146,15 +148,23 @@
           "settings": {
             "title": "Unstitched"
           }
+        },
+        "tab_4": {
+          "type": "tab",
+          "settings": {
+            "title": "Sale"
+          }
         }
       },
       "block_order": [
         "tab_1",
         "tab_2",
-        "tab_3"
+        "tab_3",
+        "tab_4"
       ],
       "settings": {
-        "heading": "Trending Now"
+        "heading": "Most Trending",
+        "heading_case": "upper"
       }
     },
     "banner": {
@@ -177,95 +187,113 @@
         "columns_desktop": 1,
         "full_width": true,
         "ratio_desktop": "21 / 9",
-        "ratio_mobile": "3 / 4",
+        "ratio_mobile": "4 / 5",
         "padding_top_desktop": 0,
-        "padding_top_mobile": 0
+        "padding_top_mobile": 0,
+        "padding_bottom_desktop": 0,
+        "padding_bottom_mobile": 0
       }
     },
-    "featured_collections": {
-      "type": "collection-list",
+    "shop_by_collection": {
+      "type": "collection-carousel",
       "blocks": {
         "collection_1": {
           "type": "collection",
-          "settings": {}
+          "settings": {
+            "title": "Festive Pret"
+          }
         },
         "collection_2": {
           "type": "collection",
-          "settings": {}
+          "settings": {
+            "title": "Evening Wear"
+          }
         },
         "collection_3": {
           "type": "collection",
-          "settings": {}
+          "settings": {
+            "title": "Silk Edit"
+          }
+        },
+        "collection_4": {
+          "type": "collection",
+          "settings": {
+            "title": "Little Ones"
+          }
+        },
+        "collection_5": {
+          "type": "collection",
+          "settings": {
+            "title": "Jewelry"
+          }
         }
       },
       "block_order": [
         "collection_1",
         "collection_2",
-        "collection_3"
+        "collection_3",
+        "collection_4",
+        "collection_5"
       ],
       "settings": {
-        "heading": "Featured Collections"
+        "eyebrow": "New Arrivals",
+        "heading": "Shop By Collection",
+        "description": "<p>Explore our latest collections, crafted with care and attention to detail.</p>",
+        "card_style": "below",
+        "mobile_layout": "peek",
+        "image_ratio": "tall",
+        "pagination": "segments",
+        "per_desktop": 4
       }
     },
-    "brand_story": {
-      "type": "image-with-text",
-      "settings": {}
+    "bridal": {
+      "type": "collection-showcase",
+      "settings": {
+        "heading": "Bridal",
+        "view_all_label": "View all",
+        "per_desktop": 4
+      }
     },
-    "social": {
-      "type": "social-gallery",
+    "worn_loved": {
+      "type": "ugc-gallery",
       "blocks": {
-        "image_1": {
-          "type": "image",
+        "post_1": {
+          "type": "post",
           "settings": {}
         },
-        "image_2": {
-          "type": "image",
+        "post_2": {
+          "type": "post",
           "settings": {}
         },
-        "image_3": {
-          "type": "image",
+        "post_3": {
+          "type": "post",
           "settings": {}
         },
-        "image_4": {
-          "type": "image",
-          "settings": {}
-        },
-        "image_5": {
-          "type": "image",
-          "settings": {}
-        },
-        "image_6": {
-          "type": "image",
+        "post_4": {
+          "type": "post",
           "settings": {}
         }
       },
       "block_order": [
-        "image_1",
-        "image_2",
-        "image_3",
-        "image_4",
-        "image_5",
-        "image_6"
+        "post_1",
+        "post_2",
+        "post_3",
+        "post_4"
       ],
-      "settings": {}
-    },
-    "newsletter": {
-      "type": "newsletter",
       "settings": {
-        "background": "primary"
+        "heading": "Worn & Loved ❤️",
+        "description": "<p>Our community, styled their way.</p>"
       }
     }
   },
   "order": [
     "slideshow",
-    "categories",
     "new_arrivals",
-    "promo_two",
+    "category_tiles",
     "trending",
     "banner",
-    "featured_collections",
-    "brand_story",
-    "social",
-    "newsletter"
+    "shop_by_collection",
+    "bridal",
+    "worn_loved"
   ]
 }

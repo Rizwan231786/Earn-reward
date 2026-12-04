@@ -1,0 +1,11 @@
+{%- comment -%}
+  Shared section heading: subheading, heading, description.
+  Param: s (section.settings with eyebrow, heading, heading_case, description, heading_align)
+{%- endcomment -%}
+{%- if s.heading != blank or s.eyebrow != blank or s.description != blank -%}
+  <div class="section-header section-header--{{ s.heading_align | default: 'center' }}">
+    {%- if s.eyebrow != blank -%}<p class="section-header__kicker">{{ s.eyebrow | escape }}</p>{%- endif -%}
+    {%- if s.heading != blank -%}<h2 class="section-title{% if s.heading_case == 'upper' %} section-title--upper{% endif %}">{{ s.heading | escape }}</h2>{%- endif -%}
+    {%- if s.description != blank -%}<div class="section-header__text rte">{{ s.description }}</div>{%- endif -%}
+  </div>
+{%- endif -%}

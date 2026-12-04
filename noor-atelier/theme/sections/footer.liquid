@@ -4,7 +4,7 @@
   assign cols = s.columns_desktop
 -%}
 <footer
-  class="footer{% unless s.show_desktop %} hide-desktop{% endunless %}"
+  class="footer footer--{{ s.layout }}{% unless s.show_desktop %} hide-desktop{% endunless %}"
   style="--footer-cols: {{ cols }}; --pt-d: {{ s.padding_top_desktop }}px; --pb-d: {{ s.padding_bottom_desktop }}px; --pt-m: {{ s.padding_top_mobile }}px; --pb-m: {{ s.padding_bottom_mobile }}px;"
   {{ section.shopify_attributes }}
 >
@@ -14,6 +14,45 @@
         {%- for block in section.blocks -%}
           {%- assign b = block.settings -%}
           {%- case block.type -%}
+            {%- when 'wordmark' -%}
+              <div class="footer__block footer__block--wordmark" {{ block.shopify_attributes }}>
+                <a href="{{ routes.root_url }}" class="footer__wordmark" aria-label="{{ shop.name | escape }}">
+                  {%- assign wm = b.image | default: settings.logo -%}
+                  {%- if wm != blank -%}
+                    {{ wm | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '600, 900, 1200, 1600', sizes: '100vw', alt: shop.name, class: 'footer__wordmark-image' }}
+                  {%- else -%}
+                    <svg class="footer__wordmark-text" viewBox="0 0 1000 130" aria-hidden="true" focusable="false"><text x="0" y="112" textLength="1000" lengthAdjust="spacingAndGlyphs">{{ shop.name | escape }}</text></svg>
+                  {%- endif -%}
+                </a>
+              </div>
+
+            {%- when 'contact' -%}
+              <div class="footer__block" {{ block.shopify_attributes }}>
+                <details class="footer-accordion" data-footer-accordion open>
+                  <summary>
+                    <h2 class="footer__heading">{{ b.heading | escape }}</h2>
+                    <span class="footer-accordion__icon" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
+                  </summary>
+                  <div class="footer__list">
+                    {%- if b.text != blank -%}<div class="footer__text rte">{{ b.text }}</div>{%- endif -%}
+                    <div class="footer__contact">
+                      {%- if settings.store_phone != blank -%}
+                        <a href="tel:{{ settings.store_phone | remove: ' ' }}">{% render 'icon', name: 'phone', size: 16 %}{{ settings.store_phone }}</a>
+                      {%- endif -%}
+                      {%- if settings.whatsapp_number != blank -%}
+                        <a href="https://wa.me/{{ settings.whatsapp_number | remove: '+' | remove: ' ' }}" target="_blank" rel="noopener">{% render 'icon', name: 'whatsapp', size: 16 %}{{ 'general.contact.whatsapp' | t }}</a>
+                      {%- endif -%}
+                      {%- if b.email != blank -%}
+                        <a href="mailto:{{ b.email }}">{% render 'icon', name: 'mail', size: 16 %}{{ b.email }}</a>
+                      {%- endif -%}
+                      {%- if b.address != blank -%}
+                        <span>{% render 'icon', name: 'pin', size: 16 %}{{ b.address | escape }}</span>
+                      {%- endif -%}
+                    </div>
+                  </div>
+                </details>
+              </div>
+
             {%- when 'brand' -%}
               <div class="footer__block footer__block--brand{% if b.span > 1 %} footer__block--wide{% endif %}" style="--wide-span: {{ b.span }};" {{ block.shopify_attributes }}>
                 {%- if b.show_logo -%}
@@ -53,7 +92,7 @@
                 <details class="footer-accordion" data-footer-accordion open>
                   <summary>
                     <h2 class="footer__heading">{{ b.heading | default: b.menu.title | escape }}</h2>
-                    {% render 'icon', name: 'chevron-down', size: 16 %}
+                    <span class="footer-accordion__icon" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
                   </summary>
                   {%- if b.menu != blank -%}
                     <ul class="footer__list list-unstyled" role="list">
@@ -70,7 +109,7 @@
                 <details class="footer-accordion" data-footer-accordion open>
                   <summary>
                     <h2 class="footer__heading">{{ b.heading | escape }}</h2>
-                    {% render 'icon', name: 'chevron-down', size: 16 %}
+                    <span class="footer-accordion__icon" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
                   </summary>
                   <div class="footer__text rte footer__list">{{ b.text }}</div>
                 </details>
@@ -88,7 +127,8 @@
     {%- endif -%}
 
     <div class="footer__bottom">
-      <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | link_to: routes.root_url }}.{% if s.copyright_text != blank %} {{ s.copyright_text | escape }}{% endif %}{% if s.show_powered_by %} {{ powered_by_link }}{% endif %}</p>
+      {%- if s.show_social_bottom -%}{% render 'social-icons' %}{%- endif -%}
+      <p class="footer__copyright">&copy; {{ 'now' | date: '%Y' }} {{ shop.name | link_to: routes.root_url }}.{% if s.copyright_text != blank %} {{ s.copyright_text | escape }}{% endif %}{% if s.show_powered_by %} {{ powered_by_link }}{% endif %}</p>
       {%- if s.show_localization -%}
         {% render 'localization-form', form_id: 'FooterLocalization' %}
       {%- endif -%}
@@ -113,54 +153,275 @@
 {% schema %}
 {
   "name": "Footer",
-  "class": "section-footer",
-  "max_blocks": 8,
+  "class": "section-site-footer",
+  "max_blocks": 10,
   "settings": [
-    { "type": "range", "id": "columns_desktop", "label": "Columns (desktop)", "min": 2, "max": 6, "step": 1, "default": 4 },
-    { "type": "text", "id": "copyright_text", "label": "Text after copyright" },
-    { "type": "checkbox", "id": "show_powered_by", "label": "Show \"Powered by Shopify\"", "default": false },
-    { "type": "checkbox", "id": "show_payment_icons", "label": "Show payment icons", "default": true, "info": "Icons reflect the payment methods enabled in your store." },
-    { "type": "checkbox", "id": "show_localization", "label": "Show country / language selector", "default": true, "info": "Appears when you sell in multiple markets or languages." },
-    { "type": "checkbox", "id": "show_policies", "label": "Show policy links", "default": true, "info": "Policies are edited in Settings > Policies." },
-    { "type": "header", "content": "Spacing" },
-    { "type": "range", "id": "padding_top_desktop", "label": "Top padding (desktop)", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 64 },
-    { "type": "range", "id": "padding_bottom_desktop", "label": "Bottom padding (desktop)", "min": 0, "max": 120, "step": 4, "unit": "px", "default": 24 },
-    { "type": "range", "id": "padding_top_mobile", "label": "Top padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
-    { "type": "range", "id": "padding_bottom_mobile", "label": "Bottom padding (mobile)", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 },
-    { "type": "checkbox", "id": "show_desktop", "label": "Show footer", "default": true }
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Columns (desktop)",
+      "min": 2,
+      "max": 6,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout",
+      "default": "stacked",
+      "options": [
+        {
+          "value": "stacked",
+          "label": "Large logo, rounded accordions (mobile), centred bottom row"
+        },
+        {
+          "value": "classic",
+          "label": "Classic columns"
+        }
+      ]
+    },
+    {
+      "type": "checkbox",
+      "id": "show_social_bottom",
+      "label": "Show social icons in bottom row",
+      "default": true,
+      "info": "Links come from Theme settings > Social media."
+    },
+    {
+      "type": "text",
+      "id": "copyright_text",
+      "label": "Text after copyright"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_powered_by",
+      "label": "Show \"Powered by Shopify\"",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_payment_icons",
+      "label": "Show payment icons",
+      "default": true,
+      "info": "Icons reflect the payment methods enabled in your store."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_localization",
+      "label": "Show country / language selector",
+      "default": true,
+      "info": "Appears when you sell in multiple markets or languages."
+    },
+    {
+      "type": "checkbox",
+      "id": "show_policies",
+      "label": "Show policy links",
+      "default": true,
+      "info": "Policies are edited in Settings > Policies."
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_desktop",
+      "label": "Top padding (desktop)",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_desktop",
+      "label": "Bottom padding (desktop)",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "checkbox",
+      "id": "show_desktop",
+      "label": "Show footer",
+      "default": true
+    }
   ],
   "blocks": [
+    {
+      "type": "wordmark",
+      "name": "Large logo",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Logo image",
+          "info": "Defaults to the store logo. Without a logo, the store name is shown in large letters."
+        }
+      ]
+    },
+    {
+      "type": "contact",
+      "name": "Contact",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Contact"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text"
+        },
+        {
+          "type": "text",
+          "id": "email",
+          "label": "Email"
+        },
+        {
+          "type": "text",
+          "id": "address",
+          "label": "Address"
+        },
+        {
+          "type": "paragraph",
+          "content": "Phone and WhatsApp come from Theme settings > Pakistan store options."
+        }
+      ]
+    },
     {
       "type": "brand",
       "name": "Brand & contact",
       "limit": 1,
       "settings": [
-        { "type": "checkbox", "id": "show_logo", "label": "Show logo", "default": true },
-        { "type": "checkbox", "id": "use_light_logo", "label": "Use light logo", "default": false },
-        { "type": "range", "id": "logo_width", "label": "Logo width", "min": 60, "max": 280, "step": 5, "unit": "px", "default": 140 },
-        { "type": "text", "id": "heading", "label": "Heading" },
-        { "type": "richtext", "id": "text", "label": "Description" },
-        { "type": "checkbox", "id": "show_contact", "label": "Show contact details", "default": true, "info": "Phone and WhatsApp come from Theme settings > Pakistan store options." },
-        { "type": "text", "id": "email", "label": "Email" },
-        { "type": "text", "id": "address", "label": "Address" },
-        { "type": "checkbox", "id": "show_social", "label": "Show social icons", "default": true },
-        { "type": "range", "id": "span", "label": "Column width (desktop)", "min": 1, "max": 2, "step": 1, "default": 1 }
+        {
+          "type": "checkbox",
+          "id": "show_logo",
+          "label": "Show logo",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "use_light_logo",
+          "label": "Use light logo",
+          "default": false
+        },
+        {
+          "type": "range",
+          "id": "logo_width",
+          "label": "Logo width",
+          "min": 60,
+          "max": 280,
+          "step": 5,
+          "unit": "px",
+          "default": 140
+        },
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Description"
+        },
+        {
+          "type": "checkbox",
+          "id": "show_contact",
+          "label": "Show contact details",
+          "default": true,
+          "info": "Phone and WhatsApp come from Theme settings > Pakistan store options."
+        },
+        {
+          "type": "text",
+          "id": "email",
+          "label": "Email"
+        },
+        {
+          "type": "text",
+          "id": "address",
+          "label": "Address"
+        },
+        {
+          "type": "checkbox",
+          "id": "show_social",
+          "label": "Show social icons",
+          "default": true
+        },
+        {
+          "type": "range",
+          "id": "span",
+          "label": "Column width (desktop)",
+          "min": 1,
+          "max": 2,
+          "step": 1,
+          "default": 1
+        }
       ]
     },
     {
       "type": "menu",
       "name": "Menu",
       "settings": [
-        { "type": "text", "id": "heading", "label": "Heading", "info": "Defaults to the menu name." },
-        { "type": "link_list", "id": "menu", "label": "Menu", "default": "footer" }
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "info": "Defaults to the menu name."
+        },
+        {
+          "type": "link_list",
+          "id": "menu",
+          "label": "Menu",
+          "default": "footer"
+        }
       ]
     },
     {
       "type": "text",
       "name": "Text",
       "settings": [
-        { "type": "text", "id": "heading", "label": "Heading", "default": "Customer care" },
-        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Share your customer care hours and how to reach you.</p>" }
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Customer care"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Share your customer care hours and how to reach you.</p>"
+        }
       ]
     },
     {
@@ -168,9 +429,27 @@
       "name": "Newsletter",
       "limit": 1,
       "settings": [
-        { "type": "text", "id": "heading", "label": "Heading", "default": "Join our newsletter" },
-        { "type": "richtext", "id": "text", "label": "Text", "default": "<p>Be first to hear about new collections and exclusive offers.</p>" },
-        { "type": "range", "id": "span", "label": "Column width (desktop)", "min": 1, "max": 2, "step": 1, "default": 1 }
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Heading",
+          "default": "Join our newsletter"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Be first to hear about new collections and exclusive offers.</p>"
+        },
+        {
+          "type": "range",
+          "id": "span",
+          "label": "Column width (desktop)",
+          "min": 1,
+          "max": 2,
+          "step": 1,
+          "default": 1
+        }
       ]
     }
   ],
@@ -178,13 +457,25 @@
     {
       "name": "Footer",
       "blocks": [
-        { "type": "brand" },
-        { "type": "menu" },
-        { "type": "text" },
-        { "type": "newsletter" }
+        {
+          "type": "wordmark"
+        },
+        {
+          "type": "contact"
+        },
+        {
+          "type": "menu"
+        },
+        {
+          "type": "text"
+        }
       ]
     }
   ],
-  "enabled_on": { "groups": ["footer"] }
+  "enabled_on": {
+    "groups": [
+      "footer"
+    ]
+  }
 }
 {% endschema %}

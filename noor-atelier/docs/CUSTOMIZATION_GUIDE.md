@@ -77,11 +77,40 @@ This lets you show a different banner on mobile and on desktop. Add two banner s
    - **Show images in mobile menu** repeats the promo images in the mobile drawer.
 6. **Footer menus:** in the Footer section, add **Menu** blocks and choose a menu for each column, such as `footer`.
 
-On mobile the whole menu opens in a slide-in drawer. Nested levels slide in with a Back button.
+**Mobile menu drawer.** The Header section setting *Mobile menu style* has two options:
+
+- **Tabs (default):** each top-level item that has sub-links becomes a tab across the top of the drawer, for example `WOMEN | KIDS | BRIDES | MEN`. The deeper levels open as accordions with **+** buttons. Top-level items without sub-links appear as plain links after the tabs. To get this layout, nest your collections under one top-level item per audience:
+
+  ```
+  Women
+    Luxury Pret
+      Kurtas
+    Luxury Formals
+  Kids
+  Brides
+  Men
+  ```
+
+- **List:** every top-level item is an accordion row.
+
+**Promo cards in the mobile menu:** Header section → **Add block → Mobile menu promo**. Each card has an image, a heading (shown in the sale color, for example "UP TO 50% OFF"), a short text, a link label and a link. Put a top-level menu title in *Menu item* to show the card only inside that tab, or leave it empty to show it below all tabs. A card without an image is hidden on the live store.
 
 ---
 
-## 4. Header and announcement bar
+## 4. Header, utility bar, mobile bottom bar and wishlist
+
+- **Utility links bar** (the thin black bar at the very top):
+  - Create a small menu under **Content → Menus**, for example `Order tracking` and `Store locations`, linked to your own pages.
+  - Choose it in the *Utility links bar* section of the header group. Colors, font size and visibility per device are adjustable.
+  - The default header group uses a menu with the handle `top-bar`. If no such menu exists, the bar stays hidden.
+- **Mobile bottom navigation** (Theme settings → *Mobile navigation*):
+  - A floating bar on phones with **Home, Search, Favourite and My bag**. You can rename the labels.
+  - When it is on, the cart and wishlist icons move out of the mobile header into this bar.
+  - It is hidden on tablets and desktops.
+- **Wishlist** (Theme settings → *Wishlist*):
+  - Heart buttons on product cards and the product page save products. Shoppers open the list from the header heart or the bottom bar.
+  - The list is stored **in the shopper's browser on that device only**. It does not need an app or an account, and it is not synced between devices or kept after browser data is cleared. For a cross-device, account-based wishlist, use a wishlist app instead and turn this setting off.
+  - **Optional full page:** create a page (Online Store → Pages), for example "Wishlist", and set its template to **page.wishlist**. Then pick that page in Theme settings → Wishlist → *Wishlist page*. The drawer shows a "View wishlist" button to it.
 
 - **Announcement bar:**
   - Add one **Announcement** block per message, each with optional text and link.
@@ -97,19 +126,23 @@ On mobile the whole menu opens in a slide-in drawer. Nested levels slide in with
 
 ## 5. Homepage
 
-The default homepage contains these sections. Each one can be removed, duplicated or reordered.
+The default homepage uses these sections, in this order: Hero slideshow, Collection carousel ("New Arrivals"), Category tiles, Trending tabs ("Most Trending"), Promotional image banner, Collection carousel ("Shop By Collection"), Collection showcase ("Bridal") and Customer photos ("Worn & Loved"). The newsletter now sits in the footer group, so it shows on every page. Each section can be removed, duplicated or reordered, and the older sections below are still available under **Add section**.
 
 | Section | What to set |
 |---|---|
-| **Hero slideshow** | Add **Slide** blocks. In each, set a desktop image (2880 × 1400 px recommended) and an optional **Mobile image** (1100 × 1650 px portrait), or a video. Then set overlay, subheading, heading, buttons and content position for desktop and mobile. Section settings: height (adapt to image, or fixed heights), autoplay and speed, arrows, dots. |
+| **Hero slideshow** | Add **Slide** blocks. In each, set a desktop image (2880 × 1400 px recommended) and an optional **Mobile image** (1100 × 1650 px portrait), or a video. Then set overlay, subheading, heading, buttons and content position for desktop and mobile. Section settings: height (adapt to image, or fixed heights), autoplay and speed, arrows, and the segmented pagination bars. |
+| **Collection carousel** | Add a **Collection** block per card. The collection's image and title are used unless you set your own image, title or link. *Card style*: title and ↗ arrow on the image (over a dark gradient), or title below. *Mobile layout*: one centred card with its neighbours peeking, or two cards. *Pagination*: segmented bar, progress bar or none. Portrait images (about 1000 × 1500 px) work best. |
+| **Category tiles** | Rounded image tiles with an uppercase label. For each **Tile**: collection or link, image (and optional mobile image), *Width on mobile* (full or half) and *Columns spanned on desktop* (out of 4). The default is two full-width tiles followed by two half-width tiles. |
+| **Collection showcase** | A full-width banner with a heading at the top left and a "View all" link at the top right, followed by a product carousel from the chosen collection. Use it for edits such as Bridal. |
+| **Customer photos** | Instagram-style cards (profile picture, name, caption, photo) with a **Share** button and a **Shop now** link to the product you pick. Upload photos yourself, with your customers' permission. **It does not sync with Instagram**, and it has no like or comment counts, because the theme has no real data for them. Posts without a photo are hidden on the live store. |
 | **Shop by category** | Add a **Category** block per collection. A custom image, title or link overrides the collection's own. Card style, image ratio, columns, and mobile layout (grid or swipe) are section settings. |
 | **New arrivals** (Featured collection) | Choose a **Collection**, the max products, layout (carousel or grid) and products per row, plus a "View all" button. Tip: create an automated collection such as "New arrivals" with the condition *Product date added is in the last 30 days*. |
-| **Trending tabs** | Add a **Tab** block for each collection, with a tab title. Shoppers switch tabs without a page reload. |
+| **Trending tabs** | Add a **Tab** block for each collection, with a tab title. Shoppers switch tabs without a page reload. The heading can be uppercase ("MOST TRENDING"), and the button label under the products is editable. |
 | **Promotional images** | 1–3 image tiles per row, with separate desktop and mobile images, text over or below the image, and a button or link. Use one full-width tile as a banner. |
 | **Featured collections** | Add a **Collection** block per collection. You can show the product count and description. |
 | **Image with text** | Editorial or brand story: image, heading, text, button, image position and width. |
 | **Social gallery** | Upload images manually, one **Image** block each, and add your profile link. **It does not sync with Instagram automatically.** Live syncing needs an Instagram feed app from the Shopify App Store. |
-| **Newsletter** | Heading, text, button label. Sign-ups are saved as customers who accepted email marketing, under Customers in the admin. |
+| **Newsletter** | Heading, text, button label, alignment, and *Form style* (field with a full-width button below, or an underlined field). Sign-ups are saved as customers who accepted email marketing, under Customers in the admin. By default it lives in the footer group. |
 | **Rich text** | Free-form heading, text and button blocks. |
 
 **Image sizes:** use high-resolution images. Shopify serves resized versions automatically, and every image is responsive and lazy-loaded below the fold.
@@ -149,9 +182,11 @@ The chart opens in an accessible modal. Tables scroll horizontally on small scre
 Template **Products → Default product** → section **Product information**:
 
 - **Gallery:** thumbnails left, thumbnails below, or stacked. You can also set the image ratio, gallery width, lightbox zoom, and a sticky info column.
-- **Blocks**, which can be reordered: Vendor, Title, Price, Product rating, SKU, Availability, Variant picker (buttons or dropdowns), Size chart, Buy buttons (quantity and dynamic checkout), Cash on delivery notice, Service highlights, Description, Collapsible tab (fabric, care, delivery; content from text or a page, and the text field can be connected to a product metafield with the dynamic-source button), Text, Tags, Share, WhatsApp enquiry, Custom Liquid.
+- **Default layout:** title with a stock pill on the right ("In stock", "Only 3 left", "Sold out"), SKU, a *Price* row, an optional *Shipping time* row, sizes with a SIZE CHART link, a QUANTITY row with a stepper, then a heart (wishlist) button beside ADD TO CART, and *Description* / *Product care* accordions.
+- **Info row block:** a label and value on one line, for example *Shipping time — 3-5 business days*. **The value is empty by default and the row stays hidden until you fill it in**, because delivery times depend on your own shipping setup. You can connect the value to a product metafield.
+- **Blocks**, which can be reordered: Vendor, Title (with or without the stock pill), Info row, Price (row or plain), Product rating, SKU, Availability, Variant picker (buttons or dropdowns), Size chart, Buy buttons (quantity and dynamic checkout), Cash on delivery notice, Service highlights, Description, Collapsible tab (fabric, care, delivery; content from text or a page, and the text field can be connected to a product metafield with the dynamic-source button), Text, Tags, Share, WhatsApp enquiry, Custom Liquid.
 - **Below the product information section:**
-  - **Product recommendations:** "You may also like", from Shopify's recommendation engine.
+  - **Product recommendations:** "Customers Also Bought" by default, from Shopify's recommendation engine. The heading is editable. Shopify picks related products; it does not use real order data to find products bought together.
   - **Complementary products:** set these in the **Search & Discovery** app.
   - **Recently viewed:** stored in the shopper's browser. Nothing is stored on a server.
 
@@ -162,7 +197,9 @@ To use a different layout for some products, create a template (Products → *Cr
 ## 7. Collections, filters and sorting
 
 - Create collections in Shopify admin → **Products → Collections**. They can be manual or automated, for example by product type or tag.
-- **Collection banner:** the collection's own image and description are shown at the top. You can override them in the *Product grid* section with *Banner image*.
+- **Collection header:** by default a plain header with breadcrumbs (Home › Collection) and the title on the left, as in the reference layout. Turn on *Show collection image* for a banner instead.
+- **Sub-collection buttons:** create a menu whose handle matches the collection handle, for example a menu `luxury-formals` for the collection `luxury-formals`. Its links appear as rounded buttons under the title.
+- **Toolbar:** *Show filters* opens the filter drawer from the left. The grid switch shows 1, 2 or 4 columns on phones; 4 columns shows images only. *Sort* is a rounded drop-down.
 - **Filters:** install **Search & Discovery**, a free app by Shopify. Then go to *Filters → Add filter* and add Availability, Price, Product type, Size, Color, Vendor, or product metafields. The theme renders whatever filters you configure there. Color filters show swatches.
 - **Product grid section settings:**
   - Products per page, and columns on desktop and mobile.
@@ -237,3 +274,15 @@ The customer templates (login, register, account, order, addresses, activate acc
 
 - **gift_card.liquid** styles the gift card page that customers receive. It shows the balance, the code, a QR code and an *Add to Apple Wallet* link where available.
 - **Password page:** shown while the store is password-protected under Preferences. It has a newsletter sign-up and a store-owner login link.
+
+---
+
+## 14. Footer
+
+The footer group has two sections: **Newsletter** and **Footer**.
+
+- **Large logo block:** shows your logo across the full width. Without a logo it draws the store name in large letters.
+- **Contact, Menu and Text blocks:** on phones they become rounded grey accordion rows with **+**. On desktop they are columns.
+- **Bottom row:** social icons (from Theme settings → Social media), copyright, country/language selector, payment icons (from your enabled payment methods) and policy links, centred.
+- *Layout → Classic columns* turns off the rounded mobile rows.
+

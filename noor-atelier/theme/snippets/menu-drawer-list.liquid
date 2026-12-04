@@ -1,0 +1,47 @@
+{%- comment -%}
+  Accordion list used inside the mobile menu drawer.
+  Params: links (array of menu links), parent (optional link, adds "View all"), id_prefix, highlight_handles
+  Links with children become <details> accordions (up to two nested levels).
+{%- endcomment -%}
+<ul class="menu-list list-unstyled" role="list">
+  {%- for l in links -%}
+    <li>
+      {%- if l.links != blank -%}
+        <details class="menu-list__item">
+          <summary class="menu-list__link{% if highlight_handles contains l.handle %} main-nav__link--highlight{% endif %}">
+            <span>{{ l.title | escape }}</span>
+            <span class="menu-list__toggle" aria-hidden="true">{% render 'icon', name: 'plus', size: 20 %}{% render 'icon', name: 'minus', size: 20 %}</span>
+          </summary>
+          <ul class="menu-list__sub list-unstyled" role="list">
+            {%- for c in l.links -%}
+              <li>
+                {%- if c.links != blank -%}
+                  <details class="menu-list__item menu-list__item--nested">
+                    <summary class="menu-list__link menu-list__link--sub">
+                      <span>{{ c.title | escape }}</span>
+                      <span class="menu-list__toggle" aria-hidden="true">{% render 'icon', name: 'plus', size: 18 %}{% render 'icon', name: 'minus', size: 18 %}</span>
+                    </summary>
+                    <ul class="menu-list__sub list-unstyled" role="list">
+                      {%- for g in c.links -%}
+                        <li><a href="{{ g.url }}" class="menu-list__link menu-list__link--sub"{% if g.current %} aria-current="page"{% endif %}>{{ g.title | escape }}</a></li>
+                      {%- endfor -%}
+                      <li><a href="{{ c.url }}" class="menu-list__link menu-list__link--sub menu-list__view-all">{{ 'sections.header.view_all' | t: title: c.title }}</a></li>
+                    </ul>
+                  </details>
+                {%- else -%}
+                  <a href="{{ c.url }}" class="menu-list__link menu-list__link--sub"{% if c.current %} aria-current="page"{% endif %}>{{ c.title | escape }}</a>
+                {%- endif -%}
+              </li>
+            {%- endfor -%}
+            <li><a href="{{ l.url }}" class="menu-list__link menu-list__link--sub menu-list__view-all">{{ 'sections.header.view_all' | t: title: l.title }}</a></li>
+          </ul>
+        </details>
+      {%- else -%}
+        <a href="{{ l.url }}" class="menu-list__link{% if highlight_handles contains l.handle %} main-nav__link--highlight{% endif %}"{% if l.current %} aria-current="page"{% endif %}>{{ l.title | escape }}</a>
+      {%- endif -%}
+    </li>
+  {%- endfor -%}
+  {%- if parent -%}
+    <li><a href="{{ parent.url }}" class="menu-list__link menu-list__view-all">{{ 'sections.header.view_all' | t: title: parent.title }}</a></li>
+  {%- endif -%}
+</ul>

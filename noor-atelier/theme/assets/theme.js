@@ -113,6 +113,58 @@
     }
   };
 
+  /* Wishlist: product handles stored in this browser only (no app, no account sync). */
+  const Wishlist = {
+    key: 'noor:wishlist',
+    get() {
+      try { const v = JSON.parse(localStorage.getItem(this.key)); return Array.isArray(v) ? v.filter((h) => typeof h === 'string') : []; } catch (e) { return []; }
+    },
+    save(list) {
+      try { localStorage.setItem(this.key, JSON.stringify(list.slice(0, 100))); } catch (e) { /* storage full or blocked */ }
+      this.sync();
+      document.dispatchEvent(new CustomEvent('wishlist:change', { detail: { list } }));
+    },
+    has(handle) { return this.get().includes(handle); },
+    toggle(handle) {
+      const list = this.get();
+      const i = list.indexOf(handle);
+      if (i > -1) list.splice(i, 1); else list.unshift(handle);
+      this.save(list);
+      return i === -1;
+    },
+    sync(scope = document) {
+      const list = this.get();
+      qsa('[data-wishlist-toggle]', scope).forEach((btn) => {
+        const on = list.includes(btn.dataset.wishlistToggle);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.classList.toggle('is-active', on);
+        const label = on ? btn.dataset.labelRemove : btn.dataset.labelAdd;
+        if (label) btn.setAttribute('aria-label', label);
+      });
+      if (scope !== document) return;
+      qsa('[data-wishlist-count]').forEach((el) => { el.textContent = list.length > 99 ? '99+' : String(list.length); el.hidden = list.length === 0; });
+      qsa('[data-wishlist-count-text]').forEach((el) => { el.textContent = list.length ? `(${list.length})` : ''; });
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-wishlist-toggle]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const added = Wishlist.toggle(btn.dataset.wishlistToggle);
+    announce(added ? strings.wishlistAdded : strings.wishlistRemoved);
+  });
+  window.addEventListener('storage', (e) => { if (e.key === Wishlist.key) { Wishlist.sync(); document.dispatchEvent(new CustomEvent('wishlist:change')); } });
+
+  const fetchCard = async (handle) => {
+    try {
+      const res = await fetch(`${root}products/${encodeURIComponent(handle)}?section_id=product-card-fragment`);
+      if (!res.ok) return null;
+      const card = qs('.card', parseHTML(await res.text()));
+      return card ? card.outerHTML : null;
+    } catch (e) { return null; }
+  };
+
   const Reveal = {
     io: null,
     init() {
@@ -186,8 +238,20 @@
       this.onScroll();
       this.initMenus();
 
-      qsa('[data-menu-open]', this).forEach((btn) => btn.addEventListener('click', () => qs('menu-drawer', this).open(btn)));
-      qsa('[data-search-open]', this).forEach((btn) => btn.addEventListener('click', () => qs('search-modal', this).open(btn)));
+      // Delegated so openers outside the header (e.g. the mobile bottom nav) work too.
+      if (!HeaderComponent._delegated) {
+        HeaderComponent._delegated = true;
+        document.addEventListener('click', (e) => {
+          const menuBtn = e.target.closest('[data-menu-open]');
+          const searchBtn = e.target.closest('[data-search-open]');
+          const btn = menuBtn || searchBtn;
+          if (!btn) return;
+          const overlay = qs(menuBtn ? 'menu-drawer' : 'search-modal');
+          if (!overlay) return; // links fall back to their href
+          e.preventDefault();
+          overlay.open(btn);
+        });
+      }
     }
     disconnectedCallback() { window.removeEventListener('scroll', this.onScroll); }
     setOffset() {
@@ -441,6 +505,7 @@
       this.prev = qs('[data-prev]', this);
       this.next = qs('[data-next]', this);
       this.progress = qs('[data-progress]', this);
+      this.segments = qs('[data-segments]', this);
       if (!this.slider) return;
       const step = (dir) => {
         const item = this.slider.firstElementChild;
@@ -452,6 +517,12 @@
       this.prev?.addEventListener('click', () => step(-1));
       this.next?.addEventListener('click', () => step(1));
       this.update = this.update.bind(this);
+      // Centre-peek carousels open on the second card so both neighbours show, as on the reference layout.
+      if (this.slider.classList.contains('slider--center') && !mqDesktop.matches && window.innerWidth < 750 && this.slider.children.length > 2) {
+        const second = this.slider.children[1];
+        const offset = second.offsetLeft - (this.slider.clientWidth - second.offsetWidth) / 2;
+        this.slider.scrollTo({ left: document.documentElement.dir === 'rtl' ? -offset : offset, behavior: 'auto' });
+      }
       this.slider.addEventListener('scroll', this.update, { passive: true });
       window.addEventListener('resize', debounce(this.update, 150));
       this.update();
@@ -469,9 +540,39 @@
         this.progress.style.setProperty('--progress-x', `${max > 0 ? (pos / max) * (barW - barW * ratio) : 0}px`);
         this.progress.parentElement.hidden = max <= 2;
       }
+      if (this.segments) {
+        // One segment per snap position; the active one is drawn wider.
+        const items = Array.from(s.children);
+        const first = items[0];
+        const itemW = first ? first.getBoundingClientRect().width : 1;
+        const perView = Math.max(1, Math.round(s.clientWidth / (itemW || 1)));
+        const count = max <= 2 ? 0 : Math.max(1, items.length - perView + 1);
+        if (this.segments.childElementCount !== count) this.segments.innerHTML = '<span></span>'.repeat(count);
+        const active = count ? Math.min(count - 1, Math.round((pos / (max || 1)) * (count - 1))) : 0;
+        Array.from(this.segments.children).forEach((el, i) => el.classList.toggle('is-active', i === active));
+        this.segments.hidden = count < 2;
+      }
     }
   }
   customElements.define('slider-component', SliderComponent);
+
+  class ShareButton extends HTMLElement {
+    connectedCallback() {
+      const btn = qs('button', this);
+      if (!btn || this._bound) return;
+      this._bound = true;
+      btn.addEventListener('click', async () => {
+        const url = this.dataset.url || window.location.href;
+        const title = this.dataset.title || document.title;
+        if (navigator.share) {
+          try { await navigator.share({ title, url }); } catch (e) { /* cancelled */ }
+          return;
+        }
+        try { await navigator.clipboard.writeText(url); announce(strings.linkCopied); this.classList.add('is-copied'); setTimeout(() => this.classList.remove('is-copied'), 1800); } catch (e) { window.prompt('', url); }
+      });
+    }
+  }
+  customElements.define('share-button', ShareButton);
 
   /* ------------------------------------------------------------------ */
   /* Tabs                                                                */
@@ -1103,7 +1204,7 @@
       qsa('[data-sort]', this).forEach((s) => s.addEventListener('change', () => this.render(this.params())));
       window.addEventListener('popstate', (e) => { if (e.state && e.state.facets !== undefined) this.render(e.state.facets, false); });
       const saved = localStorage.getItem('noor:density');
-      if (saved) this.setDensity(saved, false);
+      if (saved && qs(`[data-density="${saved}"]`, this)) this.setDensity(saved, false);
     }
     params() {
       const data = new FormData(this.form);
@@ -1159,7 +1260,7 @@
         const count = qs('[data-product-count]', this);
         if (nextCount && count) { count.textContent = nextCount.textContent; announce(nextCount.textContent); }
         const density = localStorage.getItem('noor:density');
-        if (density) this.setDensity(density, false);
+        if (density && qs(`[data-density="${density}"]`, this)) this.setDensity(density, false);
         if (push) {
           const pageUrl = `${window.location.pathname}${search ? `?${search}` : ''}`;
           window.history.pushState({ facets: search }, '', pageUrl);
@@ -1239,23 +1340,67 @@
       const handles = RecentlyViewed.get().filter((h) => h && h !== this.dataset.exclude).slice(0, limit);
       if (!handles.length) return;
       const list = qs('[data-items]', this);
-      const cards = await Promise.all(handles.map(async (h) => {
-        try {
-          const res = await fetch(`${root}products/${encodeURIComponent(h)}?section_id=product-card-fragment`);
-          if (!res.ok) return null;
-          const doc = parseHTML(await res.text());
-          const card = qs('.card', doc);
-          return card ? card.outerHTML : null;
-        } catch (e) { return null; }
-      }));
+      const cards = await Promise.all(handles.map(fetchCard));
       const valid = cards.filter(Boolean);
       if (!valid.length) return;
       list.innerHTML = valid.map((c) => `<li>${c}</li>`).join('');
+      Wishlist.sync(list);
       this.hidden = false;
       qs('slider-component', this)?.update?.();
     }
   }
   customElements.define('recently-viewed', RecentlyViewedEl);
+
+  class WishlistItems extends HTMLElement {
+    connectedCallback() {
+      if (this._init) return;
+      this._init = true;
+      this.cache = new Map();
+      this.list = qs('[data-items]', this);
+      this.empty = qs('[data-empty]', this);
+      this.render = this.render.bind(this);
+      document.addEventListener('wishlist:change', () => { if (!this.hasAttribute('data-lazy') || this._rendered) this.render(); });
+      if (!this.hasAttribute('data-lazy')) this.render();
+    }
+    async render() {
+      this._rendered = true;
+      const handles = Wishlist.get();
+      const token = (this._token = Symbol('render'));
+      this.setAttribute('aria-busy', 'true');
+      const cards = await Promise.all(handles.map(async (h) => {
+        if (!this.cache.has(h)) this.cache.set(h, await fetchCard(h));
+        return this.cache.get(h);
+      }));
+      if (token !== this._token) return;
+      const valid = cards.filter(Boolean);
+      this.list.innerHTML = valid.map((c) => `<li>${c}</li>`).join('');
+      this.empty.hidden = valid.length > 0;
+      this.removeAttribute('aria-busy');
+      Wishlist.sync(this.list);
+    }
+  }
+  customElements.define('wishlist-items', WishlistItems);
+
+  class WishlistDrawer extends Overlay {
+    connectedCallback() {
+      super.connectedCallback();
+      if (this._bound) return;
+      this._bound = true;
+      document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-wishlist-open]');
+        if (!trigger) return;
+        e.preventDefault();
+        this.open(trigger);
+      });
+    }
+    open(opener) {
+      super.open(opener);
+      const items = qs('wishlist-items', this);
+      if (items && !items._rendered) items.render();
+    }
+    focusTarget() { return qs('[data-close]', this.panel); }
+  }
+  customElements.define('wishlist-drawer', WishlistDrawer);
 
   /* ------------------------------------------------------------------ */
   /* Reveal on scroll                                                    */
@@ -1310,6 +1455,12 @@
     initLocalization();
     initSwatches();
     initCustomerForms();
+    Wishlist.sync();
+    // Cards arrive via AJAX (filters, load more, recommendations, quick view): keep heart states in step.
+    const syncSoon = debounce(() => Wishlist.sync(), 60);
+    new MutationObserver((records) => {
+      if (records.some((r) => Array.from(r.addedNodes).some((n) => n.nodeType === 1 && (n.matches('[data-wishlist-toggle]') || n.querySelector('[data-wishlist-toggle]'))))) syncSoon();
+    }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('shopify:section:load', (e) => Reveal.scan(e.target));
   };
 

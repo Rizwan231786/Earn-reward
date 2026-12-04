@@ -1,0 +1,218 @@
+{%- comment -%}
+  Image banner with a heading and "View all" link, followed by a carousel of the collection's products.
+{%- endcomment -%}
+{%- liquid
+  assign s = section.settings
+  assign col = s.collection
+  assign url = s.link | default: col.url | default: routes.all_products_collection_url
+-%}
+<div {% render 'section-attrs', section: section, class: 'showcase-section' %}>
+  <div class="showcase__banner{% if s.full_width == false %} page-width{% endif %}" style="--overlay: {{ s.overlay | divided_by: 100.0 }}; color: {{ s.text_color }};">
+    <div class="showcase__media media">
+      {%- if s.image != blank -%}
+        {%- assign img_alt = s.image.alt | default: s.heading -%}
+        <picture>
+          {%- if s.image_mobile != blank -%}
+            <source media="(max-width: 749px)" srcset="{{ s.image_mobile | image_url: width: 750 }} 750w, {{ s.image_mobile | image_url: width: 1100 }} 1100w" sizes="100vw">
+          {%- endif -%}
+          {{ s.image | image_url: width: 2400 | image_tag: loading: 'lazy', widths: '750, 1100, 1500, 1920, 2400', sizes: '100vw', alt: img_alt }}
+        </picture>
+      {%- else -%}
+        {{ 'lifestyle-2' | placeholder_svg_tag: 'placeholder-svg' }}
+      {%- endif -%}
+    </div>
+    <div class="showcase__head page-width">
+      {%- if s.heading != blank -%}<h2 class="showcase__heading">{{ s.heading | escape }}</h2>{%- endif -%}
+      {%- if s.view_all_label != blank -%}<a href="{{ url }}" class="showcase__link">{{ s.view_all_label | escape }}</a>{%- endif -%}
+    </div>
+  </div>
+  {%- if col != blank and col.products_count > 0 -%}
+    <div class="page-width showcase__products">
+      <slider-component class="slider-wrapper" style="--arrow-top: 40%;">
+        <ul class="slider slider--wide list-unstyled" role="list" style="--per-d: {{ s.per_desktop }}; --per-t: 3; --per-m: 1;" data-slider>
+          {%- for product in col.products limit: s.limit -%}
+            <li>{% render 'product-card', product: product, sizes: '(min-width: 990px) 30vw, 75vw' %}</li>
+          {%- endfor -%}
+        </ul>
+        <button type="button" class="slider-button slider-button--prev" data-prev aria-label="{{ 'accessibility.previous' | t }}">{% render 'icon', name: 'chevron-left' %}</button>
+        <button type="button" class="slider-button slider-button--next" data-next aria-label="{{ 'accessibility.next' | t }}">{% render 'icon', name: 'chevron-right' %}</button>
+        {%- render 'slider-pagination', style: 'progress' -%}
+      </slider-component>
+    </div>
+  {%- elsif request.design_mode -%}
+    <div class="page-width showcase__products">
+      <ul class="grid list-unstyled" role="list" style="--cols-d: 4; --cols-m: 2;">
+        {%- for i in (1..4) -%}<li>{% render 'product-card', product: blank, placeholder_index: i %}</li>{%- endfor -%}
+      </ul>
+    </div>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Collection showcase",
+  "tag": "section",
+  "class": "section-showcase",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "Banner image"
+    },
+    {
+      "type": "image_picker",
+      "id": "image_mobile",
+      "label": "Mobile banner image"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Bridal"
+    },
+    {
+      "type": "text",
+      "id": "view_all_label",
+      "label": "Link label",
+      "default": "View all"
+    },
+    {
+      "type": "url",
+      "id": "link",
+      "label": "Link",
+      "info": "Defaults to the collection."
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Banner text",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "range",
+      "id": "overlay",
+      "label": "Banner overlay",
+      "min": 0,
+      "max": 70,
+      "step": 5,
+      "unit": "%",
+      "default": 15
+    },
+    {
+      "type": "checkbox",
+      "id": "full_width",
+      "label": "Full-width banner",
+      "default": true
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection"
+    },
+    {
+      "type": "range",
+      "id": "limit",
+      "label": "Products to show",
+      "min": 2,
+      "max": 16,
+      "step": 1,
+      "default": 8
+    },
+    {
+      "type": "range",
+      "id": "per_desktop",
+      "label": "Products per row (desktop)",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "header",
+      "content": "Spacing & visibility"
+    },
+    {
+      "type": "select",
+      "id": "background",
+      "label": "Background",
+      "default": "primary",
+      "options": [
+        {
+          "value": "primary",
+          "label": "Primary"
+        },
+        {
+          "value": "alt",
+          "label": "Secondary"
+        },
+        {
+          "value": "custom",
+          "label": "Custom color"
+        }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "custom_bg",
+      "label": "Custom background color"
+    },
+    {
+      "type": "range",
+      "id": "padding_top_desktop",
+      "label": "Top padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 56
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_desktop",
+      "label": "Bottom padding (desktop)",
+      "min": 0,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 56
+    },
+    {
+      "type": "range",
+      "id": "padding_top_mobile",
+      "label": "Top padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom_mobile",
+      "label": "Bottom padding (mobile)",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "checkbox",
+      "id": "show_desktop",
+      "label": "Show on desktop and tablet",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_mobile",
+      "label": "Show on mobile",
+      "default": true
+    }
+  ],
+  "presets": [
+    {
+      "name": "Collection showcase"
+    }
+  ]
+}
+{% endschema %}

@@ -1,6 +1,6 @@
 # Noor Atelier — Shopify Online Store 2.0 theme
 
-Noor Atelier is a theme for luxury Pakistani fashion stores. It is an original theme: the layout and shopping flow use mariab.pk only as a general reference. It contains no code, logos, trademarks, photography or brand assets from that site or any other brand. The theme also ships with no products, prices or images. Everything a shopper sees comes from your own Shopify admin.
+Noor Atelier is a theme for luxury Pakistani fashion stores. Its mobile-first layout follows the look and feel of the merchant's reference screenshots of mariab.pk: Montserrat type, rounded cards, a floating bottom bar, tabbed menu drawer and big uppercase section headings. It is still an original implementation. It contains no code, logos, trademarks, photography or brand assets from that site or any other brand. The theme also ships with no products, prices or images. Everything a shopper sees comes from your own Shopify admin.
 
 | What | Where |
 |---|---|
@@ -13,12 +13,18 @@ Noor Atelier is a theme for luxury Pakistani fashion stores. It is an original t
 
 ## Features
 
-- **Header:** an announcement bar that rotates messages, and a sticky header. Stickiness can be always on, on scroll-up only, or off, and the header can be transparent over the hero.
+- **Utility bar and mobile bottom bar:** a thin black links bar (for example Order tracking | Store locations) and, on phones, a floating bottom bar with Home, Search, Favourite and My bag.
+- **Wishlist:** heart buttons on cards and the product page, a wishlist drawer and an optional wishlist page. No app needed; saved in the shopper's browser on that device only.
+- **Header:** an announcement bar that rotates messages (off by default), and a sticky header. Stickiness can be always on, on scroll-up only, or off, and the header can be transparent over the hero.
   - The mega menu supports three levels, with optional images and products per menu item.
-  - On mobile, a menu drawer handles nested levels.
+  - On mobile, a menu drawer with top-level tabs (WOMEN | KIDS | BRIDES …), **+** accordions and optional promo cards.
 - **Search:** a search overlay with predictive search (products, collections, pages, articles and query suggestions). It supports keyboard navigation (ARIA combobox).
 - **Homepage sections:**
-  - Hero slideshow, with separate mobile images, video, autoplay and a pause control.
+  - Hero slideshow, with separate mobile images, video, autoplay, a pause control and segmented pagination.
+  - Collection carousel (title and ↗ on the image, or below; centred peek on mobile).
+  - Category tiles (full or half width on mobile).
+  - Collection showcase (banner with heading and "View all", then a product carousel).
+  - Customer photos ("Worn & Loved" cards with Share and Shop now; images you upload).
   - Shop by category.
   - New arrivals (carousel or grid).
   - Trending tabs.
@@ -34,7 +40,7 @@ Noor Atelier is a theme for luxury Pakistani fashion stores. It is an original t
   - **Buying:** quantity, AJAX add to cart, dynamic checkout buttons and a low-stock message.
   - **Content:** collapsible tabs, sharing, a WhatsApp enquiry button and a custom Liquid block.
 - **Related products:** product recommendations, plus complementary products when the Search & Discovery app provides them. Recently viewed products are stored in the shopper's browser.
-- **Quick add and quick view** on product cards. Single-variant products are added directly; products with options open a quick view so the shopper can choose.
+- **Product cards:** rounded images, "New" and sale-percentage pills, round heart (wishlist) and quick-view buttons.
 - **Collection page:**
   - Shopify's native storefront filters (availability, price range, variant options, product type, vendor and metafields, as configured in Search & Discovery).
   - Sorting and active filter chips.
@@ -61,7 +67,7 @@ Noor Atelier is a theme for luxury Pakistani fashion stores. It is an original t
 
 1. In Shopify admin go to **Online Store → Themes**.
 2. Under **Theme library**, click **Add theme → Upload zip file**.
-3. Select `dist/noor-atelier-theme.zip` and upload it. The ZIP is about 140 KB and has `assets/ config/ layout/ locales/ sections/ snippets/ templates/` at its root, which is the structure Shopify expects.
+3. Select `dist/noor-atelier-theme.zip` and upload it. The ZIP is about 160 KB and has `assets/ config/ layout/ locales/ sections/ snippets/ templates/` at its root, which is the structure Shopify expects.
 4. When the upload finishes, click **Customize** on the new theme to set it up. Click **Publish** when you are ready to make it live.
 
 Shopify CLI alternative, for developers: `cd noor-atelier/theme && shopify theme push --unpublished` (or `shopify theme dev` for a live preview). This needs the Shopify CLI and access to your store.

@@ -1,0 +1,32 @@
+{%- comment -%}
+  Floating bottom navigation for phones: Home, Search, Favourites (wishlist drawer), Bag (cart).
+  Every item is a real link or opens a working drawer/modal.
+{%- endcomment -%}
+<nav class="bottom-nav" aria-label="{{ 'sections.header.mobile_navigation' | t }}">
+  <ul class="bottom-nav__list list-unstyled" role="list">
+    <li>
+      <a href="{{ routes.root_url }}" class="bottom-nav__item"{% if request.page_type == 'index' %} aria-current="page"{% endif %}>
+        {% render 'icon', name: 'home', size: 24 %}<span>{{ settings.mobile_nav_home | escape }}</span>
+      </a>
+    </li>
+    <li>
+      <a href="{{ routes.search_url }}" class="bottom-nav__item" data-search-open aria-controls="SearchModal"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>
+        {% render 'icon', name: 'search', size: 24 %}<span>{{ settings.mobile_nav_search | escape }}</span>
+      </a>
+    </li>
+    {%- if settings.wishlist_enabled -%}
+      <li>
+        <a href="{% if settings.wishlist_page != blank %}{{ settings.wishlist_page.url }}{% else %}#WishlistDrawer{% endif %}" class="bottom-nav__item" data-wishlist-open aria-controls="WishlistDrawer" aria-haspopup="dialog"{% if settings.wishlist_page != blank and page.handle == settings.wishlist_page.handle %} aria-current="page"{% endif %}>
+          <span class="bottom-nav__icon">{% render 'icon', name: 'heart', size: 24 %}<span class="bottom-nav__count" data-wishlist-count hidden aria-hidden="true"></span></span>
+          <span>{{ settings.mobile_nav_wishlist | escape }}</span>
+        </a>
+      </li>
+    {%- endif -%}
+    <li>
+      <a href="{{ routes.cart_url }}" class="bottom-nav__item" data-cart-open aria-haspopup="dialog"{% if request.page_type == 'cart' %} aria-current="page"{% endif %}>
+        <span class="bottom-nav__icon">{% render 'icon', name: 'bag', size: 24 %}<span class="bottom-nav__count" data-cart-count{% if cart.item_count == 0 %} hidden{% endif %} aria-hidden="true">{{ cart.item_count | at_most: 99 }}</span></span>
+        <span>{{ settings.mobile_nav_cart | escape }}</span>
+      </a>
+    </li>
+  </ul>
+</nav>

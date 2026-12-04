@@ -74,7 +74,10 @@
           noResults: {{ 'general.search.no_results_short' | t | json }},
           lowStock: {{ 'products.product.low_stock_template' | t | json }},
           inStock: {{ 'products.product.in_stock' | t | json }},
-          zoom: {{ 'products.product.media.zoom_dialog' | t | json }}
+          zoom: {{ 'products.product.media.zoom_dialog' | t | json }},
+          wishlistAdded: {{ 'wishlist.added' | t | json }},
+          wishlistRemoved: {{ 'wishlist.removed' | t | json }},
+          linkCopied: {{ 'general.share.copied' | t | json }}
         }
       };
     </script>
@@ -83,7 +86,7 @@
     {{ content_for_header }}
   </head>
 
-  <body class="template-{{ request.page_type | handle }}{% if settings.animations_reveal %} has-reveal{% endif %}{% if settings.animations_hover_zoom %} has-hover-zoom{% endif %}">
+  <body class="template-{{ request.page_type | handle }}{% if settings.animations_reveal %} has-reveal{% endif %}{% if settings.animations_hover_zoom %} has-hover-zoom{% endif %}{% if settings.mobile_nav_enabled %} has-bottom-nav{% endif %}">
     <a class="skip-link visually-hidden visually-hidden--focusable" href="#MainContent">{{ 'accessibility.skip_to_content' | t }}</a>
 
     {% sections 'header-group' %}
@@ -96,6 +99,10 @@
 
     {%- if settings.cart_type == 'drawer' and request.page_type != 'cart' -%}
       {% section 'cart-drawer' %}
+    {%- endif -%}
+
+    {%- if settings.wishlist_enabled -%}
+      {% render 'wishlist-drawer' %}
     {%- endif -%}
 
     <quick-view-modal id="QuickView" class="modal quick-view" hidden>
@@ -112,6 +119,10 @@
         {% render 'icon', name: 'whatsapp', size: 28 %}
       </a>
       </aside>
+    {%- endif -%}
+
+    {%- if settings.mobile_nav_enabled -%}
+      {% render 'mobile-bottom-nav' %}
     {%- endif -%}
 
     <div class="visually-hidden" role="status" aria-live="polite" id="LiveRegion"></div>

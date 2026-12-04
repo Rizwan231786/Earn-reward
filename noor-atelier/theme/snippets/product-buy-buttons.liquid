@@ -1,6 +1,6 @@
 {%- comment -%}
   Product form: quantity, add to cart, dynamic checkout (Buy it now).
-  Params: product, section_id, show_quantity (bool), show_dynamic_checkout (bool), block (optional, for shopify_attributes)
+  Params: product, section_id, show_quantity (bool), show_dynamic_checkout (bool), show_wishlist (bool), block (optional, for shopify_attributes)
 {%- endcomment -%}
 {%- liquid
   assign current_variant = product.selected_or_first_available_variant
@@ -9,11 +9,11 @@
 <product-form class="product__buttons" data-section-id="{{ section_id }}" {% if block %}{{ block.shopify_attributes }}{% endif %}>
   {%- form 'product', product, id: form_id, class: 'product-form', novalidate: 'novalidate', data-type: 'add-to-cart-form' -%}
     <input type="hidden" name="id" value="{{ current_variant.id }}" data-variant-id{% if current_variant == null %} disabled{% endif %}>
-    <div class="product__buy-row">
-      {%- if show_quantity -%}
+    {%- if show_quantity -%}
+      <div class="product__row product__qty-row">
+        <label class="product__row-label" for="Quantity-{{ section_id }}">{{ 'products.product.quantity.label' | t }}</label>
         <quantity-input class="quantity">
           <button type="button" class="quantity__button" name="minus" aria-label="{{ 'products.product.quantity.decrease' | t: product: product.title | escape }}">{% render 'icon', name: 'minus', size: 14 %}</button>
-          <label class="visually-hidden" for="Quantity-{{ section_id }}">{{ 'products.product.quantity.label' | t }}</label>
           <input
             class="quantity__input"
             type="number"
@@ -27,6 +27,14 @@
           >
           <button type="button" class="quantity__button" name="plus" aria-label="{{ 'products.product.quantity.increase' | t: product: product.title | escape }}">{% render 'icon', name: 'plus', size: 14 %}</button>
         </quantity-input>
+      </div>
+    {%- endif -%}
+    <div class="product__buy-row">
+      {%- if show_wishlist and settings.wishlist_enabled -%}
+        {%- assign esc_title = product.title | escape -%}
+        <button type="button" class="product__wishlist" data-wishlist-toggle="{{ product.handle }}" aria-pressed="false" aria-label="{{ 'wishlist.add' | t: title: esc_title }}" data-label-add="{{ 'wishlist.add' | t: title: esc_title }}" data-label-remove="{{ 'wishlist.remove' | t: title: esc_title }}">
+          {% render 'icon', name: 'heart', size: 22 %}
+        </button>
       {%- endif -%}
       <button
         type="submit"
@@ -35,6 +43,7 @@
         data-add-button
         {% if current_variant.available == false or current_variant == null %}disabled{% endif %}
       >
+        {% render 'icon', name: 'cart-plus', size: 20 %}
         <span data-add-label>
           {%- if current_variant == null -%}
             {{ 'products.product.unavailable' | t }}

@@ -10,160 +10,731 @@
   {
     "name": "Logo & favicon",
     "settings": [
-      { "type": "image_picker", "id": "logo", "label": "Logo" },
-      { "type": "image_picker", "id": "logo_inverse", "label": "Light logo", "info": "Used on the transparent header over dark images and in dark footers." },
-      { "type": "image_picker", "id": "favicon", "label": "Favicon", "info": "32 x 32px PNG recommended." }
+      {
+        "type": "image_picker",
+        "id": "logo",
+        "label": "Logo"
+      },
+      {
+        "type": "image_picker",
+        "id": "logo_inverse",
+        "label": "Light logo",
+        "info": "Used on the transparent header over dark images and in dark footers."
+      },
+      {
+        "type": "image_picker",
+        "id": "favicon",
+        "label": "Favicon",
+        "info": "32 x 32px PNG recommended."
+      }
     ]
   },
   {
     "name": "Colors",
     "settings": [
-      { "type": "header", "content": "Base" },
-      { "type": "color", "id": "color_background", "label": "Primary background", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_background_alt", "label": "Secondary background", "default": "#F6F4F1" },
-      { "type": "color", "id": "color_text", "label": "Primary text", "default": "#111111" },
-      { "type": "color", "id": "color_text_secondary", "label": "Secondary text", "default": "#6B6B6B" },
-      { "type": "color", "id": "color_accent", "label": "Accent", "default": "#8C6A3F" },
-      { "type": "color", "id": "color_border", "label": "Borders", "default": "#E5E1DB" },
-      { "type": "header", "content": "Buttons" },
-      { "type": "color", "id": "color_button", "label": "Button background", "default": "#111111" },
-      { "type": "color", "id": "color_button_text", "label": "Button text", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_button_secondary", "label": "Secondary button border & text", "default": "#111111" },
-      { "type": "header", "content": "Header & footer" },
-      { "type": "color", "id": "color_header_bg", "label": "Header background", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_header_text", "label": "Header text", "default": "#111111" },
-      { "type": "color", "id": "color_footer_bg", "label": "Footer background", "default": "#F6F4F1" },
-      { "type": "color", "id": "color_footer_text", "label": "Footer text", "default": "#111111" },
-      { "type": "header", "content": "Badges & status" },
-      { "type": "color", "id": "color_sale", "label": "Sale badge & sale price", "default": "#A12C2C" },
-      { "type": "color", "id": "color_badge_new", "label": "New badge", "default": "#111111" },
-      { "type": "color", "id": "color_success", "label": "Success messages", "default": "#2E6B3F" },
-      { "type": "color", "id": "color_error", "label": "Error messages", "default": "#A12C2C" }
+      {
+        "type": "header",
+        "content": "Base"
+      },
+      {
+        "type": "color",
+        "id": "color_background",
+        "label": "Primary background",
+        "default": "#FFFFFF"
+      },
+      {
+        "type": "color",
+        "id": "color_background_alt",
+        "label": "Secondary background",
+        "default": "#F7F7F7"
+      },
+      {
+        "type": "color",
+        "id": "color_text",
+        "label": "Primary text",
+        "default": "#111111"
+      },
+      {
+        "type": "color",
+        "id": "color_text_secondary",
+        "label": "Secondary text",
+        "default": "#6E6C7A"
+      },
+      {
+        "type": "color",
+        "id": "color_accent",
+        "label": "Accent",
+        "default": "#111111"
+      },
+      {
+        "type": "color",
+        "id": "color_border",
+        "label": "Borders",
+        "default": "#E6E6E9"
+      },
+      {
+        "type": "header",
+        "content": "Buttons"
+      },
+      {
+        "type": "color",
+        "id": "color_button",
+        "label": "Button background",
+        "default": "#111111"
+      },
+      {
+        "type": "color",
+        "id": "color_button_text",
+        "label": "Button text",
+        "default": "#FFFFFF"
+      },
+      {
+        "type": "color",
+        "id": "color_button_secondary",
+        "label": "Secondary button border & text",
+        "default": "#111111"
+      },
+      {
+        "type": "header",
+        "content": "Header & footer"
+      },
+      {
+        "type": "color",
+        "id": "color_header_bg",
+        "label": "Header background",
+        "default": "#FFFFFF"
+      },
+      {
+        "type": "color",
+        "id": "color_header_text",
+        "label": "Header text",
+        "default": "#111111"
+      },
+      {
+        "type": "color",
+        "id": "color_footer_bg",
+        "label": "Footer background",
+        "default": "#FFFFFF"
+      },
+      {
+        "type": "color",
+        "id": "color_footer_text",
+        "label": "Footer text",
+        "default": "#111111"
+      },
+      {
+        "type": "header",
+        "content": "Badges & status"
+      },
+      {
+        "type": "color",
+        "id": "color_sale",
+        "label": "Sale badge & sale price",
+        "default": "#D7262E"
+      },
+      {
+        "type": "color",
+        "id": "color_badge_new",
+        "label": "New badge",
+        "default": "#FFFFFF"
+      },
+      {
+        "type": "color",
+        "id": "color_badge_new_text",
+        "label": "New badge text",
+        "default": "#111111"
+      },
+      {
+        "type": "color",
+        "id": "color_success",
+        "label": "Success messages",
+        "default": "#2E6B3F"
+      },
+      {
+        "type": "color",
+        "id": "color_error",
+        "label": "Error messages",
+        "default": "#A12C2C"
+      }
     ]
   },
   {
     "name": "Typography",
     "settings": [
-      { "type": "header", "content": "Headings" },
-      { "type": "font_picker", "id": "type_heading_font", "label": "Heading font", "default": "playfair_display_n4" },
-      { "type": "range", "id": "heading_scale", "label": "Heading size scale", "min": 70, "max": 150, "step": 5, "unit": "%", "default": 100 },
-      { "type": "checkbox", "id": "heading_uppercase", "label": "Uppercase headings", "default": false },
-      { "type": "range", "id": "heading_letter_spacing", "label": "Heading letter spacing", "min": 0, "max": 20, "step": 1, "unit": "px", "default": 0, "info": "Value is divided by 100 and applied in em." },
-      { "type": "header", "content": "Body" },
-      { "type": "font_picker", "id": "type_body_font", "label": "Body font", "default": "jost_n4" },
-      { "type": "range", "id": "body_scale", "label": "Body size scale", "min": 80, "max": 130, "step": 5, "unit": "%", "default": 100 },
-      { "type": "header", "content": "Navigation, labels & buttons" },
-      { "type": "range", "id": "ui_letter_spacing", "label": "Label letter spacing", "min": 0, "max": 25, "step": 1, "unit": "px", "default": 10, "info": "Value is divided by 100 and applied in em." },
-      { "type": "checkbox", "id": "ui_uppercase", "label": "Uppercase navigation, buttons and labels", "default": true }
+      {
+        "type": "header",
+        "content": "Headings"
+      },
+      {
+        "type": "font_picker",
+        "id": "type_heading_font",
+        "label": "Heading font",
+        "default": "montserrat_n5"
+      },
+      {
+        "type": "range",
+        "id": "heading_scale",
+        "label": "Heading size scale",
+        "min": 70,
+        "max": 150,
+        "step": 5,
+        "unit": "%",
+        "default": 100
+      },
+      {
+        "type": "checkbox",
+        "id": "heading_uppercase",
+        "label": "Uppercase headings",
+        "default": false
+      },
+      {
+        "type": "range",
+        "id": "heading_letter_spacing",
+        "label": "Heading letter spacing",
+        "min": 0,
+        "max": 20,
+        "step": 1,
+        "unit": "px",
+        "default": 0,
+        "info": "Value is divided by 100 and applied in em."
+      },
+      {
+        "type": "header",
+        "content": "Body"
+      },
+      {
+        "type": "font_picker",
+        "id": "type_body_font",
+        "label": "Body font",
+        "default": "montserrat_n4"
+      },
+      {
+        "type": "range",
+        "id": "body_scale",
+        "label": "Body size scale",
+        "min": 80,
+        "max": 130,
+        "step": 5,
+        "unit": "%",
+        "default": 100
+      },
+      {
+        "type": "header",
+        "content": "Navigation, labels & buttons"
+      },
+      {
+        "type": "range",
+        "id": "ui_letter_spacing",
+        "label": "Label letter spacing",
+        "min": 0,
+        "max": 25,
+        "step": 1,
+        "unit": "px",
+        "default": 2,
+        "info": "Value is divided by 100 and applied in em."
+      },
+      {
+        "type": "checkbox",
+        "id": "ui_uppercase",
+        "label": "Uppercase navigation, buttons and labels",
+        "default": true
+      }
     ]
   },
   {
     "name": "Layout",
     "settings": [
-      { "type": "range", "id": "page_width", "label": "Content width", "min": 1000, "max": 2000, "step": 20, "unit": "px", "default": 1440 },
-      { "type": "range", "id": "page_gutter_desktop", "label": "Page side padding (desktop)", "min": 0, "max": 80, "step": 4, "unit": "px", "default": 40 },
-      { "type": "range", "id": "page_gutter_mobile", "label": "Page side padding (mobile)", "min": 8, "max": 32, "step": 2, "unit": "px", "default": 16 },
-      { "type": "range", "id": "spacing_sections", "label": "Default space between sections", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 0, "info": "Added on top of each section's own padding." },
-      { "type": "range", "id": "grid_gap_desktop", "label": "Grid gap (desktop)", "min": 4, "max": 48, "step": 2, "unit": "px", "default": 24 },
-      { "type": "range", "id": "grid_gap_mobile", "label": "Grid gap (mobile)", "min": 4, "max": 24, "step": 2, "unit": "px", "default": 10 }
+      {
+        "type": "range",
+        "id": "page_width",
+        "label": "Content width",
+        "min": 1000,
+        "max": 2000,
+        "step": 20,
+        "unit": "px",
+        "default": 1440
+      },
+      {
+        "type": "range",
+        "id": "page_gutter_desktop",
+        "label": "Page side padding (desktop)",
+        "min": 0,
+        "max": 80,
+        "step": 4,
+        "unit": "px",
+        "default": 40
+      },
+      {
+        "type": "range",
+        "id": "page_gutter_mobile",
+        "label": "Page side padding (mobile)",
+        "min": 8,
+        "max": 32,
+        "step": 2,
+        "unit": "px",
+        "default": 16
+      },
+      {
+        "type": "range",
+        "id": "spacing_sections",
+        "label": "Default space between sections",
+        "min": 0,
+        "max": 100,
+        "step": 4,
+        "unit": "px",
+        "default": 0,
+        "info": "Added on top of each section's own padding."
+      },
+      {
+        "type": "range",
+        "id": "grid_gap_desktop",
+        "label": "Grid gap (desktop)",
+        "min": 4,
+        "max": 48,
+        "step": 2,
+        "unit": "px",
+        "default": 24
+      },
+      {
+        "type": "range",
+        "id": "grid_gap_mobile",
+        "label": "Grid gap (mobile)",
+        "min": 4,
+        "max": 24,
+        "step": 2,
+        "unit": "px",
+        "default": 12
+      }
     ]
   },
   {
     "name": "Buttons & borders",
     "settings": [
-      { "type": "range", "id": "button_radius", "label": "Button corner radius", "min": 0, "max": 40, "step": 1, "unit": "px", "default": 0 },
-      { "type": "range", "id": "button_height", "label": "Button height", "min": 36, "max": 60, "step": 2, "unit": "px", "default": 48 },
-      { "type": "range", "id": "border_width", "label": "Border thickness", "min": 1, "max": 3, "step": 1, "unit": "px", "default": 1 },
-      { "type": "range", "id": "input_radius", "label": "Input corner radius", "min": 0, "max": 20, "step": 1, "unit": "px", "default": 0 }
+      {
+        "type": "range",
+        "id": "button_radius",
+        "label": "Button corner radius",
+        "min": 0,
+        "max": 40,
+        "step": 1,
+        "unit": "px",
+        "default": 8
+      },
+      {
+        "type": "range",
+        "id": "button_height",
+        "label": "Button height",
+        "min": 36,
+        "max": 60,
+        "step": 2,
+        "unit": "px",
+        "default": 50
+      },
+      {
+        "type": "range",
+        "id": "border_width",
+        "label": "Border thickness",
+        "min": 1,
+        "max": 3,
+        "step": 1,
+        "unit": "px",
+        "default": 1
+      },
+      {
+        "type": "range",
+        "id": "input_radius",
+        "label": "Input corner radius",
+        "min": 0,
+        "max": 20,
+        "step": 1,
+        "unit": "px",
+        "default": 8
+      }
     ]
   },
   {
     "name": "Product cards",
     "settings": [
       {
-        "type": "select", "id": "card_image_ratio", "label": "Image ratio", "default": "portrait",
+        "type": "select",
+        "id": "card_image_ratio",
+        "label": "Image ratio",
+        "default": "portrait",
         "options": [
-          { "value": "portrait", "label": "Portrait (2:3)" },
-          { "value": "tall", "label": "Portrait (3:4)" },
-          { "value": "square", "label": "Square (1:1)" },
-          { "value": "natural", "label": "Natural (first image)" }
+          {
+            "value": "portrait",
+            "label": "Portrait (2:3)"
+          },
+          {
+            "value": "tall",
+            "label": "Portrait (3:4)"
+          },
+          {
+            "value": "square",
+            "label": "Square (1:1)"
+          },
+          {
+            "value": "natural",
+            "label": "Natural (first image)"
+          }
         ]
       },
-      { "type": "range", "id": "card_radius", "label": "Card corner radius", "min": 0, "max": 24, "step": 1, "unit": "px", "default": 0 },
-      { "type": "checkbox", "id": "card_show_secondary", "label": "Show second image on hover", "default": true },
-      { "type": "checkbox", "id": "card_show_vendor", "label": "Show vendor", "default": false },
-      { "type": "checkbox", "id": "card_show_swatches", "label": "Show color swatches", "default": true },
-      { "type": "text", "id": "card_swatch_option_names", "label": "Color option names", "default": "Color, Colour", "info": "Comma separated option names treated as colors." },
-      { "type": "checkbox", "id": "card_show_quick_add", "label": "Enable quick add", "default": true },
-      { "type": "checkbox", "id": "card_show_rating", "label": "Show product rating", "info": "Requires a reviews app that writes the standard reviews.rating metafield.", "default": false },
       {
-        "type": "select", "id": "card_text_align", "label": "Text alignment", "default": "center",
-        "options": [ { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ]
+        "type": "range",
+        "id": "card_radius",
+        "label": "Card corner radius",
+        "min": 0,
+        "max": 24,
+        "step": 1,
+        "unit": "px",
+        "default": 16
       },
-      { "type": "header", "content": "Badges" },
-      { "type": "checkbox", "id": "badge_show_sale", "label": "Show sale badge", "default": true },
       {
-        "type": "select", "id": "badge_sale_style", "label": "Sale badge text", "default": "percent",
-        "options": [ { "value": "text", "label": "\"Sale\"" }, { "value": "percent", "label": "Percentage off" } ]
+        "type": "checkbox",
+        "id": "card_show_secondary",
+        "label": "Show second image on hover",
+        "default": true
       },
-      { "type": "checkbox", "id": "badge_show_new", "label": "Show new badge", "default": true },
-      { "type": "range", "id": "badge_new_days", "label": "Products count as new for", "min": 1, "max": 90, "step": 1, "unit": "d", "default": 30, "info": "Based on the product publish date." },
-      { "type": "text", "id": "badge_new_tag", "label": "Or tag that forces the new badge", "default": "new" },
-      { "type": "checkbox", "id": "badge_show_soldout", "label": "Show sold out badge", "default": true }
+      {
+        "type": "checkbox",
+        "id": "card_show_vendor",
+        "label": "Show vendor",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "card_show_swatches",
+        "label": "Show color swatches",
+        "default": true
+      },
+      {
+        "type": "text",
+        "id": "card_swatch_option_names",
+        "label": "Color option names",
+        "default": "Color, Colour",
+        "info": "Comma separated option names treated as colors."
+      },
+      {
+        "type": "checkbox",
+        "id": "card_show_quick_add",
+        "label": "Show quick view button",
+        "info": "Round eye icon on the image. Opens the product in a popup with variant selection and add to cart.",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "card_show_wishlist",
+        "label": "Show wishlist heart",
+        "info": "Requires Wishlist to be enabled in Theme settings > Wishlist.",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "card_show_rating",
+        "label": "Show product rating",
+        "info": "Requires a reviews app that writes the standard reviews.rating metafield.",
+        "default": false
+      },
+      {
+        "type": "select",
+        "id": "card_text_align",
+        "label": "Text alignment",
+        "default": "left",
+        "options": [
+          {
+            "value": "left",
+            "label": "Left"
+          },
+          {
+            "value": "center",
+            "label": "Center"
+          }
+        ]
+      },
+      {
+        "type": "header",
+        "content": "Badges"
+      },
+      {
+        "type": "checkbox",
+        "id": "badge_show_sale",
+        "label": "Show sale badge",
+        "default": true
+      },
+      {
+        "type": "select",
+        "id": "badge_sale_style",
+        "label": "Sale badge text",
+        "default": "percent",
+        "options": [
+          {
+            "value": "text",
+            "label": "\"Sale\""
+          },
+          {
+            "value": "percent",
+            "label": "Percentage off"
+          }
+        ]
+      },
+      {
+        "type": "checkbox",
+        "id": "badge_show_new",
+        "label": "Show new badge",
+        "default": true
+      },
+      {
+        "type": "range",
+        "id": "badge_new_days",
+        "label": "Products count as new for",
+        "min": 1,
+        "max": 90,
+        "step": 1,
+        "unit": "d",
+        "default": 30,
+        "info": "Based on the product publish date."
+      },
+      {
+        "type": "text",
+        "id": "badge_new_tag",
+        "label": "Or tag that forces the new badge",
+        "default": "new"
+      },
+      {
+        "type": "checkbox",
+        "id": "badge_show_soldout",
+        "label": "Show sold out badge",
+        "default": true
+      }
     ]
   },
   {
     "name": "Cart",
     "settings": [
       {
-        "type": "select", "id": "cart_type", "label": "Cart type", "default": "drawer",
-        "options": [ { "value": "drawer", "label": "Drawer" }, { "value": "page", "label": "Cart page" } ]
+        "type": "select",
+        "id": "cart_type",
+        "label": "Cart type",
+        "default": "drawer",
+        "options": [
+          {
+            "value": "drawer",
+            "label": "Drawer"
+          },
+          {
+            "value": "page",
+            "label": "Cart page"
+          }
+        ]
       },
-      { "type": "checkbox", "id": "cart_show_note", "label": "Enable order notes", "default": true },
-      { "type": "richtext", "id": "cart_info_text", "label": "Information under subtotal", "default": "<p>Taxes and shipping calculated at checkout.</p>" },
-      { "type": "collection", "id": "cart_empty_collection", "label": "Empty cart collection link" }
+      {
+        "type": "checkbox",
+        "id": "cart_show_note",
+        "label": "Enable order notes",
+        "default": true
+      },
+      {
+        "type": "richtext",
+        "id": "cart_info_text",
+        "label": "Information under subtotal",
+        "default": "<p>Taxes and shipping calculated at checkout.</p>"
+      },
+      {
+        "type": "collection",
+        "id": "cart_empty_collection",
+        "label": "Empty cart collection link"
+      }
     ]
   },
   {
     "name": "Search",
     "settings": [
-      { "type": "checkbox", "id": "predictive_search_enabled", "label": "Enable search suggestions", "default": true },
-      { "type": "checkbox", "id": "predictive_search_show_price", "label": "Show price in suggestions", "default": true }
+      {
+        "type": "checkbox",
+        "id": "predictive_search_enabled",
+        "label": "Enable search suggestions",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "predictive_search_show_price",
+        "label": "Show price in suggestions",
+        "default": true
+      }
+    ]
+  },
+  {
+    "name": "Wishlist",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "Built-in wishlist saved in the shopper's browser (no app or account needed). Items are kept on that device only and are not synced between devices."
+      },
+      {
+        "type": "checkbox",
+        "id": "wishlist_enabled",
+        "label": "Enable wishlist",
+        "default": true
+      },
+      {
+        "type": "page",
+        "id": "wishlist_page",
+        "label": "Wishlist page",
+        "info": "Create a page, choose the template \"page.wishlist\", then select it here."
+      }
+    ]
+  },
+  {
+    "name": "Mobile navigation",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "mobile_nav_enabled",
+        "label": "Show bottom navigation bar on mobile",
+        "default": true
+      },
+      {
+        "type": "text",
+        "id": "mobile_nav_home",
+        "label": "Home label",
+        "default": "Home"
+      },
+      {
+        "type": "text",
+        "id": "mobile_nav_search",
+        "label": "Search label",
+        "default": "Search"
+      },
+      {
+        "type": "text",
+        "id": "mobile_nav_wishlist",
+        "label": "Favourites label",
+        "default": "Favourite"
+      },
+      {
+        "type": "text",
+        "id": "mobile_nav_cart",
+        "label": "Bag label",
+        "default": "My bag"
+      }
     ]
   },
   {
     "name": "Pakistan store options",
     "settings": [
-      { "type": "paragraph", "content": "Display-only options. Payment, shipping and COD availability come from your Shopify payment and shipping settings." },
-      { "type": "text", "id": "store_phone", "label": "Customer care phone", "info": "e.g. +92 300 0000000" },
-      { "type": "text", "id": "whatsapp_number", "label": "WhatsApp number", "info": "International format, digits only, e.g. 923000000000." },
-      { "type": "text", "id": "whatsapp_message", "label": "WhatsApp prefilled message", "default": "Hello, I have a question about an order." },
-      { "type": "checkbox", "id": "whatsapp_floating", "label": "Show floating WhatsApp button", "default": false },
       {
-        "type": "select", "id": "whatsapp_position", "label": "Floating button position", "default": "right",
-        "options": [ { "value": "left", "label": "Left" }, { "value": "right", "label": "Right" } ]
+        "type": "paragraph",
+        "content": "Display-only options. Payment, shipping and COD availability come from your Shopify payment and shipping settings."
       },
-      { "type": "checkbox", "id": "cod_notice_enabled", "label": "Show cash on delivery notice", "default": false, "info": "Only enable when COD is offered through your payment settings." },
-      { "type": "text", "id": "cod_notice_text", "label": "COD notice text", "default": "Cash on delivery available" }
+      {
+        "type": "text",
+        "id": "store_phone",
+        "label": "Customer care phone",
+        "info": "e.g. +92 300 0000000"
+      },
+      {
+        "type": "text",
+        "id": "whatsapp_number",
+        "label": "WhatsApp number",
+        "info": "International format, digits only, e.g. 923000000000."
+      },
+      {
+        "type": "text",
+        "id": "whatsapp_message",
+        "label": "WhatsApp prefilled message",
+        "default": "Hello, I have a question about an order."
+      },
+      {
+        "type": "checkbox",
+        "id": "whatsapp_floating",
+        "label": "Show floating WhatsApp button",
+        "default": false
+      },
+      {
+        "type": "select",
+        "id": "whatsapp_position",
+        "label": "Floating button position",
+        "default": "right",
+        "options": [
+          {
+            "value": "left",
+            "label": "Left"
+          },
+          {
+            "value": "right",
+            "label": "Right"
+          }
+        ]
+      },
+      {
+        "type": "checkbox",
+        "id": "cod_notice_enabled",
+        "label": "Show cash on delivery notice",
+        "default": false,
+        "info": "Only enable when COD is offered through your payment settings."
+      },
+      {
+        "type": "text",
+        "id": "cod_notice_text",
+        "label": "COD notice text",
+        "default": "Cash on delivery available"
+      }
     ]
   },
   {
     "name": "Social media",
     "settings": [
-      { "type": "text", "id": "social_instagram", "label": "Instagram URL" },
-      { "type": "text", "id": "social_facebook", "label": "Facebook URL" },
-      { "type": "text", "id": "social_tiktok", "label": "TikTok URL" },
-      { "type": "text", "id": "social_youtube", "label": "YouTube URL" },
-      { "type": "text", "id": "social_pinterest", "label": "Pinterest URL" },
-      { "type": "text", "id": "social_x", "label": "X (Twitter) URL" }
+      {
+        "type": "text",
+        "id": "social_instagram",
+        "label": "Instagram URL"
+      },
+      {
+        "type": "text",
+        "id": "social_facebook",
+        "label": "Facebook URL"
+      },
+      {
+        "type": "text",
+        "id": "social_tiktok",
+        "label": "TikTok URL"
+      },
+      {
+        "type": "text",
+        "id": "social_youtube",
+        "label": "YouTube URL"
+      },
+      {
+        "type": "text",
+        "id": "social_pinterest",
+        "label": "Pinterest URL"
+      },
+      {
+        "type": "text",
+        "id": "social_x",
+        "label": "X (Twitter) URL"
+      }
     ]
   },
   {
     "name": "Animations",
     "settings": [
-      { "type": "checkbox", "id": "animations_reveal", "label": "Reveal sections on scroll", "default": true },
-      { "type": "checkbox", "id": "animations_hover_zoom", "label": "Zoom images on hover", "default": true },
-      { "type": "paragraph", "content": "Animations are always disabled for visitors who prefer reduced motion." }
+      {
+        "type": "checkbox",
+        "id": "animations_reveal",
+        "label": "Reveal sections on scroll",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "animations_hover_zoom",
+        "label": "Zoom images on hover",
+        "default": true
+      },
+      {
+        "type": "paragraph",
+        "content": "Animations are always disabled for visitors who prefer reduced motion."
+      }
     ]
   }
 ]

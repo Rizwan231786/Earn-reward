@@ -1,8 +1,9 @@
 {%- comment -%}
   Shopify customer newsletter signup (creates/updates a customer with marketing consent).
-  Params: form_id (unique), button_label (optional)
+  Params: form_id (unique), button_label (optional), style ('stacked' or 'inline', default inline)
 {%- endcomment -%}
-{%- form 'customer', id: form_id, class: 'newsletter-form' -%}
+{%- capture nl_class -%}newsletter-form newsletter-form--{{ style | default: 'inline' }}{%- endcapture -%}
+{%- form 'customer', id: form_id, class: nl_class -%}
   <input type="hidden" name="contact[tags]" value="newsletter">
   <div class="newsletter-form__field">
     <label class="visually-hidden" for="{{ form_id }}-email">{{ 'newsletter.label' | t }}</label>
@@ -20,7 +21,7 @@
     >
     <button type="submit" class="newsletter-form__button" name="commit">
       {%- if button_label != blank -%}{{ button_label | escape }}{%- else -%}{{ 'newsletter.button' | t }}{%- endif -%}
-      {% render 'icon', name: 'arrow-right', size: 16 %}
+      {%- unless style == 'stacked' -%}{% render 'icon', name: 'arrow-right', size: 16 %}{%- endunless -%}
     </button>
   </div>
   {%- if form.errors -%}
