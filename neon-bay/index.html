@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Neon Bay</title>
+<meta name="claude:search" content="Neon Bay is an open-world 3D city action game that runs in the browser on phones and desktops. Walk the streets, take any car, race through traffic, take on courier, checkpoint and police-escape missions, and collect cash. It has a coastal city at sunset with glass towers, pastel beach hotels, neon lights, a pier with a Ferris wheel, a day-night cycle and police chases with a star wanted level, like a sandbox crime-driving game.">
+<meta name="theme-color" content="#120a1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div id="pad"></div>
+  <div id="look"></div>
+  <canvas id="map"></canvas>
+  <div id="tr">
+    <div id="clock">17:30</div>
+    <div id="money">$0</div>
+    <div id="stars"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div id="obj"></div>
+  <div id="timer"></div>
+  <div id="toast"></div>
+  <div id="speed"><b>0</b><span>km/h</span><div id="hp"><i></i></div></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bE" type="button">Enter</button>
+    <button id="bJ" type="button">Jump</button>
+    <button id="bH" type="button">Horn</button>
+  </div>
+  <button id="bP" type="button" aria-label="Pause">II</button>
+</div>
+
+<div id="banner"><b></b><span></span></div>
+<div id="fade"></div>
+
+<div id="menu">
+  <div class="panel">
+    <h1>Neon Bay</h1>
+    <p class="sub">An open city on the coast. Take any car, run missions, keep the police off your back.</p>
+    <div id="load">Loading city…</div>
+    <button id="play" class="big" type="button" disabled>Play</button>
+    <div class="row">
+      <span>Graphics</span>
+      <div id="qual" class="seg"><button data-q="0" type="button">Low</button><button data-q="1" type="button">Medium</button><button data-q="2" type="button">High</button></div>
+    </div>
+    <div class="row">
+      <span>Sound</span>
+      <div class="seg"><button id="snd" type="button">On</button></div>
+      <span>Screen</span>
+      <div class="seg"><button id="fs" type="button">Full</button></div>
+    </div>
+    <details>
+      <summary>Controls</summary>
+      <p><b>Phone:</b> left thumb anywhere on the left side to move or drive, swipe the right side to look. Enter takes the nearest car, Jump becomes Drift in a car.</p>
+      <p><b>Keyboard:</b> WASD or arrows to move and drive, Shift to sprint, Space to jump or drift, E to enter or exit a car, H for horn, drag the mouse to look, Esc to pause.</p>
+      <p><b>Goal:</b> step into the yellow beam to start a mission. Green cash bundles are free money. Hitting people or cars brings stars; stay out of sight of the police to lose them.</p>
+    </details>
+  </div>
+</div>
+<div id="rot">Turn your phone sideways for the best view</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/CopyShader.js"></script>
+<script src="lib/LuminosityHighPassShader.js"></script>
+<script src="lib/EffectComposer.js"></script>
+<script src="lib/RenderPass.js"></script>
+<script src="lib/ShaderPass.js"></script>
+<script src="lib/UnrealBloomPass.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
